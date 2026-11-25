@@ -1,0 +1,88 @@
+$ playwright test
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:52204) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4173 --strictPort
+[WebServer] (node:52221) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:52229) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:52230) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (5.2s)
+  ✘  2 [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (5.2s)
+
+
+  1) [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública ───────
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "Nomos"
+    Received: "nomos"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 5000ms
+        14 × locator resolved to <html lang="en">…</html>
+           - unexpected value "nomos"
+
+
+       7 |   await page.goto('/')
+       8 |
+    >  9 |   await expect(page).toHaveTitle('Nomos')
+         |                      ^
+      10 |   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+      11 |   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Nomos' })).toBeVisible()
+      12 |   await expect(page.getByText('Gestiona la operación de tu negocio y tu equipo.')).toBeVisible()
+        at /private/tmp/nomos-mvp-01/e2e/startup.spec.ts:9:22
+
+    Error Context: test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública 
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "Nomos"
+    Received: "nomos"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 5000ms
+        14 × locator resolved to <html lang="en">…</html>
+           - unexpected value "nomos"
+
+
+       7 |   await page.goto('/')
+       8 |
+    >  9 |   await expect(page).toHaveTitle('Nomos')
+         |                      ^
+      10 |   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+      11 |   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Nomos' })).toBeVisible()
+      12 |   await expect(page.getByText('Gestiona la operación de tu negocio y tu equipo.')).toBeVisible()
+        at /private/tmp/nomos-mvp-01/e2e/startup.spec.ts:9:22
+
+    Error Context: test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium-mobile/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium-mobile/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/startup-inicia-Nomos-en-español-desde-su-entrada-pública-chromium-mobile/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública ────────
+    [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública ─
+[ELIFECYCLE] Command failed with exit code 1.

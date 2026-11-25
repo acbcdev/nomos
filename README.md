@@ -1,35 +1,38 @@
-# React + TypeScript + Vite
+# Nomos
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Gestión modular de la operación de un negocio y su equipo. La base actual muestra una pantalla mínima; los siguientes tickets incorporan identidad visual, persistencia y backend.
 
-Currently, two official plugins are available:
+## Requisitos e instalación
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Usar Node.js 24 (verificado con 24.16.0) y pnpm 12.16.1. `packageManager` fija la versión de pnpm y `pnpm-lock.yaml` conserva las dependencias resueltas.
 
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+En Linux, instalar también las dependencias del sistema que requiera Playwright (`pnpm exec playwright install --with-deps chromium`).
+
+## Comandos
+
+| Comando | Resultado |
+| --- | --- |
+| `pnpm dev` | Inicia Vite para desarrollo; muestra la URL local. |
+| `pnpm lint` | Ejecuta Oxlint. |
+| `pnpm typecheck` | Comprueba tipos de aplicación, pruebas y configuración con TypeScript estricto. |
+| `pnpm test` | Ejecuta Vitest; admite pruebas de reglas e integración. |
+| `pnpm test:watch` | Ejecuta Vitest en modo continuo. |
+| `pnpm build` | Comprueba tipos y genera `dist/`. |
+| `pnpm preview` | Sirve la compilación de `dist/` para revisión local. |
+| `pnpm test:e2e` | Compila y abre la pantalla pública con Playwright/Chromium en tamaños de escritorio y celular. |
+| `pnpm check` | Ejecuta lint, tipos, Vitest, compilación y navegador. |
+
+Las pruebas de navegador inician su propio servidor de la compilación en `127.0.0.1:4173`; ese puerto debe estar libre. Las capturas y trazas de fallo quedan en `test-results/` (no versionado).
+
+## Pruebas y alcance
+
+`src/App.test.tsx` verifica la pantalla de inicio mediante su interfaz accesible con Testing Library y jsdom. `e2e/startup.spec.ts` verifica el arranque desde el HTML público, el idioma, el título y la pantalla visible sin errores de ejecución. La configuración de Vitest permite añadir pruebas de reglas en `src/**/*.test.ts` cuando existan reglas del negocio; este ticket no inventa una para demostrar el framework.
+
+La emulación de tamaño de celular no acredita funcionamiento en dispositivos físicos. Esa evidencia corresponde a la puerta de viabilidad del ticket 06.
+
+Ver [tickets de implementación](.scratch/mvp-implementacion/README.md), [glosario](GLOSSARY.md) y [evidencia del ticket 01](.scratch/mvp-implementacion/evidence/01/README.md).

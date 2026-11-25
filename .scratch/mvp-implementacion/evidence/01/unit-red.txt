@@ -1,0 +1,391 @@
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-01
+
+ ❯ src/App.test.tsx (1 test | 1 failed) 41ms
+   × presenta Nomos y su propósito al iniciar 40ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/App.test.tsx > presenta Nomos y su propósito al iniciar
+TestingLibraryElementError: Unable to find an accessible element with the role "heading" and name "Nomos"
+
+Here are the accessible roles:
+
+  presentation:
+
+  Name "":
+  [36m<img[39m
+    [33malt[39m=[32m""[39m
+    [33mclass[39m=[32m"base"[39m
+    [33mheight[39m=[32m"179"[39m
+    [33msrc[39m=[32m"/src/assets/hero.png"[39m
+    [33mwidth[39m=[32m"170"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<img[39m
+    [33malt[39m=[32m""[39m
+    [33mclass[39m=[32m"logo"[39m
+    [33msrc[39m=[32m"/src/assets/vite.svg"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<img[39m
+    [33malt[39m=[32m""[39m
+    [33mclass[39m=[32m"button-icon"[39m
+    [33msrc[39m=[32m"/src/assets/react.svg"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  img:
+
+  Name "React logo":
+  [36m<img[39m
+    [33malt[39m=[32m"React logo"[39m
+    [33mclass[39m=[32m"framework"[39m
+    [33msrc[39m=[32m"/src/assets/react.svg"[39m
+  [36m/>[39m
+
+  Name "Vite logo":
+  [36m<img[39m
+    [33malt[39m=[32m"Vite logo"[39m
+    [33mclass[39m=[32m"vite"[39m
+    [33msrc[39m=[32m"/src/assets/vite.svg"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Get started":
+  [36m<h1 />[39m
+
+  Name "Documentation":
+  [36m<h2 />[39m
+
+  Name "Connect with us":
+  [36m<h2 />[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  Name "":
+  [36m<p />[39m
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  code:
+
+  Name "":
+  [36m<code />[39m
+
+  Name "":
+  [36m<code />[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Count is 0":
+  [36m<button[39m
+    [33mclass[39m=[32m"counter"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  list:
+
+  Name "":
+  [36m<ul />[39m
+
+  Name "":
+  [36m<ul />[39m
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  [36m<li />[39m
+
+  Name "":
+  [36m<li />[39m
+
+  Name "":
+  [36m<li />[39m
+
+  Name "":
+  [36m<li />[39m
+
+  Name "":
+  [36m<li />[39m
+
+  Name "":
+  [36m<li />[39m
+
+  --------------------------------------------------
+  link:
+
+  Name "Explore Vite":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://vite.dev/"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  Name "Learn more":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://react.dev/"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  Name "GitHub":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://github.com/vitejs/vite"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  Name "Discord":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://chat.vite.dev/"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  Name "X.com":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://x.com/vite_js"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  Name "Bluesky":
+  [36m<a[39m
+    [33mhref[39m=[32m"https://bsky.app/profile/vite.dev"[39m
+    [33mtarget[39m=[32m"_blank"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33mid[39m=[32m"center"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"hero"[39m
+      [36m>[39m
+        [36m<img[39m
+          [33malt[39m=[32m""[39m
+          [33mclass[39m=[32m"base"[39m
+          [33mheight[39m=[32m"179"[39m
+          [33msrc[39m=[32m"/src/assets/hero.png"[39m
+          [33mwidth[39m=[32m"170"[39m
+        [36m/>[39m
+        [36m<img[39m
+          [33malt[39m=[32m"React logo"[39m
+          [33mclass[39m=[32m"framework"[39m
+          [33msrc[39m=[32m"/src/assets/react.svg"[39m
+        [36m/>[39m
+        [36m<img[39m
+          [33malt[39m=[32m"Vite logo"[39m
+          [33mclass[39m=[32m"vite"[39m
+          [33msrc[39m=[32m"/src/assets/vite.svg"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<h1>[39m
+          [0mGet started[0m
+        [36m</h1>[39m
+        [36m<p>[39m
+          [0mEdit [0m
+          [36m<code>[39m
+            [0msrc/App.tsx[0m
+          [36m</code>[39m
+          [0m and save to test [0m
+          [36m<code>[39m
+            [0mHMR[0m
+          [36m</code>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"counter"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCount is [0m
+        [0m0[0m
+      [36m</button>[39m
+    [36m</section>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ticks"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33mid[39m=[32m"next-steps"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mid[39m=[32m"docs"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"icon"[39m
+          [33mrole[39m=[32m"presentation"[39m
+        [36m>[39m
+          [36m<use[39m
+            [33mhref[39m=[32m"/icons.svg#documentation-icon"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [36m<h2>[39m
+          [0mDocumentation[0m
+        [36m</h2>[39m
+        [36m<p>[39m
+          [0mYour questions, answered[0m
+        [36m</p>[39m
+        [36m<ul>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://vite.dev/"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<img[39m
+                [33malt[39m=[32m""[39m
+                [33mclass[39m=[32m"logo"[39m
+                [33msrc[39m=[32m"/src/assets/vite.svg"[39m
+              [36m/>[39m
+              [0mExplore Vite[0m
+            [36m</a>[39m
+          [36m</li>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://react.dev/"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<img[39m
+                [33malt[39m=[32m""[39m
+                [33mclass[39m=[32m"button-icon"[39m
+                [33msrc[39m=[32m"/src/assets/react.svg"[39m
+              [36m/>[39m
+              [0mLearn more[0m
+            [36m</a>[39m
+          [36m</li>[39m
+        [36m</ul>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mid[39m=[32m"social"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"icon"[39m
+          [33mrole[39m=[32m"presentation"[39m
+        [36m>[39m
+          [36m<use[39m
+            [33mhref[39m=[32m"/icons.svg#social-icon"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [36m<h2>[39m
+          [0mConnect with us[0m
+        [36m</h2>[39m
+        [36m<p>[39m
+          [0mJoin the Vite community[0m
+        [36m</p>[39m
+        [36m<ul>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://github.com/vitejs/vite"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"button-icon"[39m
+                [33mrole[39m=[32m"presentation"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"/icons.svg#github-icon"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mGitHub[0m
+            [36m</a>[39m
+          [36m</li>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://chat.vite.dev/"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"button-icon"[39m
+                [33mrole[39m=[32m"presentation"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"/icons.svg#discord-icon"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mDiscord[0m
+            [36m</a>[39m
+          [36m</li>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://x.com/vite_js"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"button-icon"[39m
+                [33mrole[39m=[32m"presentation"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"/icons.svg#x-icon"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mX.com[0m
+            [36m</a>[39m
+          [36m</li>[39m
+          [36m<li>[39m
+            [36m<a[39m
+              [33mhref[39m=[32m"https://bsky.app/profile/vite.dev"[39m
+              [33mtarget[39m=[32m"_blank"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"button-icon"[39m
+                [33mrole[39m=[32m"presentation"[39m
+              [36m>[39m
+                [36m<use[39m
+                  [33mhref[39m=[32m"/icons.svg#bluesky-icon"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mBluesky[0m
+            [36m</a>[39m
+          [36m</li>[39m
+        [36m</ul>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ticks"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33mid[39m=[32m"spacer"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ getByRole node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/App.test.tsx:8:17
+      6|   render(<App />)
+      7|
+      8|   expect(screen.getByRole('heading', { level: 1, name: 'Nomos' })).toB…
+       |                 ^
+      9|   expect(screen.getByText('Gestiona la operación de tu negocio y tu eq…
+     10| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  00:43:15
+   Duration  914ms (environment 46%, transform 31%, setup 17%, tests 5%, import 1%)
+
+[ELIFECYCLE] Test failed. See above for more details.

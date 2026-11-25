@@ -1,0 +1,42 @@
+$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
+$ oxlint
+$ tsc -b
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-01
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:46:35
+   Duration  792ms (environment 49%, transform 28%, setup 19%, tests 4%)
+
+$ tsc -b && vite build
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 19 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:  0.27 kB
+dist/assets/index-BpWa_5nj.css    0.46 kB │ gzip:  0.31 kB
+dist/assets/index-CSnieiFI.js   219.91 kB │ gzip: 68.80 kB
+
+✓ built in 371ms
+$ playwright test
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:53060) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4173 --strictPort
+[WebServer] (node:53076) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:53086) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:53085) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (263ms)
+  ✓  1 [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (308ms)
+
+  2 passed (1.7s)
