@@ -1,0 +1,33 @@
+# 31: Superar la validación técnica completa
+
+**What to build:** Determinar mediante la matriz integrada de pruebas físicas y aceptación del negocio si el producto y el stack están listos para el piloto supervisado.
+
+**Blocked by:** [30: Ofrecer análisis verificable con IA](30-ofrecer-analisis-verificable-con-ia.md).
+
+**Status:** ready-for-agent
+
+**Etapa:** 6. Validación técnica completa.
+
+## Criterios de aceptación
+
+- [ ] Usar al menos un Android y un iPhone físicos y registrar modelo, sistema, versión de aplicación y modo; si el piloto usa tres celulares, probar atención, preparación y cobro concurrentes en los tres.
+- [ ] Cubrir módulos independientes y combinados, con y sin Mesas e Inventario, cobro antes o después, preparación configurable, ventas por importe, cuentas compartidas y entregas parciales.
+- [ ] Ejecutar aislamiento, cierre, reinicio, actualización, almacenamiento lleno, archivos pendientes, respuestas perdidas, reintentos y reconexiones en ambos órdenes.
+- [ ] Ejecutar conflictos, cobros y reembolsos concurrentes, cupos, recetas, vencimiento, revocación, cambio de persona, celular perdido, cambios sensibles, reloj incorrecto y cierres parciales.
+- [ ] Comprobar exactitud monetaria, separación de cuentas y recibos; cero pérdida de operaciones confirmadas como guardadas, duplicación del mismo efecto, acciones sin permiso o flujos obligatorios incompletables.
+- [ ] Distinguir dos movimientos físicos reales de un reintento; conservarlos para revisión sin exigir prevención absoluta entre equipos aislados.
+- [ ] Bajo carga equivalente a dos turnos del piloto, medir en ambas plataformas p95 de respuesta local de hasta 1 s y apertura con datos locales de hasta 5 s.
+- [ ] Verificar Manual y Auto para las capacidades activables, ausencia de interpretación offline y no reenvío automático; conservar desactivadas las que fallen sin bloquear aprobación de controles directos.
+- [ ] Conservar configuración, pasos, esperado, observado y evidencia física separada de automatización; limitar soporte a la matriz validada.
+- [ ] Obtener aceptación técnica reproducible y del responsable del negocio, que completa operación y revisión sin edición técnica de datos; defectos menores requieren aceptación de ambos.
+- [ ] Para cada capacidad de IA que se active, conservar evaluación, costo medido por operación y negocio-mes, aceptación y tope diario definido.
+
+## Acuerdos aplicables
+
+Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-cierre), incluida la identidad visual aprobada. Este ticket incluye el recorrido completo aplicable y su evidencia; no se cierra solo por instalar dependencias o dejar código sin verificar.
+
+## Fuentes
+
+- [Mapa de planificación resuelto](../../mvp/map.md).
+- [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
+- [Secuencia de implementación](../../mvp/issues/13-secuencia-de-implementacion.md).

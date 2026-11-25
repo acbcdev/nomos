@@ -1,0 +1,29 @@
+# 12: Revocar celulares y resolver «Por revisar»
+
+**What to build:** Resolver desde la interfaz operaciones no demostrablemente válidas y la pérdida de un celular, conservando trazabilidad financiera y datos pendientes.
+
+**Blocked by:** [10: Corregir cobros y registrar reembolsos](10-corregir-cobros-y-registrar-reembolsos.md); [11: Registrar movimientos y cerrar caja](11-registrar-movimientos-y-cerrar-caja.md).
+
+**Status:** ready-for-agent
+
+**Etapa:** 2. Venta completa por controles.
+
+## Criterios de aceptación
+
+- [ ] Revocar con permiso y mostrar que surte efecto al conectar; conservar las operaciones válidas dentro de vigencia y enviar a revisión las ubicadas después de la revocación.
+- [ ] Declarar un celular perdido con motivo; no reasignar cupos por caducidad. Una reasignación futura exige la declaración manual acordada.
+- [ ] Reunir en «Por revisar» operaciones posteriores a revocación, de equipos excluidos o perdidos y horas dudosas, con motivo y permisos específicos.
+- [ ] Aceptar, corregir con historial o rechazar mediante efecto revertido visible; nunca borrar las operaciones revisadas ni conceder implícitamente permisos de reembolso o inventario.
+- [ ] Permitir cierre con operaciones no verificadas ante celular perdido, justificando diferencia y mostrando pendientes. No presentarlo como completo hasta recuperación o declaración motivada de irrecuperable.
+- [ ] Si reaparece, enviar sus operaciones a revisión y reabrir la revisión incluso tras declararlo irrecuperable.
+- [ ] Declarar perdido permite tramitar desactivación de módulos conservando lo no verificado; no reconstruir operaciones ausentes ni borrar archivos pendientes.
+
+## Acuerdos aplicables
+
+Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-cierre), incluida la identidad visual aprobada. Este ticket incluye el recorrido completo aplicable y su evidencia; no se cierra solo por instalar dependencias o dejar código sin verificar.
+
+## Fuentes
+
+- [Mapa de planificación resuelto](../../mvp/map.md).
+- [Colaboración y cupos offline](../../mvp/issues/05-autoridad-y-cupos-offline.md).
+- [Vigencia, permisos y recuperación](../../mvp/issues/06-vigencia-permisos-y-recuperacion.md).
