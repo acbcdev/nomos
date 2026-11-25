@@ -12,7 +12,12 @@ export const testOperationSchema = z.strictObject({
       const length = Array.from(label).length
       return length >= 1 && length <= 200
     }, 'La etiqueta requiere entre 1 y 200 caracteres.'),
+      attachmentPath: z.string().optional(),
   }),
+}).superRefine((operation, context) => {
+  if (operation.body.attachmentPath && operation.body.attachmentPath !== `${operation.businessId}/${operation.operationId}`) {
+    context.addIssue({ code: 'custom', path: ['body', 'attachmentPath'], message: 'El archivo debe pertenecer a esta operación.' })
+  }
 })
 export type TestOperation = z.infer<typeof testOperationSchema>
 
@@ -30,4 +35,10 @@ export async function saveTestOperation(client: SupabaseClient<Database>, input:
   })
   if (error) throw error
   return testOperationSchema.parse({ operationId: data.operation_id, businessId: data.business_id, body: data.body })
+}
+
+export async function readTestOperations(client: SupabaseClient<Database>, businessId: string): Promise<TestOperation[]> {
+  const { data, error } = await client.from('test_operations').select('operation_id,business_id,body').eq('business_id', businessId)
+  if (error) throw error
+  return data.map((row) => testOperationSchema.parse({ operationId: row.operation_id, businessId: row.business_id, body: row.body }))
 }

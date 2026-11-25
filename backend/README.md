@@ -55,12 +55,16 @@ exclusiva de desarrollo.
 
 Una sesión puede invocar `create_test_business({ p_name })` para crear su propio
 negocio sintético y membresía con escritura. `saveTestOperation` valida y envía
-`{ operationId: UUID, businessId: UUID, body: { label: string } }`; la etiqueta
-admite entre 1 y 200 caracteres Unicode, sin campos adicionales. SQL replica las
-restricciones aunque la llamada omita Zod. `test_operations` expone
+`{ operationId: UUID, businessId: UUID, body: { label: string, attachmentPath?: string } }`;
+la etiqueta admite entre 1 y 200 caracteres Unicode y la ruta opcional debe
+coincidir con el negocio y la operación. SQL replica las restricciones aunque
+la llamada omita Zod. Reintentar la misma operación con el mismo autor, negocio
+y contenido devuelve el registro original; reutilizar el ID con otro contenido
+se rechaza. `test_operations` expone
 `operation_id`, `business_id`, `body`, `author_id` y `created_at`; los dos últimos
-los atribuye el servidor. La clave de operación es única: el comportamiento de
-reintentos de sincronización se implementa en el ticket 05.
+los atribuye el servidor. Para adjuntos, primero se carga el archivo privado a
+`<businessId>/<operationId>` con `upsert: true`; después se publica la operación
+que enlaza esa ruta. Una carga incompleta deja la operación pendiente local.
 
 Los registros se consultan con `client.from('test_operations').select(...)`.
 RLS restringe los resultados a membresías actuales; un ID ajeno devuelve un
@@ -70,6 +74,13 @@ No hay actualización/borrado de operaciones ni administración de membresías p
 el cliente en este recorrido. La prueba de solo lectura prepara su membresía
 mediante SQL administrativo en el contenedor LOCAL exclusivo de fixtures; todas
 las comprobaciones usan después clientes públicos autenticados, sin service key.
+
+La prueba integrada está en `/viabilidad/sync`. Usa un outbox local por celular,
+un cupo sintético de cinco operaciones y autorización offline de prueba por 30
+minutos. Al vencer, el celular queda en consulta hasta que la persona sincroniza
+y el servidor confirma de nuevo el permiso. Este plazo sirve solo para probar la
+expiración; no define la política de turnos del MVP. El envío y la recepción
+ocurren únicamente al pulsar «Sincronizar ahora».
 
 Los tipos públicos provienen de `pnpm exec supabase gen types --schema public`
 (con formato local y omitiendo helpers generados no usados). El tipo de cliente y

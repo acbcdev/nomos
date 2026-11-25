@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { LocalViability } from './local/LocalViability'
+import { SyncViability } from './sync/SyncViability'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname === '/viabilidad/local' ? <LocalViability /> : <App />}
+    {window.location.pathname === '/viabilidad/local'
+      ? <LocalViability />
+      : window.location.pathname === '/viabilidad/sync' ? <SyncViability /> : <App />}
   </StrictMode>,
 )

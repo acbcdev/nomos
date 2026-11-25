@@ -1,0 +1,217 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { ArrowLeft, Cloud, CloudOff, FileUp, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
+import { createBackendClient, readTestOperations, saveTestOperation } from '@/backend/client'
+import { createLocalStore, type LocalRecord } from '@/local/storage'
+import { canDeviceWrite, hasDeviceQuotaRemaining } from './authorization'
+import './sync.css'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const client = url && key ? createBackendClient(url, key) : null
+const store = createLocalStore('nomos-sync-viability')
+const allowance = 5
+const testAuthorizationMs = 30 * 60 * 1000
+type DeviceSetup = { businessId: string; canWrite: boolean; expiresAt: number }
+
+function setupKey(userId: string) { return `nomos-sync-device:${userId}` }
+function getDeviceId() {
+  const key = 'nomos-sync-device-id'
+  let id = localStorage.getItem(key)
+  if (!id) { id = crypto.randomUUID(); localStorage.setItem(key, id) }
+  return id
+}
+
+export function SyncViability() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [setup, setSetup] = useState<DeviceSetup | null>(null)
+  const [records, setRecords] = useState<LocalRecord[]>([])
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [businessName, setBusinessName] = useState('Negocio de prueba')
+  const [label, setLabel] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [online, setOnline] = useState(navigator.onLine)
+  const [now, setNow] = useState(0)
+  const [deviceId] = useState(getDeviceId)
+  const used = useMemo(() => records.filter((record) => record.originDeviceId === deviceId).length, [records, deviceId])
+  const canWrite = canDeviceWrite(setup, now)
+
+  useEffect(() => {
+    void store.read().then(({ records: saved }) => setRecords(saved))
+    if (!client) return
+    const applySession = (next: Session | null) => {
+      setSession(next)
+      setSetup(next ? JSON.parse(localStorage.getItem(setupKey(next.user.id)) ?? 'null') as DeviceSetup | null : null)
+    }
+    void client.auth.getSession().then(({ data }) => applySession(data.session))
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, next) => applySession(next))
+    return () => subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(Date.now()), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
+  }, [])
+
+  useEffect(() => {
+    if (!setup || setup.expiresAt <= now) return
+    const timer = window.setTimeout(() => setNow(Date.now()), setup.expiresAt - now)
+    return () => window.clearTimeout(timer)
+  }, [setup, now])
+
+  useEffect(() => {
+    if (!client || !session) return
+    void Promise.resolve(client.from('business_members').select('business_id,can_write').eq('user_id', session.user.id).limit(1).maybeSingle())
+      .then(({ data, error: loadError }) => {
+        if (loadError) throw loadError
+        if (data) {
+          const next = { businessId: data.business_id, canWrite: data.can_write, expiresAt: Date.now() + testAuthorizationMs }
+          localStorage.setItem(setupKey(session.user.id), JSON.stringify(next))
+          setSetup(next)
+        } else setSetup(null)
+      }).catch(() => setError('No se pudo verificar el permiso con el servidor. Se conserva la preparación local; sincroniza para confirmar su vigencia.'))
+  }, [session])
+
+  async function authenticate(createAccount: boolean, event?: FormEvent) {
+    event?.preventDefault()
+    if (!client) return
+    setBusy(true); setError(''); setMessage('')
+    const result = createAccount
+      ? await client.auth.signUp({ email, password })
+      : await client.auth.signInWithPassword({ email, password })
+    if (result.error) setError(result.error.message)
+    else setMessage(createAccount ? 'Cuenta de prueba creada. Inicia sesión para preparar el negocio.' : 'Sesión iniciada.')
+    setBusy(false)
+  }
+
+  async function createBusiness(event: FormEvent) {
+    event.preventDefault()
+    if (!client || !session) return
+    setBusy(true); setError('')
+    const { data, error: createError } = await client.rpc('create_test_business', { p_name: businessName.trim() })
+    if (createError) setError(createError.message)
+    else {
+      const next = { businessId: data, canWrite: true, expiresAt: Date.now() + testAuthorizationMs }
+      localStorage.setItem(setupKey(session.user.id), JSON.stringify(next))
+      setSetup(next)
+      setMessage('Dispositivo preparado para este negocio de prueba.')
+    }
+    setBusy(false)
+  }
+
+  async function saveOffline(event: FormEvent) {
+    event.preventDefault()
+    if (!setup || !canWrite || !hasDeviceQuotaRemaining(used, allowance)) return
+    setBusy(true); setError(''); setMessage('')
+    const record: LocalRecord = {
+      id: crypto.randomUUID(), operationId: crypto.randomUUID(), businessId: setup.businessId,
+      originDeviceId: deviceId, label: label.trim(), attachment: file ?? undefined, status: 'pending',
+    }
+    try {
+      await store.save(record)
+      setRecords((current) => [...current, record])
+      setLabel(''); setFile(null)
+      const picker = document.getElementById('sync-file') as HTMLInputElement | null
+      if (picker) picker.value = ''
+      setMessage('Operación guardada en este dispositivo. Sigue pendiente hasta que elijas sincronizar.')
+    } catch {
+      setError('No se guardó la operación ni su archivo. Conserva el formulario e inténtalo de nuevo.')
+    }
+    setBusy(false)
+  }
+
+  async function synchronize() {
+    if (!client || !session || !setup) return
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const { data, error: permissionError } = await client.from('business_members').select('can_write').eq('business_id', setup.businessId).eq('user_id', session.user.id).maybeSingle()
+      if (permissionError) throw permissionError
+      const refreshed = { ...setup, canWrite: data?.can_write ?? false, expiresAt: Date.now() + testAuthorizationMs }
+      setSetup(refreshed)
+      localStorage.setItem(setupKey(session.user.id), JSON.stringify(refreshed))
+      if (!refreshed.canWrite) throw new Error('Este dispositivo quedó en consulta. Las operaciones pendientes se conservaron.')
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : 'No se pudo comprobar el permiso.'
+      setError(reason)
+      setBusy(false)
+      return
+    }
+    const pending = (await store.read()).pending.filter((record) => record.businessId === setup.businessId && record.status !== 'sent')
+    for (const operation of pending) {
+      try {
+        let attachmentPath: string | undefined
+        if (operation.attachment) {
+          attachmentPath = `${operation.businessId}/${operation.operationId}`
+          const { error: uploadError } = await client.storage.from('business-files').upload(attachmentPath, operation.attachment, { upsert: true })
+          if (uploadError) throw uploadError
+        }
+        await saveTestOperation(client, {
+          operationId: operation.operationId,
+          businessId: operation.businessId,
+          body: { label: operation.label, ...(attachmentPath ? { attachmentPath } : {}) },
+        })
+        await store.updatePending(operation.operationId, { status: 'sent', error: undefined, attachmentPath })
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : 'No se pudo enviar.'
+        await store.updatePending(operation.operationId, { status: 'failed', error: reason })
+      }
+    }
+    try {
+      const remote = await readTestOperations(client, setup.businessId)
+      await store.mergeRemote(remote.map((operation) => ({
+        id: operation.operationId, operationId: operation.operationId, businessId: operation.businessId,
+        label: operation.body.label, attachmentPath: operation.body.attachmentPath, status: 'sent',
+      })))
+      const snapshot = await store.read()
+      setRecords(snapshot.records)
+      const failed = snapshot.pending.filter((record) => record.businessId === setup.businessId && record.status === 'failed').length
+      setMessage(failed ? `Sincronización terminada con ${failed} operación(es) pendientes de reintento.` : 'Sincronización completada. Los datos recibidos se combinaron con los guardados en este dispositivo.')
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : 'No se pudo sincronizar.'
+      setError(`No se pudo completar la sincronización: ${reason}`)
+    }
+    setBusy(false)
+  }
+
+  async function signOut() {
+    await client?.auth.signOut()
+    setSession(null); setSetup(null)
+  }
+
+  const deviceRecords = records.filter((record) => record.businessId === setup?.businessId)
+  const pendingCount = deviceRecords.filter((record) => record.status !== 'sent').length
+
+  return <div className="nomos-shell"><main className="sync-viability">
+    <a className="local-home" href="/"><ArrowLeft aria-hidden="true" /> Nomos / Inicio</a>
+    <header className="workspace-heading"><div><p className="eyebrow">05 / VIABILIDAD</p><h1>Sincronización manual</h1><p>Prueba sintética de operaciones y archivos entre dispositivos.</p></div><Badge variant="outline">{online ? <Cloud aria-hidden="true" /> : <CloudOff aria-hidden="true" />}{online ? 'Con conexión' : 'Sin conexión'}</Badge></header>
+    {!client && <Alert data-tone="error"><AlertTitle>Falta configuración local</AlertTitle><AlertDescription>Inicia Supabase local y ejecuta <code>pnpm backend:env</code> para preparar esta prueba.</AlertDescription></Alert>}
+    {client && !session && <section className="controls-panel"><h2>Preparar una persona de prueba</h2><form onSubmit={(event) => void authenticate(false, event)}><FieldGroup><Field><FieldLabel htmlFor="sync-email">Correo</FieldLabel><Input id="sync-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field><Field><FieldLabel htmlFor="sync-password">Contraseña</FieldLabel><Input id="sync-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} /></Field><div className="sync-actions"><Button type="submit" disabled={busy}>Iniciar sesión</Button><Button type="button" variant="outline" disabled={busy} onClick={() => void authenticate(true)}>Crear cuenta de prueba</Button></div></FieldGroup></form><p className="small-note">Cada dispositivo inicia sesión con una cuenta autorizada. Las credenciales no se guardan en esta pantalla.</p></section>}
+    {session && !setup && <section className="controls-panel"><h2>Preparar el negocio sintético</h2><form onSubmit={(event) => void createBusiness(event)}><FieldGroup><Field><FieldLabel htmlFor="sync-business">Nombre de prueba</FieldLabel><Input id="sync-business" value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={120} /></Field><Button type="submit" disabled={busy}>Crear y autorizar este dispositivo</Button></FieldGroup></form></section>}
+    {session && setup && <>
+      <section className="sync-status controls-panel"><div><div className="section-heading"><div><p className="eyebrow">DISPOSITIVO PREPARADO</p><h2>Operaciones sintéticas</h2></div><Badge variant={canWrite ? 'secondary' : 'outline'}>{canWrite ? 'Puede registrar' : setup.canWrite ? 'Autorización vencida · solo consulta' : 'Solo consulta'}</Badge></div><p className="small-note">Cupo local de prueba: {used} de {allowance}. Autorización sintética hasta {new Date(setup.expiresAt).toLocaleTimeString()}.</p></div><Button variant="outline" disabled={busy || !online} onClick={() => void synchronize()}><RefreshCw data-icon="inline-start" aria-hidden="true" />Sincronizar ahora · {pendingCount} pendientes</Button></section>
+      {canWrite && <section className="controls-panel"><h2>Guardar sin conexión</h2><form onSubmit={(event) => void saveOffline(event)}><FieldGroup><Field><FieldLabel htmlFor="sync-label">Etiqueta de operación</FieldLabel><Input id="sync-label" value={label} onChange={(event) => setLabel(event.target.value)} required maxLength={200} /></Field><Field><FieldLabel htmlFor="sync-file">Archivo privado opcional</FieldLabel><Input id="sync-file" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><p className="small-note"><FileUp aria-hidden="true" /> Se conserva localmente y se carga antes de publicar la operación.</p></Field><Button type="submit" disabled={busy || !label.trim() || !hasDeviceQuotaRemaining(used, allowance)}>Guardar en este dispositivo</Button>{!hasDeviceQuotaRemaining(used, allowance) && <p role="status" className="small-note">Cupo de prueba alcanzado. Sincroniza antes de registrar más.</p>}</FieldGroup></form></section>}
+      <section className="controls-panel"><div className="section-heading"><h2>Estado en este dispositivo</h2><Badge variant="outline">{pendingCount} pendientes</Badge></div><Separator /><ul className="sync-records">{deviceRecords.map((record) => <li key={record.operationId}><div><strong>{record.label}</strong><span>{record.attachment || record.attachmentPath ? 'Archivo privado adjunto' : 'Sin archivo'}</span></div><Badge variant={record.status === 'sent' ? 'secondary' : 'outline'}>{record.status === 'sent' ? 'Enviado' : record.status === 'failed' ? 'Falló' : 'Pendiente'}</Badge>{record.error && <p role="status">{record.error}</p>}</li>)}</ul></section>
+      <div className="sync-actions"><span className="small-note">Sesión: {session.user.email}</span><Button variant="ghost" onClick={() => void signOut()}>Cerrar sesión</Button></div>
+    </>}
+    {message && <Alert role="status" data-tone="success"><AlertDescription>{message}</AlertDescription></Alert>}
+    {error && <Alert role="alert" data-tone="error"><AlertTitle>Revisa la operación</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+  </main></div>
+}

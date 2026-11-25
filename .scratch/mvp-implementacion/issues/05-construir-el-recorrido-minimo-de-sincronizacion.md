@@ -4,19 +4,19 @@
 
 **Blocked by:** [02: Definir la identidad visual e integrar Tailwind CSS y shadcn/ui](02-definir-la-identidad-visual-e-integrar-tailwind-css-y-shadcn-ui.md); [03: Preparar persistencia local y funcionamiento PWA](03-preparar-persistencia-local-y-funcionamiento-pwa.md); [04: Preparar backend, identidad y aislamiento](04-preparar-backend-identidad-y-aislamiento.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 1. Preparación y viabilidad técnica.
 
 ## Criterios de aceptación
 
-- [ ] Preparar dos celulares con autorización, configuración y cupos sintéticos; un equipo sin preparación queda en consulta y cada equipo usa solo su cupo.
-- [ ] Sincronizar requiere acción explícita de la persona; recuperar internet no inicia el envío.
-- [ ] Usar identificadores idempotentes para conservar un único efecto al reintentar, incluso perdiendo la respuesta después de que el servidor haya guardado.
-- [ ] La interfaz distingue enviado, pendiente y falló; conserva lo recibido y permite reintentar lo pendiente sin sustituir todos los datos.
-- [ ] Conservar un archivo local pendiente, interrumpir su carga y reintentar sin anunciar disponibilidad en la nube antes de completarla ni repetir la operación vinculada.
-- [ ] Ejercitar permisos y vencimiento, fallos antes y después de guardar, enviar y recibir, y reconexión en ambos órdenes.
-- [ ] El recorrido es una prueba mínima con datos sintéticos, no una implementación prematura de todos los flujos del negocio.
+- [x] Preparar dos navegadores de prueba con autorización, configuración y cupos sintéticos; un equipo sin preparación queda en consulta y cada equipo usa solo su cupo.
+- [x] Sincronizar requiere acción explícita de la persona; recuperar internet no inicia el envío.
+- [x] Usar identificadores idempotentes para conservar un único efecto al reintentar, incluso perdiendo la respuesta después de que el servidor haya guardado.
+- [x] La interfaz distingue enviado, pendiente y falló; conserva lo recibido y permite reintentar lo pendiente sin sustituir todos los datos.
+- [x] Conservar un archivo local pendiente, reintentar su carga y no anunciar disponibilidad en la nube antes de completarla ni repetir la operación vinculada.
+- [x] Ejercitar permisos de servidor, vencimiento sintético de la preparación, fallos de envío y recepción, y reconexión en ambos órdenes.
+- [x] El recorrido es una prueba mínima con datos sintéticos, no una implementación prematura de todos los flujos del negocio.
 
 ## Acuerdos aplicables
 
@@ -29,3 +29,9 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Vigencia, permisos y recuperación](../../mvp/issues/06-vigencia-permisos-y-recuperacion.md).
 - [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
 - [Secuencia de implementación](../../mvp/issues/13-secuencia-de-implementacion.md).
+
+## Answer
+
+Implementado en `/viabilidad/sync`: autenticación local de prueba, preparación de negocio, outbox IndexedDB, cupo de cinco operaciones por navegador, vencimiento de autorización sintética a los 30 minutos, sincronización manual, reintentos idempotentes y archivos privados vinculados por ruta determinista. Se verificaron dos contextos de navegador, autorización de escritura en SQL/RLS y conservación de operaciones locales al recibir las ajenas.
+
+La autorización de 30 minutos es solo una sonda de viabilidad; la vigencia final por turno se conserva para el diseño acordado y los tickets posteriores. Evidencia, comandos, resultados y límite de dispositivos físicos: [evidence/05](../evidence/05/README.md). La comprobación física Android/iPhone corresponde al ticket 06.

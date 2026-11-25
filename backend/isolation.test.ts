@@ -27,6 +27,14 @@ test('an authenticated person creates and reads a synthetic operation for their 
     p_operation_id: id, p_business_id: businessId, p_body: { label: 'Operación sintética A' },
   })
   assert.equal(saved.error?.code ?? null, null)
+  const retried = await person.rpc('create_test_operation', {
+    p_operation_id: id, p_business_id: businessId, p_body: { label: 'Operación sintética A' },
+  })
+  assert.equal(retried.error, null, 'retry returns the already committed operation')
+  assert.equal(retried.data?.operation_id, id)
+  assert.equal((await person.rpc('create_test_operation', {
+    p_operation_id: id, p_business_id: businessId, p_body: { label: 'Payload distinto' },
+  })).error?.code, '23505', 'reusing an operation ID with different contents is rejected')
   const read = await person.from('test_operations').select('operation_id,body').eq('operation_id', id).single()
   assert.equal(read.error?.code ?? null, null)
   assert.deepEqual(read.data, { operation_id: id, body: { label: 'Operación sintética A' } })
@@ -38,6 +46,25 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const downloaded = await bucket.download(path)
     assert.equal(downloaded.error?.message ?? null, null)
     assert.equal(await downloaded.data!.text(), 'Comprobante sintético A')
+  })
+  await t.test('a retried file upload keeps one private path and one linked operation', async () => {
+    const operationId = randomUUID()
+    const path = `${businessId}/${operationId}`
+    const bucket = person.storage.from('business-files')
+    assert.equal((await bucket.upload(path, new Blob(['Adjunto sin conexión']))).error, null)
+    assert.equal((await bucket.upload(path, new Blob(['Adjunto sin conexión']), { upsert: true })).error, null)
+    const attached = await person.rpc('create_test_operation', {
+      p_operation_id: operationId, p_business_id: businessId,
+      p_body: { label: 'Operación con archivo', attachmentPath: path },
+    })
+    assert.equal(attached.error, null)
+    const retry = await person.rpc('create_test_operation', {
+      p_operation_id: operationId, p_business_id: businessId,
+      p_body: { label: 'Operación con archivo', attachmentPath: path },
+    })
+    assert.equal(retry.error, null)
+    assert.deepEqual(retry.data?.body, { label: 'Operación con archivo', attachmentPath: path })
+    assert.equal(await (await bucket.download(path)).data!.text(), 'Adjunto sin conexión')
   })
   await t.test('two businesses deny exact-ID record, action and file attacks', async () => {
     const other = client()
