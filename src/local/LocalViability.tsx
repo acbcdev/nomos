@@ -85,7 +85,7 @@ export function LocalViability() {
           <ul className="local-records">{records.map((record) => <li key={record.id}>{record.label}</li>)}</ul>
         </section>
         <aside className="controls-panel" aria-label="Estado de la aplicación">
-          <Badge variant="outline">{offlineReady ? 'Disponible sin conexión' : 'Preparando acceso sin conexión…'}</Badge>
+          <Badge variant="outline">{offlineReady || !!navigator.serviceWorker?.controller ? 'Disponible sin conexión' : 'Preparando acceso sin conexión…'}</Badge>
           {needRefresh && <>
             <p>La actualización conserva los registros y operaciones pendientes. Guarda el texto antes de actualizar.</p>
             <Button type="button" disabled={busy || !!label.trim()} onClick={() => void updateServiceWorker(true)}>Actualizar aplicación</Button>

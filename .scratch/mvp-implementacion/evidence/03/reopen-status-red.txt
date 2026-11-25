@@ -1,0 +1,51 @@
+$ playwright test e2e/local.spec.ts --project=chromium --grep 'conserva un registro'
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:68324) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4183 --strictPort
+[WebServer] (node:68352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:68406) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (5.5s)
+
+
+  1) [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Disponible sin conexión')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Disponible sin conexión') with timeout 5000ms
+      - waiting for getByText('Disponible sin conexión')
+
+
+      17 |   await expect(reopened.getByRole('listitem')).toContainText('Copia local conservada')
+      18 |   await expect(reopened.getByText('1 operación pendiente')).toBeVisible()
+    > 19 |   await expect(reopened.getByText('Disponible sin conexión')).toBeVisible()
+         |                                                               ^
+      20 |   await reopened.screenshot({ path: testInfo.outputPath('local-offline.png'), fullPage: true })
+      21 | })
+      22 |
+        at /private/tmp/nomos-mvp-03/e2e/local.spec.ts:19:63
+
+    Error Context: test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión 
+[ELIFECYCLE] Command failed with exit code 1.

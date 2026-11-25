@@ -33,6 +33,15 @@ Fuentes técnicas consultadas: [transacciones Dexie](https://dexie.org/docs/Dexi
 
 La inyección de cuota en Playwright ocurre en el límite IndexedDB, al fallar la segunda escritura. No simula cuota de un teléfono. La prueba comprueba mensaje de error, ausencia de confirmación y conservación del texto; reintenta, recarga y recupera una sola copia y un solo pendiente.
 
+## Cierre y regresión
+
+Se integró `implementation/mvp` en `550dc3a` (02 resuelto), conservando Tailwind y el plugin PWA, las dependencias de ambos tickets y la convención `PLAYWRIGHT_PORT`. La pantalla `/viabilidad/local` compone los controles shadcn y los tokens carbón/marfil/menta de 02; no incorpora operaciones del negocio.
+
+- [Check completo después de integrar 02](check-final.txt): lint y tipos completan, cuatro pruebas Vitest pasan, build de producción genera SW con 14 recursos precargados, trece pruebas Chromium pasan. Incluye regresión de 01 y 02. Se omite intencionalmente una ejecución móvil duplicada del reinicio de proceso/actualización: ese caso se verifica en Chromium de escritorio; offline y cuota sí se verifican también con viewport móvil.
+- Lint conserva tres avisos `react(only-export-components)` en archivos generados de shadcn (badge, button y toggle), ya presentes en 02; no hay avisos del código local. Los avisos de color de terminal de Node no afectan los resultados.
+- Revisión visual de las capturas finales: texto y controles visibles, paneles con la identidad de 02 y errores distinguibles, sin cortes observados en escritorio y celular. [Offline escritorio](local-offline-escritorio.png), [offline celular](local-offline-celular.png), [fallo celular](fallo-almacenamiento-celular.png), [actualización con pendiente](actualizacion-con-pendientes.png).
+- Esa revisión detectó un defecto real: al reabrir offline, el hook de registro reiniciaba su bandera y mostraba “Preparando…” pese a estar controlada la página por el SW. Se conserva [captura del defecto](reopen-status-red.png) y [regresión roja](reopen-status-red.txt). El estado ahora reconoce también el controlador activo. La regresión focalizada pasa en escritorio y móvil, junto con los dos casos de fallo/reintento ([cuatro pruebas verdes](reopen-status-green.txt)). La compilación del servidor de esas pruebas incluye el arreglo. Se repitió el caso focalizado de reinicio/actualización para conservar su captura con el estado corregido ([resultado](update-final.txt)).
+
 ## Reproducción
 
 ```sh

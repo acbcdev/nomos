@@ -16,6 +16,7 @@ test('conserva un registro pendiente al recargar y reabrir sin conexión', async
   await reopened.goto('/viabilidad/local')
   await expect(reopened.getByRole('listitem')).toContainText('Copia local conservada')
   await expect(reopened.getByText('1 operación pendiente')).toBeVisible()
+  await expect(reopened.getByText('Disponible sin conexión')).toBeVisible()
   await reopened.screenshot({ path: testInfo.outputPath('local-offline.png'), fullPage: true })
 })
 
