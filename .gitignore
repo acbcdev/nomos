@@ -26,3 +26,10 @@ dist-ssr
 # Browser test artifacts
 /playwright-report/
 /test-results/
+
+# Local credentials (never bundle server keys)
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/

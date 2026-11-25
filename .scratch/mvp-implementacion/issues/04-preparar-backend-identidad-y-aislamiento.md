@@ -4,7 +4,9 @@
 
 **Blocked by:** [01: Preparar la aplicación y sus verificaciones](01-preparar-la-aplicacion-y-sus-verificaciones.md).
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**Claim:** `implementation/mvp-04` sobre `c73f5cf`; worktree `/private/tmp/nomos-mvp-04`.
 
 **Etapa:** 1. Preparación y viabilidad técnica.
 

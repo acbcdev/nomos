@@ -1,0 +1,36 @@
+▶ an authenticated person creates and reads a synthetic operation for their business
+  ✔ a member uploads and reads exact bytes from private Storage (16.129542ms)
+  ✔ two businesses deny exact-ID record, action and file attacks (124.413875ms)
+  ✔ no session can read, write, execute actions or fetch private bytes (70.885417ms)
+  ✔ a read-only member reads own business but cannot write or grant permission (165.113ms)
+  ✖ the shared Zod client saves the minimal contract and rejects malformed input (1.097792ms)
+✖ an authenticated person creates and reads a synthetic operation for their business (566.553333ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 4
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 672.117333
+
+✖ failing tests:
+
+test at backend/isolation.test.ts:148:11
+✖ the shared Zod client saves the minimal contract and rejects malformed input (1.097792ms)
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/private/tmp/nomos-mvp-04/src/backend/client.ts' imported from /private/tmp/nomos-mvp-04/backend/isolation.test.ts
+      at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+      at moduleResolve (node:internal/modules/esm/resolve:865:10)
+      at defaultResolve (node:internal/modules/esm/resolve:992:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:691:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:708:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:740:52)
+      at #resolve (node:internal/modules/esm/loader:673:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:593:35)
+      at node:internal/modules/esm/loader:622:32
+      at TracingChannel.tracePromise (node:diagnostics_channel:362:14) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file:///private/tmp/nomos-mvp-04/src/backend/client.ts'
+  }
+$ node scripts/test-backend.mjs
+[ELIFECYCLE] Command failed with exit code 1.

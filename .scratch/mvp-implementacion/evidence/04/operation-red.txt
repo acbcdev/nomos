@@ -1,0 +1,31 @@
+$ node scripts/test-backend.mjs
+✖ an authenticated person creates and reads a synthetic operation for their business (284.314ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 403.16375
+
+✖ failing tests:
+
+test at backend/isolation.test.ts:10:1
+✖ an authenticated person creates and reads a synthetic operation for their business (284.314ms)
+  AssertionError [ERR_ASSERTION]: server creates a business for its authenticated member
+
+  'PGRST202' !== null
+
+      at TestContext.<anonymous> (file:///private/tmp/nomos-mvp-04/backend/isolation.test.ts:20:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1313:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'PGRST202',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+[ELIFECYCLE] Command failed with exit code 1.
