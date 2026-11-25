@@ -12,6 +12,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'chromium-mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'webkit-mobile', use: { ...devices['iPhone 17'], browserName: 'webkit' } },
   ],
   webServer: {
     command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,

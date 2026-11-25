@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 
 test('reiniciar el navegador y actualizar la PWA conserva registros y pendientes', async ({ playwright }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'El reinicio de proceso se verifica una vez; offline y fallos también en móvil.')
+  test.skip(!['chromium', 'webkit-mobile'].includes(testInfo.project.name), 'El reinicio de proceso se verifica en escritorio y WebKit móvil.')
   test.setTimeout(120_000)
   const temp = await mkdtemp(join(tmpdir(), 'nomos-pwa-'))
   const first = join(temp, 'first')
@@ -29,7 +29,9 @@ test('reiniciar el navegador y actualizar la PWA conserva registros y pendientes
   if (!address || typeof address === 'string') throw new Error('Servidor sin puerto')
   const url = `http://127.0.0.1:${address.port}/viabilidad/local`
   const profile = join(temp, 'profile')
-  let context = await playwright.chromium.launchPersistentContext(profile)
+  const browserType = testInfo.project.name === 'webkit-mobile' ? playwright.webkit : playwright.chromium
+  const device = testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : {}
+  let context = await browserType.launchPersistentContext(profile, device)
   try {
     let page = await context.newPage()
     await page.goto(url)
@@ -39,7 +41,7 @@ test('reiniciar el navegador y actualizar la PWA conserva registros y pendientes
     await expect(page.getByText('Disponible sin conexión')).toBeVisible()
     await context.close()
 
-    context = await playwright.chromium.launchPersistentContext(profile, { offline: true })
+    context = await browserType.launchPersistentContext(profile, { ...device, offline: true })
     page = await context.newPage()
     await page.goto(url)
     await expect(page.getByRole('listitem')).toHaveText('Pendiente durante actualización')

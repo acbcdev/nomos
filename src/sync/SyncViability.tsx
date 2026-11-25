@@ -160,9 +160,12 @@ export function SyncViability() {
     setBusy(true); setError(''); setMessage('')
     const record: LocalRecord = {
       id: crypto.randomUUID(), operationId: crypto.randomUUID(), businessId: setup.businessId,
-      originDeviceId: deviceId, label: label.trim(), attachment: file ?? undefined, status: 'pending',
+      originDeviceId: deviceId,
+      label: label.trim(),
+      status: 'pending',
     }
     try {
+      if (file) record.attachment = { data: await file.arrayBuffer(), type: file.type }
       await store.save(record)
       setRecords((current) => [...current, record])
       setLabel(''); setFile(null)
@@ -204,7 +207,10 @@ export function SyncViability() {
         let attachmentPath: string | undefined
         if (operation.attachment) {
           attachmentPath = `${operation.businessId}/${operation.operationId}`
-          const { error: uploadError } = await client.storage.from('business-files').upload(attachmentPath, operation.attachment, { upsert: true })
+          const attachment = operation.attachment instanceof Blob
+            ? operation.attachment
+            : new Blob([operation.attachment.data], { type: operation.attachment.type })
+          const { error: uploadError } = await client.storage.from('business-files').upload(attachmentPath, attachment, { upsert: true })
           if (uploadError) throw uploadError
         }
         await saveTestOperation(client, {

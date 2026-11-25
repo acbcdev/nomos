@@ -6,7 +6,7 @@ export type LocalRecord = {
   label: string
   businessId?: string
   originDeviceId?: string
-  attachment?: Blob
+  attachment?: Blob | { data: ArrayBuffer; type: string }
   attachmentPath?: string
   status?: 'pending' | 'sent' | 'failed'
   error?: string
