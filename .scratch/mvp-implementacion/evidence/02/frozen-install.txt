@@ -1,0 +1,7 @@
+? Verifying lockfile against supply-chain policies (421 entries)...
+[WARN] Request took 15869ms: https://registry.npmjs.org/@tailwindcss%2Foxide-android-arm64
+[WARN] Request took 15918ms: https://registry.npmjs.org/@tailwindcss%2Foxide-win32-arm64-msvc
+[WARN] Request took 21594ms: https://registry.npmjs.org/@tailwindcss%2Foxide-linux-x64-gnu
+[WARN] Request took 25409ms: https://registry.npmjs.org/@tailwindcss%2Foxide-linux-x64-musl
+[WARN] Request took 25913ms: https://registry.npmjs.org/@tailwindcss%2Foxide-darwin-x64
+[WARN] Request took 25992ms: https://registry.npmjs.org/@tailwindcss%2Foxide-freebsd-x64

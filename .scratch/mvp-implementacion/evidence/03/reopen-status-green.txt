@@ -1,0 +1,20 @@
+$ playwright test e2e/local.spec.ts
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:68769) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4183 --strictPort
+[WebServer] (node:68821) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 2 workers
+
+(node:68851) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:68850) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (564ms)
+  ✓  2 [chromium-mobile] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (580ms)
+  ✓  3 [chromium] › e2e/local.spec.ts:23:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto (357ms)
+  ✓  4 [chromium-mobile] › e2e/local.spec.ts:23:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto (373ms)
+
+  4 passed (4.3s)

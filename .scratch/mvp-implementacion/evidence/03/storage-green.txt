@@ -1,0 +1,10 @@
+$ vitest run src/local/storage.test.ts
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-03
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  00:50:25
+   Duration  1.05s (environment 47%, transform 32%, setup 17%, import 2%, tests 2%)
+

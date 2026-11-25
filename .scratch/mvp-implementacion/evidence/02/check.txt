@@ -1,0 +1,60 @@
+$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
+$ oxlint
+src/components/ui/badge.tsx:51:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/button.tsx:57:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/toggle.tsx:42:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+$ tsc -b
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-02
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  00:56:30
+   Duration  1.29s (environment 36%, transform 28%, import 17%, setup 11%, tests 7%)
+
+$ tsc -b && vite build
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2366 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.42 kB │ gzip:   0.27 kB
+dist/assets/manrope-vietnamese-wght-normal-usUDDRr7.woff2    8.52 kB
+dist/assets/manrope-greek-wght-normal-DL7QRZyv.woff2         9.44 kB
+dist/assets/manrope-cyrillic-wght-normal-Dvxsihut.woff2     14.50 kB
+dist/assets/manrope-latin-ext-wght-normal-Ch3YOpNY.woff2    15.12 kB
+dist/assets/manrope-latin-wght-normal-DHIcAJRg.woff2        24.83 kB
+dist/assets/index-D7kJ6o2S.css                              59.80 kB │ gzip:  14.14 kB
+dist/assets/index-DyEuUT8h.js                              366.58 kB │ gzip: 118.67 kB
+
+✓ built in 610ms
+$ playwright test
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:61310) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4182 --strictPort
+[WebServer] (node:61364) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 8 tests using 4 workers
+
+(node:61396) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61397) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61398) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61399) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (878ms)
+  ✓  2 [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (980ms)
+  ✓  3 [chromium-mobile] › e2e/visual-identity.spec.ts:6:1 › la muestra se adapta a celular, tablet y escritorio sin ocultar contenido (2.4s)
+  ✓  4 [chromium] › e2e/visual-identity.spec.ts:6:1 › la muestra se adapta a celular, tablet y escritorio sin ocultar contenido (2.7s)
+  ✓  5 [chromium-mobile] › e2e/visual-identity.spec.ts:30:1 › el acento mantiene la acción, selección y foco; el diálogo conserva acceso por teclado (1.8s)
+  ✓  6 [chromium] › e2e/visual-identity.spec.ts:30:1 › el acento mantiene la acción, selección y foco; el diálogo conserva acceso por teclado (1.9s)
+  ✓  7 [chromium-mobile] › e2e/visual-identity.spec.ts:59:1 › expone validación, éxito, carga, error recuperable y bloqueo sin prometer guardado (532ms)
+  ✓  8 [chromium] › e2e/visual-identity.spec.ts:59:1 › expone validación, éxito, carga, error recuperable y bloqueo sin prometer guardado (845ms)
+
+  8 passed (8.0s)

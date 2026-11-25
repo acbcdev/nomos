@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-02
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:51:06
+   Duration  3.26s (transform 39%, environment 36%, setup 11%, tests 8%, import 6%)
+

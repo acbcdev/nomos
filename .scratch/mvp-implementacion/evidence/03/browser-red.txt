@@ -1,0 +1,78 @@
+$ playwright test e2e/local.spec.ts --project=chromium
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:58727) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4183 --strictPort
+[WebServer] (node:58846) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:58854) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (30.1s)
+(node:59488) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  2 [chromium] › e2e/local.spec.ts:22:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto (30.1s)
+
+
+  1) [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByLabel('Etiqueta de prueba')
+
+
+      3 | test('conserva un registro pendiente al recargar y reabrir sin conexión', async ({ page, context }, testInfo) => {
+      4 |   await page.goto('/viabilidad/local')
+    > 5 |   await page.getByLabel('Etiqueta de prueba').fill('Copia local conservada')
+        |                                               ^
+      6 |   await page.getByRole('button', { name: 'Guardar en este dispositivo' }).click()
+      7 |   await expect(page.getByRole('status')).toContainText('Guardado en este dispositivo')
+      8 |   await expect(page.getByText('1 operación pendiente')).toBeVisible()
+        at /private/tmp/nomos-mvp-03/e2e/local.spec.ts:5:47
+
+    Error Context: test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/local-conserva-un-registro-dcb4c-rgar-y-reabrir-sin-conexión-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/local.spec.ts:22:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByLabel('Etiqueta de prueba')
+
+
+      27 |   `)
+      28 |   await page.goto('/viabilidad/local')
+    > 29 |   await page.getByLabel('Etiqueta de prueba').fill('Intento sin guardar')
+         |                                               ^
+      30 |   await page.getByRole('button', { name: 'Guardar en este dispositivo' }).click()
+      31 |   await expect(page.getByRole('alert')).toContainText('No se guardó')
+      32 |   await expect(page.getByRole('status')).not.toContainText('Guardado en este dispositivo')
+        at /private/tmp/nomos-mvp-03/e2e/local.spec.ts:29:47
+
+    Error Context: test-results/local-un-fallo-de-almacena-0ccee-uardado-y-conserva-el-texto-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/local-un-fallo-de-almacena-0ccee-uardado-y-conserva-el-texto-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/local-un-fallo-de-almacena-0ccee-uardado-y-conserva-el-texto-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión 
+    [chromium] › e2e/local.spec.ts:22:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto 
+[ELIFECYCLE] Command failed with exit code 1.
