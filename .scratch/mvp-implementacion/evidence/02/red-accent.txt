@@ -1,0 +1,46 @@
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-02
+
+ ❯ src/App.test.tsx (1 test | 1 failed) 35ms
+   × identifica Nomos y permite cambiar el acento de la muestra sin registrar operaciones 34ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/App.test.tsx > identifica Nomos y permite cambiar el acento de la muestra sin registrar operaciones
+TestingLibraryElementError: Unable to find an element with the text: Esta muestra no registra operaciones.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main>[39m
+      [36m<h1>[39m
+        [0mNomos[0m
+      [36m</h1>[39m
+      [36m<p>[39m
+        [0mGestiona la operación de tu negocio y tu equipo.[0m
+      [36m</p>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ getByText node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/App.test.tsx:9:17
+      7|   expect(screen.getByRole('heading', { name: 'Nomos' })).toBeVisible()
+      8|   expect(screen.getByText('Gestiona la operación de tu negocio y tu eq…
+      9|   expect(screen.getByText('Esta muestra no registra operaciones.')).to…
+       |                 ^
+     10|   const lavender = screen.getByRole('button', { name: 'Lavanda', exact…
+     11|   fireEvent.click(lavender)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  00:50:38
+   Duration  1.05s (environment 50%, transform 28%, setup 17%, tests 4%)
+
+[ELIFECYCLE] Test failed. See above for more details.
