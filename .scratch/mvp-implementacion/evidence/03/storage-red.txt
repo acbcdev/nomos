@@ -1,0 +1,35 @@
+$ vitest run src/local/storage.test.ts
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-03
+
+ ❯ src/local/storage.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/local/storage.test.ts [ src/local/storage.test.ts ]
+Error: Failed to resolve import "./storage" from "src/local/storage.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /private/tmp/nomos-mvp-03/src/local/storage.test.ts:3:33
+  1  |  import "fake-indexeddb/auto";
+  2  |  import { expect, test } from "vitest";
+  3  |  import { createLocalStore } from "./storage";
+     |                                    ^
+  4  |  test("recupera el registro y su operación pendiente al reabrir el almacenamiento", async () => {
+  5  |  	const name = `local-${crypto.randomUUID()}`;
+ ❯ TransformPluginContext._formatLog node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/.pnpm/vite@8.3.8_@types+node@24.19.2_terser@5.51.4/node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  00:50:02
+   Duration  1.03s (environment 70%, setup 27%, transform 3%)
+
+[ELIFECYCLE] Test failed. See above for more details.

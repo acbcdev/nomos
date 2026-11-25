@@ -1,0 +1,35 @@
+Legend: production dependency, optional only, dev only
+
+nomos@0.0.0 /private/tmp/nomos-mvp-03 (PRIVATE)
+│
+│   dependencies:
+├── dexie@4.4.7
+├── react@19.3.1
+├── react-dom@19.3.1
+│
+│   devDependencies:
+├── @babel/core@7.29.13
+├── @playwright/test@1.65.1
+├── @rolldown/plugin-babel@0.3.1
+├── @testing-library/jest-dom@8.0.0
+├── @testing-library/react@16.3.3
+├── @types/babel__core@7.20.5
+├── @types/node@24.19.2
+├── @types/react@19.3.0
+├── @types/react-dom@19.3.0
+├── @vitejs/plugin-react@6.3.0
+├── babel-plugin-react-compiler@1.0.0
+├── fake-indexeddb@6.2.8
+├── jsdom@31.0.1
+├── oxlint@1.94.0
+├── typescript@7.0.2
+├── vite@8.3.8
+├── vite-plugin-pwa@2.0.0
+├── vitest@5.1.1
+└── workbox-window@7.4.1
+
+22 packages
+v24.16.0
+12.16.1
+Google Chrome for Testing 159.0.8154.6 
+
