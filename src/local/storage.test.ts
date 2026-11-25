@@ -48,3 +48,18 @@ test('conserva el estado local de una operación y permite reintentarla', async 
   expect((await store.read()).pending[0]).toMatchObject({ ...record, status: 'sent' })
   store.close()
 })
+
+test('conserva la clave local al conciliar una respuesta perdida antes del reintento', async () => {
+  const store = createLocalStore(`local-${crypto.randomUUID()}`)
+  const record = { id: 'clave-local', operationId: 'operacion-remota', label: 'Reintento idempotente' }
+  await store.save(record)
+  await store.updatePending(record.operationId, { status: 'failed', error: 'respuesta perdida' })
+  await store.mergeRemote([{ ...record, id: record.operationId, status: 'sent' }])
+  await store.updatePending(record.operationId, { status: 'sent', error: undefined })
+
+  const snapshot = await store.read()
+  expect(snapshot.records).toHaveLength(1)
+  expect(snapshot.records[0]).toMatchObject({ ...record, status: 'sent' })
+  expect(snapshot.pending[0]).toMatchObject({ ...record, status: 'sent' })
+  store.close()
+})

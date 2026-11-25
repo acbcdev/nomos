@@ -32,23 +32,53 @@ test('reintenta envíos fallidos y recibe en consulta sin reemplazar datos local
 
   await first.setOffline(false)
   await expect(firstPage.getByText('Pendiente', { exact: true })).toBeVisible()
-  let failSend = true
-  await firstPage.route('**/rest/v1/rpc/create_test_operation*', async (route) => {
-    if (failSend) {
-      failSend = false
-      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'injected send failure', code: 'TEST_FAILURE' }) })
+  let loseUploadResponse = true
+  await firstPage.route('**/storage/v1/object/business-files/**', async (route) => {
+    if (loseUploadResponse) {
+      loseUploadResponse = false
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      await route.abort()
       return
     }
     await route.continue()
   })
   await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
   await expect(firstPage.getByText('Falló', { exact: true })).toBeVisible()
-  await expect(firstPage.getByText('injected send failure')).toBeVisible()
-  expect(failSend).toBe(false)
+  await expect.poll(() => loseUploadResponse).toBe(false)
   await expect(firstPage.getByText('Sincronización terminada con 1 operación(es) pendientes de reintento.')).toBeVisible()
-  await expect(firstPage.getByText('Operación de prueba')).toBeVisible()
   await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
   await expect(firstPage.getByText('Enviado', { exact: true })).toBeVisible()
+  await firstPage.unroute('**/storage/v1/object/business-files/**')
+
+  await first.setOffline(true)
+  await firstPage.getByLabel('Etiqueta de operación').fill('Respuesta perdida tras guardar')
+  await firstPage.getByRole('button', { name: 'Guardar en este dispositivo' }).click()
+  await expect(firstPage.getByText('Respuesta perdida tras guardar')).toBeVisible()
+  await first.setOffline(false)
+  let loseSendResponse = true
+  const sendRoute = '**/rest/v1/rpc/create_test_operation*'
+  await firstPage.route(sendRoute, async (route) => {
+    if (loseSendResponse) {
+      loseSendResponse = false
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      await route.abort()
+      return
+    }
+    await route.continue()
+  })
+  await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
+  await expect(firstPage.getByText('Falló', { exact: true })).toBeVisible()
+  await expect.poll(() => loseSendResponse).toBe(false)
+  await expect(firstPage.getByText('Sincronización terminada con 1 operación(es) pendientes de reintento.')).toBeVisible()
+  await expect(firstPage.getByText('Operación de prueba')).toBeVisible()
+  const retryResponse = firstPage.waitForResponse((response) => response.url().includes('/rpc/create_test_operation'))
+  await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
+  const retriedOperation = await retryResponse
+  expect(retriedOperation.status()).toBe(200)
+  await expect(firstPage.getByText('Enviado', { exact: true })).toHaveCount(2)
+  await firstPage.unroute(sendRoute)
 
   const second = await browser.newContext()
   const secondPage = await second.newPage()
@@ -98,11 +128,11 @@ test('reintenta envíos fallidos y recibe en consulta sin reemplazar datos local
   await secondPage.unroute(operationsRoute)
   expect(failReceive).toBe(false)
   await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
-  await expect(secondPage.getByText('Enviado', { exact: true })).toBeVisible()
+  await expect(secondPage.getByText('Enviado', { exact: true })).toHaveCount(2)
   await secondPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
   await expect(secondPage.getByText('Operación de prueba')).toBeVisible()
   await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
-  await expect(secondPage.getByText('Enviado', { exact: true })).toHaveCount(2)
+  await expect(secondPage.getByText('Enviado', { exact: true })).toHaveCount(3)
   await first.close()
   await second.close()
 })

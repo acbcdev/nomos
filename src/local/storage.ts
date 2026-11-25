@@ -42,7 +42,7 @@ export function createLocalStore(name = 'nomos-local') {
         for (const record of remote) {
           const local = await records.where('operationId').equals(record.operationId).first()
           if (local) {
-            await records.update(local.id, { ...record, status: local.status })
+            await records.update(local.id, { ...record, id: local.id, status: local.status })
           } else {
             await records.add({ ...record, status: 'sent' })
           }
