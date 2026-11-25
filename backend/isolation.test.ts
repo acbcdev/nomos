@@ -168,10 +168,10 @@ test('an authenticated person creates and reads a synthetic operation for their 
     for (const body of invalidBodies) {
       for (const rpc of [false, true]) {
         const operationId = randomUUID()
-        const payload = rpc
+        const payload: Record<string, unknown> = rpc
           ? { p_operation_id: operationId, p_business_id: businessId, p_body: body }
           : { operation_id: operationId, business_id: businessId, body }
-        const response = await fetch(`${url}/rest/v1/${rpc ? 'rpc/create_test_operation' : 'test_operations'}`, {
+        const response: Response = await fetch(`${url}/rest/v1/${rpc ? 'rpc/create_test_operation' : 'test_operations'}`, {
           method: 'POST', headers, body: JSON.stringify(payload),
         })
         assert.equal(response.status, 400)

@@ -1,0 +1,19 @@
+$ node scripts/test-backend.mjs
+▶ an authenticated person creates and reads a synthetic operation for their business
+  ✔ a member uploads and reads exact bytes from private Storage (17.127584ms)
+  ✔ two businesses deny exact-ID record, action and file attacks (113.032542ms)
+  ✔ no session can read, write, execute actions or fetch private bytes (70.523209ms)
+  ✔ a read-only member reads own business but cannot write or grant permission (146.251084ms)
+  ✔ the shared Zod client saves the minimal contract and rejects malformed input (52.162541ms)
+  ✔ direct HTTP and RPC reject invalid payloads even when Zod is bypassed (38.269417ms)
+✔ an authenticated person creates and reads a synthetic operation for their business (612.59ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 705.859167
+
+Exit: 0

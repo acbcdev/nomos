@@ -1,0 +1,84 @@
+$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
+$ oxlint
+src/components/ui/toggle.tsx:42:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/button.tsx:57:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/badge.tsx:51:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+$ tsc -b
+$ vitest run
+
+ RUN  v5.1.1 /private/tmp/nomos-mvp-04
+
+
+ Test Files  2 passed (2)
+      Tests  4 passed (4)
+   Start at  01:11:57
+   Duration  1.72s (transform 40%, environment 33%, setup 12%, import 10%, tests 5%)
+
+$ tsc -b && vite build
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2374 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                                    0.30 kB
+dist/index.html                                              0.53 kB │ gzip:   0.32 kB
+dist/assets/manrope-vietnamese-wght-normal-usUDDRr7.woff2    8.52 kB
+dist/assets/manrope-greek-wght-normal-DL7QRZyv.woff2         9.44 kB
+dist/assets/manrope-cyrillic-wght-normal-Dvxsihut.woff2     14.50 kB
+dist/assets/manrope-latin-ext-wght-normal-Ch3YOpNY.woff2    15.12 kB
+dist/assets/manrope-latin-wght-normal-DHIcAJRg.woff2        24.83 kB
+dist/assets/index-BgL3KvtI.css                              60.80 kB │ gzip:  14.31 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js              5.65 kB │ gzip:   2.20 kB
+dist/assets/index-BkzK8WZA.js                              473.20 kB │ gzip: 153.22 kB
+
+✓ built in 1.11s
+
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (602.92 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-2fbc6a65.js
+$ playwright test
+[WebServer] $ tsc -b && vite build
+[WebServer] (node:70186) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite preview --host 127.0.0.1 --port 4184 --strictPort
+[WebServer] (node:70202) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 14 tests using 5 workers
+
+(node:70211) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:70212) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:70210) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:70213) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:70214) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -   5 [chromium-mobile] › e2e/local-update.spec.ts:8:1 › reiniciar el navegador y actualizar la PWA conserva registros y pendientes
+  ✓   4 [chromium] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (1.5s)
+  ✓   2 [chromium] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (2.0s)
+  ✓   6 [chromium-mobile] › e2e/local.spec.ts:3:1 › conserva un registro pendiente al recargar y reabrir sin conexión (2.1s)
+(node:70273) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   7 [chromium] › e2e/local.spec.ts:23:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto (868ms)
+  ✓   8 [chromium-mobile] › e2e/local.spec.ts:23:1 › un fallo de almacenamiento nunca confirma guardado y conserva el texto (903ms)
+  ✓   1 [chromium] › e2e/visual-identity.spec.ts:6:1 › la muestra se adapta a celular, tablet y escritorio sin ocultar contenido (3.5s)
+(node:70280) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 [chromium-mobile] › e2e/startup.spec.ts:3:1 › inicia Nomos en español desde su entrada pública (867ms)
+  ✓  11 [chromium-mobile] › e2e/visual-identity.spec.ts:6:1 › la muestra se adapta a celular, tablet y escritorio sin ocultar contenido (1.4s)
+  ✓  10 [chromium] › e2e/visual-identity.spec.ts:30:1 › el acento mantiene la acción, selección y foco; el diálogo conserva acceso por teclado (3.1s)
+  ✓  12 [chromium-mobile] › e2e/visual-identity.spec.ts:30:1 › el acento mantiene la acción, selección y foco; el diálogo conserva acceso por teclado (2.1s)
+  ✓  13 [chromium] › e2e/visual-identity.spec.ts:59:1 › expone validación, éxito, carga, error recuperable y bloqueo sin prometer guardado (1.4s)
+  ✓   3 [chromium] › e2e/local-update.spec.ts:8:1 › reiniciar el navegador y actualizar la PWA conserva registros y pendientes (8.8s)
+  ✓  14 [chromium-mobile] › e2e/visual-identity.spec.ts:59:1 › expone validación, éxito, carga, error recuperable y bloqueo sin prometer guardado (762ms)
+
+  1 skipped
+  13 passed (12.3s)
+
+Exit: 0

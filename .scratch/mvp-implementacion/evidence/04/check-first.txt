@@ -1,0 +1,12 @@
+$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
+$ oxlint
+src/components/ui/toggle.tsx:42:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/button.tsx:57:18: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/ui/badge.tsx:51:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+$ tsc -b
+backend/isolation.test.ts(171,15): error TS7022: 'payload' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+backend/isolation.test.ts(174,15): error TS7022: 'response' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.
+
+Exit: 1

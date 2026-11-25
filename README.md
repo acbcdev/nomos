@@ -36,3 +36,5 @@ Las pruebas de navegador inician su propio servidor de la compilación en `127.0
 La emulación de tamaño de celular no acredita funcionamiento en dispositivos físicos. Esa evidencia corresponde a la puerta de viabilidad del ticket 06.
 
 Ver [tickets de implementación](.scratch/mvp-implementacion/README.md), [glosario](GLOSSARY.md) y [evidencia del ticket 01](.scratch/mvp-implementacion/evidence/01/README.md).
+
+Ver [backend local, contratos y pruebas de aislamiento](backend/README.md) para iniciar Supabase y ejecutar la matriz autenticada real.
