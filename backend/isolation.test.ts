@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import type { Database } from '../src/backend/database.types.ts'
+import type { Database, Json } from '../src/backend/database.types.ts'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
@@ -22,6 +22,9 @@ test('an authenticated person creates and reads a synthetic operation for their 
   assert.equal(business.error?.code ?? null, null, 'server creates a business for its authenticated member')
   const businessId = business.data
   assert.ok(businessId)
+  const owner = await person.from('business_members').select('permissions').eq('business_id',businessId).single()
+  assert.ok(owner.data)
+  assert.equal((owner.data.permissions as Record<string,boolean>)['devices.authorize'],true)
   await t.test('business setup preserves module dependencies, exact catalog prices and explicit permissions', async () => {
     const setup = await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
@@ -34,7 +37,7 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
-    })).error?.code, '55000', 'module deactivation remains blocked until disconnected devices can be checked')
+    })).error, null, 'module deactivation is safe before any device is prepared')
     assert.ok((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Inválido', p_accent: 'menta', p_currency: 'USD', p_locale: 'es-CO',
       p_time_zone: 'America/Bogota', p_day_start: '00:00:00', p_enabled_modules: ['mesas'],
@@ -49,20 +52,175 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal(String(savedProduct.data?.price_minor_units), '9007199254740993')
     assert.equal(savedProduct.data?.sale_mode, 'amount')
 
+    const deviceId = randomUUID()
+    const turnEnd = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+    const authorization = await person.rpc('prepare_business_device', {
+      p_business_id: businessId, p_device_id: deviceId, p_name: 'Mostrador Android',
+      p_user_ids: [login.data.user!.id], p_turn_ends_at: turnEnd,
+    })
+    assert.equal(authorization.error, null)
+    assert.ok(authorization.data)
+    assert.deepEqual(authorization.data.authorized_user_ids, [login.data.user!.id])
+    assert.equal(authorization.data.status, 'authorized')
+    assert.equal((authorization.data.authorization_snapshot as {business:{currency:string}}).business.currency, 'USD')
+    assert.equal((authorization.data.authorization_snapshot as {resources:{scope:string}}).resources.scope, 'business')
+    assert.ok(Date.parse(authorization.data.expires_at) > Date.parse(turnEnd), 'the 12-hour margin extends the shift')
+    const offlineId = randomUUID()
+    const offlineBody = {
+      label: 'Creada con PIN local', originUserId: login.data.user!.id, originDeviceId: deviceId,
+      reportedCreatedAt: new Date().toISOString(),
+    }
+    const offlineOperation = await person.rpc('create_test_operation', {
+      p_operation_id: offlineId, p_business_id: businessId, p_body: offlineBody,
+    })
+    assert.equal(offlineOperation.error, null)
+    assert.deepEqual(offlineOperation.data?.body, offlineBody, 'the synced record preserves its offline person and device')
+    const spoofedActor = await person.rpc('create_test_operation', {
+      p_operation_id: randomUUID(), p_business_id: businessId,
+      p_body: { ...offlineBody, originUserId: randomUUID() },
+    })
+    assert.equal(spoofedActor.error?.code, '42501', 'the actor must appear in this device authorization')
+    assert.equal((await person.rpc('create_test_operation', {
+      p_operation_id: randomUUID(), p_business_id: businessId,
+      p_body: { ...offlineBody, reportedCreatedAt: new Date(Date.parse(authorization.data.expires_at) + 1000).toISOString() },
+    })).error?.code, '42501', 'an operation created after the device authorization expired is rejected')
+    assert.equal((await person.rpc('create_test_operation', {
+      p_operation_id: randomUUID(), p_business_id: businessId,
+      p_body: { label: 'Origen incompleto', originUserId: login.data.user!.id },
+    })).error?.code, '23514', 'origin actor and device must be supplied together')
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
+    })).error, null)
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+    })).error?.code, '55000', 'module deactivation waits until the prepared device syncs or is declared lost')
+    const refreshedDeviceSnapshot = await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    assert.equal(refreshedDeviceSnapshot.error,null)
+    const currentRevision = await person.from('test_businesses').select('configuration_revision').eq('id',businessId).single()
+    assert.equal((refreshedDeviceSnapshot.data as {revision:number}).revision, currentRevision.data?.configuration_revision)
+    assert.deepEqual((refreshedDeviceSnapshot.data as {snapshot:{business:{enabled_modules:string[]}}}).snapshot.business.enabled_modules,['pedidos','mesas','gastos'])
+    assert.equal((await person.rpc('update_business_setup',{
+      p_business_id: businessId,p_name:'Negocio con reglas',p_accent:'lavanda',p_currency:'USD',p_locale:'es-CO',
+      p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas','gastos'],
+    })).error,null)
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:deviceId,
+      p_revision:(refreshedDeviceSnapshot.data as {revision:number}).revision,
+      p_snapshot:(refreshedDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error?.code,'40001','a stale snapshot cannot acknowledge a newer configuration')
+    const latestDeviceSnapshot = await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:deviceId,
+      p_revision:(latestDeviceSnapshot.data as {revision:number}).revision,
+      p_snapshot:(latestDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error,null)
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+    })).error,null,'a live device that synced the current configuration no longer blocks module deactivation')
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
+    })).error,null)
+
     const teammate = client()
     const teamEmail = `nomos-team-${randomUUID()}@example.test`
-    assert.equal((await teammate.auth.signUp({ email: teamEmail, password: `Local-${randomUUID()}!` })).error, null)
+    const teamPassword = `Local-${randomUUID()}!`
+    assert.equal((await teammate.auth.signUp({ email: teamEmail, password: teamPassword })).error, null)
     assert.equal((await person.rpc('add_business_member_by_email', { p_business_id: businessId, p_email: teamEmail })).error, null)
+    const readonlyPerson = client()
+    const readonlyEmail = `nomos-readonly-${randomUUID()}@example.test`
+    const readonlyPassword = `Local-${randomUUID()}!`
+    const readonlySignup = await readonlyPerson.auth.signUp({ email: readonlyEmail, password: readonlyPassword })
+    assert.equal(readonlySignup.error, null)
+    assert.equal((await person.rpc('add_business_member_by_email', { p_business_id: businessId, p_email: readonlyEmail })).error, null)
     const members = await person.rpc('list_business_members', { p_business_id: businessId })
     assert.equal(members.error, null)
     const member = members.data?.find((item) => item.email === teamEmail)
     assert.deepEqual(member?.permissions, {}, 'adding a team member grants no operational permissions')
+    assert.equal((await teammate.rpc('prepare_business_device', {
+      p_business_id: businessId, p_device_id: randomUUID(), p_name: 'No autorizado',
+      p_user_ids: [member!.user_id], p_turn_ends_at: turnEnd,
+    })).error?.code, '42501', 'membership does not authorize a device')
     assert.equal((await person.rpc('set_business_member_permissions', {
-      p_business_id: businessId, p_user_id: member!.user_id, p_permissions: { 'inventory.write': true },
+      p_business_id: businessId, p_user_id: member!.user_id, p_permissions: { 'inventory.write': true, 'orders.write': true },
     })).error, null)
     const updatedMembers = await person.rpc('list_business_members', { p_business_id: businessId })
-    assert.deepEqual(updatedMembers.data?.find((item) => item.email === teamEmail)?.permissions, { 'inventory.write': true })
-    assert.equal((await teammate.from('business_members').select('can_write').eq('business_id', businessId).single()).data?.can_write, false, 'inventory permission does not grant the legacy order-write capability')
+    assert.deepEqual(updatedMembers.data?.find((item) => item.email === teamEmail)?.permissions, { 'inventory.write': true, 'orders.write': true })
+    assert.equal((await teammate.from('business_members').select('can_write').eq('business_id', businessId).single()).data?.can_write, true, 'order permission grants the legacy sync write capability')
+    const sharedDeviceId = randomUUID()
+    const sharedAuthorization = await person.rpc('prepare_business_device', {
+      p_business_id: businessId, p_device_id: sharedDeviceId, p_name: 'Celular compartido',
+      p_user_ids: [login.data.user!.id, member!.user_id, readonlySignup.data.user!.id], p_turn_ends_at: turnEnd,
+    })
+    assert.equal(sharedAuthorization.error, null)
+    assert.equal((await teammate.auth.signInWithPassword({ email: teamEmail, password: teamPassword })).error, null)
+    assert.equal((await readonlyPerson.auth.signInWithPassword({ email: readonlyEmail, password: readonlyPassword })).error, null)
+    assert.equal((await readonlyPerson.from('business_members').select('can_write').eq('business_id', businessId).single()).data?.can_write, false)
+    const teammateOperationId = randomUUID()
+    const teammateBody = {
+      label: 'Guardada por persona autorizada con PIN', originUserId: member!.user_id,
+      originDeviceId: sharedDeviceId, reportedCreatedAt: new Date().toISOString(),
+    }
+    const teammateOperation = await teammate.rpc('create_test_operation', {
+      p_operation_id: teammateOperationId, p_business_id: businessId, p_body: teammateBody,
+    })
+    assert.equal(teammateOperation.error, null, 'an authorized team member can sync as their local PIN session')
+    const sharedRetry = await readonlyPerson.rpc('create_test_operation', {
+      p_operation_id: teammateOperation.data!.operation_id, p_business_id: businessId,
+      p_body: teammateOperation.data!.body,
+    })
+    assert.equal(sharedRetry.error, null, 'a read-only session can sync and retry an authorized operator’s pending operation')
+    assert.equal((await person.rpc('set_business_member_permissions', {
+      p_business_id: businessId,p_user_id:member!.user_id,p_permissions:{'inventory.write':true},
+    })).error,null)
+    assert.equal((await teammate.rpc('create_test_operation', {
+      p_operation_id:randomUUID(),p_business_id:businessId,
+      p_body:{...teammateBody,label:'Creada antes de recibir el cambio'},
+    })).error,null,'the last synced permission snapshot remains in force until this device syncs')
+    const updatedSnapshot = await readonlyPerson.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:sharedDeviceId})
+    assert.deepEqual((updatedSnapshot.data as {snapshot:{members:Record<string,Record<string,boolean>>}}).snapshot.members[member!.user_id],{'inventory.write':true})
+    assert.equal((await readonlyPerson.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:sharedDeviceId,
+      p_revision:(updatedSnapshot.data as {revision:number}).revision,
+      p_snapshot:(updatedSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error,null)
+    assert.equal((await teammate.rpc('create_test_operation', {
+      p_operation_id:randomUUID(),p_business_id:businessId,p_body:{...teammateBody,label:'Después de revocar Pedido'},
+    })).error?.code,'42501','updated permissions apply after sync')
+    assert.equal((await readonlyPerson.rpc('create_test_operation', {
+      p_operation_id:teammateOperation.data!.operation_id,p_business_id:businessId,p_body:teammateOperation.data!.body,
+    })).error,null,'a retry of the already received operation remains idempotent after permission changes')
+    assert.equal((await person.rpc('revoke_business_device', {
+      p_business_id: businessId, p_device_id: sharedAuthorization.data!.id, p_lost: false, p_reason: '',
+    })).error, null)
+    assert.equal((await readonlyPerson.rpc('acknowledge_business_device_revocation', {
+      p_business_id: businessId, p_device_id: sharedDeviceId,
+    })).error, null)
+
+    assert.equal((await person.rpc('revoke_business_device', {
+      p_business_id: businessId, p_device_id: authorization.data.id, p_lost: false, p_reason: '',
+    })).error, null)
+    assert.equal((await person.rpc('get_business_device_authorization', {p_business_id:businessId,p_device_id:deviceId})).data?.[0].status,'revoked')
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+    })).error?.code,'55000','revocation does not unblock a module until the device acknowledges it')
+    assert.equal((await person.rpc('acknowledge_business_device_revocation',{p_business_id:businessId,p_device_id:deviceId})).error,null)
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+    })).error,null,'an acknowledged revocation allows safe module deactivation')
+    const lostDevice = await person.rpc('prepare_business_device', {
+      p_business_id: businessId,p_device_id:randomUUID(),p_name:'Celular perdido',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd,
+    })
+    assert.equal(lostDevice.error,null)
+    assert.equal((await person.rpc('revoke_business_device', {
+      p_business_id: businessId, p_device_id: lostDevice.data!.id, p_lost: true, p_reason: 'No aparece al cierre',
+    })).error, null)
+    assert.equal((await person.rpc('list_business_devices', { p_business_id: businessId })).data?.[0].status, 'lost')
 
     execFileSync('docker', ['exec', '-i', 'supabase_db_nomos-mvp', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
       input: `update public.test_businesses set first_amount_at=now() where id='${businessId}';`,

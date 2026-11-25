@@ -25,11 +25,12 @@ const modules = [
 ] as const
 const permissions = [
   ['business.configure', 'Configurar negocio'], ['team.manage', 'Gestionar equipo'], ['catalog.manage', 'Gestionar catálogo'],
+  ['devices.authorize', 'Autorizar o renovar celulares'], ['devices.revoke', 'Revocar o declarar celulares perdidos'], ['operations.review', 'Revisar operaciones'],
   ['orders.write', 'Operar Pedidos'], ['tables.write', 'Operar Mesas'], ['inventory.write', 'Operar Inventario'],
   ['expenses.write', 'Operar Gastos'], ['notes.write', 'Operar Notas'],
 ] as const
 type Permission = typeof permissions[number][0]
-type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null }
+type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null; offline_margin_hours: number; offline_hard_limit_hours: number }
 type Member = { user_id: string; email: string; permissions: Partial<Record<Permission, boolean>> }
 type Product = { id: string; name: string; price_minor_units: number | string; sale_mode: string; active: boolean }
 
@@ -145,7 +146,14 @@ export function BusinessSetup() {
       p_day_start: String(form.get('day-start') ?? '00:00'), p_enabled_modules: pendingModules,
     })
     if (saveError) setError(saveError.message)
-    else setNotice('Configuración del negocio guardada.')
+    else {
+      const limits = await client.rpc('update_offline_authorization_limits', {
+        p_business_id: business.id, p_margin_hours: Number(form.get('offline-margin')),
+        p_hard_limit_hours: Number(form.get('offline-hard-limit')),
+      })
+      if (limits.error) setError(limits.error.message)
+      else setNotice('Configuración del negocio guardada.')
+    }
     setWorking(false)
   }
 
@@ -202,13 +210,15 @@ export function BusinessSetup() {
         </nav>
         {canConfigure && <form id="business-settings" className="business-card" onSubmit={(event) => void saveSettings(event)}>
           <input type="hidden" name="accent" value={business.accent} />
-          <div className="business-section-title"><div><p className="eyebrow">01 / NEGOCIO</p><h2>Identidad y operación</h2></div><Button type="submit" disabled={working}><Save data-icon="inline-start" aria-hidden="true" />Guardar cambios</Button></div>
+          <div className="business-section-title"><div><p className="eyebrow">01 / NEGOCIO</p><h2>Identidad y operación</h2></div><div><a className="turn-link" href="/turno">Preparar celulares ↗</a><Button type="submit" disabled={working}><Save data-icon="inline-start" aria-hidden="true" />Guardar cambios</Button></div></div>
           <div className="business-form-grid">
             <Field><FieldLabel htmlFor="business-name">Nombre</FieldLabel><Input id="business-name" name="business-name" defaultValue={business.name} maxLength={120} required /></Field>
             <Field><FieldLabel htmlFor="currency">Moneda de operación</FieldLabel><select id="currency" name="currency" defaultValue={business.currency} disabled={!!business.first_amount_at}>{!currencies.includes(business.currency) && <option value={business.currency}>{business.currency}</option>}{currencies.map((currency) => <option key={currency} value={currency}>{currency} · {new Intl.DisplayNames([business.locale], { type: 'currency' }).of(currency)}</option>)}</select><small>{business.first_amount_at ? 'Moneda fijada por la primera operación con importe.' : `Precisión según moneda: ${currencyScale(business.currency, business.locale)} decimales.`}</small></Field>
             <Field><FieldLabel htmlFor="locale">Formato regional</FieldLabel><select id="locale" name="locale" defaultValue={business.locale}><option value="es-CO">Español · Colombia</option><option value="es-MX">Español · México</option><option value="es-ES">Español · España</option><option value="en-US">English · United States</option></select></Field>
             <Field><FieldLabel htmlFor="time-zone">Zona horaria del negocio</FieldLabel><Input id="time-zone" name="time-zone" defaultValue={business.time_zone} list="business-timezones" required /><datalist id="business-timezones">{Intl.supportedValuesOf('timeZone').map((zone) => <option key={zone} value={zone} />)}</datalist></Field>
             <Field><FieldLabel htmlFor="day-start">Inicio del día operativo</FieldLabel><Input id="day-start" name="day-start" type="time" defaultValue={business.operational_day_start.slice(0, 5)} required /><small>La hora agrupa operaciones; no cierra cuentas.</small></Field>
+            <Field><FieldLabel htmlFor="offline-margin">Margen offline (horas)</FieldLabel><Input id="offline-margin" name="offline-margin" type="number" min="0" max="48" defaultValue={business.offline_margin_hours} required /><small>Extiende la autorización después del fin del turno.</small></Field>
+            <Field><FieldLabel htmlFor="offline-hard-limit">Límite offline (horas)</FieldLabel><Input id="offline-hard-limit" name="offline-hard-limit" type="number" min="12" max="168" defaultValue={business.offline_hard_limit_hours} required /><small>Tope máximo desde la preparación. Base acordada: 72 horas.</small></Field>
           </div>
           <fieldset className="module-fieldset"><legend>Módulos del negocio</legend><div className="module-list">{modules.map((item) => {
             const locked = item.id === 'pedidos' && pendingModules.includes('mesas')

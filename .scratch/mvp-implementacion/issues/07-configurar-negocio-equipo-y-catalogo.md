@@ -34,7 +34,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 
 ### Reglas de desactivación y bloqueo de moneda — 25 de noviembre de 2026
 
-La configuración puede activar módulos y muestra sus permisos por separado. Desactivar queda bloqueado mientras no exista un registro consultable de dispositivos preparados: sin esa información el servidor no puede comprobar si hay operaciones pendientes offline. El ticket 08 incorpora esa verificación y podrá habilitar la desactivación segura.
+La configuración activa módulos y muestra permisos por separado. Desactivar queda bloqueado hasta que los dispositivos autorizados confirmen la revisión de configuración después de sincronizar, o se revoquen con confirmación o declaren perdidos. El ticket 08 incorpora el registro de dispositivos y esa confirmación; la operación se acredita en el recorrido de venta y queda conectada a la sincronización manual.
 
 La moneda queda protegida por `first_amount_at`; el ticket 09 establecerá ese campo al guardar la primera operación monetaria. En esta etapa, la suite backend fijó el campo con un fixture administrativo y comprobó que un cambio posterior de moneda se rechaza. Los precios se almacenan como cadenas de enteros menores validadas en PostgreSQL para que PostgREST no los convierta a `number` y pierda precisión.
 

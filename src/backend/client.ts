@@ -12,9 +12,16 @@ export const testOperationSchema = z.strictObject({
       const length = Array.from(label).length
       return length >= 1 && length <= 200
     }, 'La etiqueta requiere entre 1 y 200 caracteres.'),
-      attachmentPath: z.string().optional(),
+    attachmentPath: z.string().optional(),
+    originUserId: z.uuid().optional(),
+    originDeviceId: z.string().min(8).max(120).optional(),
+    reportedCreatedAt: z.iso.datetime().optional(),
   }),
 }).superRefine((operation, context) => {
+  const originFields = [operation.body.originUserId, operation.body.originDeviceId, operation.body.reportedCreatedAt]
+  if (originFields.some(Boolean) && !originFields.every(Boolean)) {
+    context.addIssue({ code: 'custom', path: ['body'], message: 'La persona, el celular y la hora de origen deben ir juntos.' })
+  }
   if (operation.body.attachmentPath && operation.body.attachmentPath !== `${operation.businessId}/${operation.operationId}`) {
     context.addIssue({ code: 'custom', path: ['body', 'attachmentPath'], message: 'El archivo debe pertenecer a esta operación.' })
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowLeft, Cloud, CloudOff, FileUp, RefreshCw } from 'lucide-react'
@@ -9,8 +9,12 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { createBackendClient, readTestOperations, saveTestOperation } from '@/backend/client'
+import type { Database } from '@/backend/database.types'
 import { createLocalStore, type LocalRecord } from '@/local/storage'
 import { canDeviceWrite, hasDeviceQuotaRemaining } from './authorization'
+import { getLocalActiveUser, readLocalAuthorizations } from '@/devices/local-auth'
+import type { LocalDeviceAuthorization } from '@/devices/local-auth'
+import { refreshDeviceAuthorization as refreshLocalDeviceAuthorization } from '@/devices/refresh-authorization'
 import './sync.css'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -45,6 +49,7 @@ export function SyncViability() {
   const [session, setSession] = useState<Session | null>(null)
   const [setup, setSetup] = useState<DeviceSetup | null>(null)
   const [membership, setMembership] = useState<Membership | null>(null)
+  const [deviceAuthorization, setDeviceAuthorization] = useState<LocalDeviceAuthorization | null>(null)
   const [records, setRecords] = useState<LocalRecord[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -58,7 +63,12 @@ export function SyncViability() {
   const [now, setNow] = useState(0)
   const [deviceId] = useState(getDeviceId)
   const used = useMemo(() => records.filter((record) => record.originDeviceId === deviceId).length, [records, deviceId])
-  const canWrite = canDeviceWrite(setup, now)
+  const activeBusinessId = setup?.businessId ?? membership?.businessId
+  const localUserId = deviceAuthorization ? getLocalActiveUser(deviceAuthorization.businessId) : null
+  const localActor = deviceAuthorization?.authorizedUsers.find((person) => person.id === localUserId)
+  const canWrite = deviceAuthorization
+    ? Boolean(localActor?.permissions['orders.write'] && deviceAuthorization.expiresAt > now && (!deviceAuthorization.status || deviceAuthorization.status === 'authorized'))
+    : canDeviceWrite(setup, now)
 
   useEffect(() => {
     void store.read().then(({ records: saved }) => setRecords(saved))
@@ -79,11 +89,33 @@ export function SyncViability() {
   }, [])
 
   useEffect(() => {
-    const update = () => setOnline(navigator.onLine)
+    if (!activeBusinessId) return
+    let alive = true
+    void readLocalAuthorizations().then((authorizations) => {
+      if (alive) setDeviceAuthorization(authorizations.find((item) => item.deviceId === deviceId && item.businessId === activeBusinessId) ?? null)
+    })
+    return () => { alive = false }
+  }, [activeBusinessId, deviceId])
+
+  useEffect(() => {
+    if (!deviceAuthorization || deviceAuthorization.expiresAt <= now) return
+    const timer = window.setTimeout(() => setNow(Date.now()), deviceAuthorization.expiresAt - now)
+    return () => window.clearTimeout(timer)
+  }, [deviceAuthorization, now])
+
+  const refreshDeviceAuthorization = useCallback(async () => {
+    if (!client || !deviceAuthorization || !activeBusinessId) return null
+    const updated = await refreshLocalDeviceAuthorization(client, deviceAuthorization)
+    if (updated) setDeviceAuthorization(updated)
+    return updated
+  },[deviceAuthorization,activeBusinessId])
+
+  useEffect(() => {
+    const update = () => { setOnline(navigator.onLine); if (navigator.onLine) void refreshDeviceAuthorization().catch((cause) => setError(errorMessage(cause,'No se pudo actualizar la autorización del celular.'))) }
     window.addEventListener('online', update)
     window.addEventListener('offline', update)
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
-  }, [])
+  }, [refreshDeviceAuthorization])
 
   useEffect(() => {
     if (!setup || setup.expiresAt <= now) return
@@ -156,11 +188,12 @@ export function SyncViability() {
 
   async function saveOffline(event: FormEvent) {
     event.preventDefault()
-    if (!setup || !canWrite || !hasDeviceQuotaRemaining(used, allowance)) return
+    if (!activeBusinessId || !canWrite || !hasDeviceQuotaRemaining(used, allowance)) return
     setBusy(true); setError(''); setMessage('')
     const record: LocalRecord = {
-      id: crypto.randomUUID(), operationId: crypto.randomUUID(), businessId: setup.businessId,
-      originDeviceId: deviceId,
+      id: crypto.randomUUID(), operationId: crypto.randomUUID(), businessId: activeBusinessId,
+      originDeviceId: deviceId, authorUserId: localActor?.id ?? session?.user.id,
+      createdAt: new Date().toISOString(),
       label: label.trim(),
       status: 'pending',
     }
@@ -179,9 +212,14 @@ export function SyncViability() {
   }
 
   async function synchronize() {
-    const businessId = setup?.businessId ?? membership?.businessId
+    const businessId = activeBusinessId
     if (!client || !session || !businessId) return
     setBusy(true); setError(''); setMessage('')
+    let currentDeviceAuthorization = deviceAuthorization
+    if (deviceAuthorization?.businessId === businessId) {
+      try { currentDeviceAuthorization = await refreshDeviceAuthorization() ?? currentDeviceAuthorization }
+      catch (cause) { setError(errorMessage(cause,'No se pudo actualizar la autorización del celular.')) }
+    }
     let writeConfirmed = false
     try {
       writeConfirmed = await readBusinessWritePermission(businessId, session.user.id)
@@ -202,7 +240,8 @@ export function SyncViability() {
       return
     }
     const pending = (await store.read()).pending.filter((record) => record.businessId === businessId && record.status !== 'sent')
-    for (const operation of writeConfirmed && setup?.businessId === businessId ? pending : []) {
+    const canSendPending = deviceAuthorization?.businessId === businessId || (writeConfirmed && setup?.businessId === businessId)
+    for (const operation of canSendPending ? pending : []) {
       try {
         let attachmentPath: string | undefined
         if (operation.attachment) {
@@ -216,7 +255,15 @@ export function SyncViability() {
         await saveTestOperation(client, {
           operationId: operation.operationId,
           businessId: operation.businessId,
-          body: { label: operation.label, ...(attachmentPath ? { attachmentPath } : {}) },
+          body: {
+            label: operation.label,
+            ...(attachmentPath ? { attachmentPath } : {}),
+            ...(operation.authorUserId && operation.originDeviceId && operation.createdAt ? {
+              originUserId: operation.authorUserId,
+              originDeviceId: operation.originDeviceId,
+              reportedCreatedAt: operation.createdAt,
+            } : {}),
+          },
         })
         await store.updatePending(operation.operationId, { status: 'sent', error: undefined, attachmentPath })
       } catch (cause) {
@@ -233,6 +280,13 @@ export function SyncViability() {
       const snapshot = await store.read()
       setRecords(snapshot.records)
       const failed = snapshot.pending.filter((record) => record.businessId === businessId && record.status === 'failed').length
+      if (currentDeviceAuthorization?.businessId === businessId && failed === 0 && currentDeviceAuthorization.configurationRevision !== undefined) {
+        const { error: acknowledgmentError } = await client.rpc('acknowledge_business_device_sync', {
+          p_business_id:businessId,p_device_id:deviceId,p_revision:currentDeviceAuthorization.configurationRevision,
+          p_snapshot:currentDeviceAuthorization.snapshot as Database['public']['Functions']['acknowledge_business_device_sync']['Args']['p_snapshot'],
+        })
+        if (acknowledgmentError) throw acknowledgmentError
+      }
       setMessage(failed ? `Sincronización terminada con ${failed} operación(es) pendientes de reintento.` : 'Sincronización completada. Los datos recibidos se combinaron con los guardados en este dispositivo.')
     } catch (cause) {
       const reason = errorMessage(cause, 'No se pudo sincronizar.')
@@ -246,7 +300,6 @@ export function SyncViability() {
     setSession(null); setSetup(null); setMembership(null)
   }
 
-  const activeBusinessId = setup?.businessId ?? membership?.businessId
   const deviceRecords = records.filter((record) => record.businessId === activeBusinessId)
   const pendingCount = deviceRecords.filter((record) => record.status !== 'sent').length
 

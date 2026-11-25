@@ -5,10 +5,13 @@ import App from './App.tsx'
 import { LocalViability } from './local/LocalViability'
 import { SyncViability } from './sync/SyncViability'
 import { BusinessSetup } from './business/BusinessSetup'
+import { DeviceTurn } from './devices/DeviceTurn'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname === '/configuracion'
+    {window.location.pathname === '/turno'
+      ? <DeviceTurn />
+      : window.location.pathname === '/configuracion'
       ? <BusinessSetup />
       : window.location.pathname === '/viabilidad/local'
       ? <LocalViability />
