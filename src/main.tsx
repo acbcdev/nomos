@@ -4,10 +4,13 @@ import './index.css'
 import App from './App.tsx'
 import { LocalViability } from './local/LocalViability'
 import { SyncViability } from './sync/SyncViability'
+import { BusinessSetup } from './business/BusinessSetup'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname === '/viabilidad/local'
+    {window.location.pathname === '/configuracion'
+      ? <BusinessSetup />
+      : window.location.pathname === '/viabilidad/local'
       ? <LocalViability />
       : window.location.pathname === '/viabilidad/sync' ? <SyncViability /> : <App />}
   </StrictMode>,

@@ -1,0 +1,227 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { ArrowLeft, Check, CircleAlert, PackagePlus, Save, Users } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { createBackendClient } from '@/backend/client'
+import { currencyScale, formatMinorUnits, parseMinorUnits } from './money'
+import './business.css'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const client = url && key ? createBackendClient(url, key) : null
+const currencies = Intl.supportedValuesOf('currency')
+const modules = [
+  { id: 'pedidos', label: 'Pedidos', detail: 'Ventas, cobros y recibos internos.' },
+  { id: 'mesas', label: 'Mesas', detail: 'Requiere Pedidos.' },
+  { id: 'inventario', label: 'Inventario', detail: 'Independiente de Pedidos.' },
+  { id: 'gastos', label: 'Gastos', detail: 'Registro de gastos del negocio.' },
+  { id: 'notas', label: 'Notas', detail: 'Apuntes sencillos y recetas escritas.' },
+] as const
+const permissions = [
+  ['business.configure', 'Configurar negocio'], ['team.manage', 'Gestionar equipo'], ['catalog.manage', 'Gestionar catálogo'],
+  ['orders.write', 'Operar Pedidos'], ['tables.write', 'Operar Mesas'], ['inventory.write', 'Operar Inventario'],
+  ['expenses.write', 'Operar Gastos'], ['notes.write', 'Operar Notas'],
+] as const
+type Permission = typeof permissions[number][0]
+type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null }
+type Member = { user_id: string; email: string; permissions: Partial<Record<Permission, boolean>> }
+type Product = { id: string; name: string; price_minor_units: number | string; sale_mode: string; active: boolean }
+
+function messageOf(cause: unknown) {
+  return cause instanceof Error ? cause.message : 'No se pudo completar el cambio.'
+}
+function decimalSeparator(locale: string) {
+  return new Intl.NumberFormat(locale).formatToParts(1.1).find(({ type }) => type === 'decimal')?.value ?? ','
+}
+function priceInput(amount: bigint, currency: string, locale: string) {
+  const scale = currencyScale(currency, locale)
+  const factor = 10n ** BigInt(scale)
+  const whole = amount / factor
+  if (!scale) return whole.toString()
+  return `${whole}${decimalSeparator(locale)}${(amount % factor).toString().padStart(scale, '0')}`
+}
+
+export function BusinessSetup() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [business, setBusiness] = useState<Business | null>(null)
+  const [members, setMembers] = useState<Member[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [newBusinessName, setNewBusinessName] = useState('')
+  const [memberEmail, setMemberEmail] = useState('')
+  const [productName, setProductName] = useState('')
+  const [productPrice, setProductPrice] = useState('')
+  const [productId, setProductId] = useState<string | null>(null)
+  const [saleMode, setSaleMode] = useState('quantity')
+  const [pendingModules, setPendingModules] = useState<string[]>([])
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [canConfigure, setCanConfigure] = useState(false)
+  const [canManageTeam, setCanManageTeam] = useState(false)
+  const [canManageCatalog, setCanManageCatalog] = useState(false)
+
+  useEffect(() => {
+    if (!client) return
+    let alive = true
+    void client.auth.getSession().then(({ data }) => { if (alive) setSession(data.session) })
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, next) => { if (alive) { setSession(next); if (!next) setBusiness(null) } })
+    return () => { alive = false; subscription.unsubscribe() }
+  }, [])
+
+  useEffect(() => {
+    if (!client || !session) return
+    let alive = true
+    void (async () => {
+      setError('')
+      const { data: memberRows, error: memberError } = await client.from('business_members').select('business_id,permissions').eq('user_id', session?.user.id).limit(1)
+      if (memberError) throw memberError
+      if (!memberRows?.length) { if (alive) setBusiness(null); return }
+      const row = memberRows[0]
+      const { data: businessRow, error: businessError } = await client.from('test_businesses').select('*').eq('id', row.business_id).single()
+      if (businessError) throw businessError
+      const granted = row.permissions as Record<string, boolean>
+      if (!alive) return
+      setBusiness(businessRow)
+      setPendingModules(businessRow.enabled_modules)
+      setCanConfigure(!!granted['business.configure'])
+      setCanManageTeam(!!granted['team.manage'])
+      setCanManageCatalog(!!granted['catalog.manage'])
+      if (granted['team.manage']) {
+        const { data, error: teamError } = await client.rpc('list_business_members', { p_business_id: row.business_id })
+        if (teamError) throw teamError
+        if (alive) setMembers(data as Member[])
+      }
+      const { data: productRows, error: productError } = await client.from('business_products').select('id,name,price_minor_units,sale_mode,active').eq('business_id', row.business_id).order('created_at')
+      if (productError) throw productError
+      if (alive) setProducts(productRows)
+    })().catch((cause: unknown) => { if (alive) setError(messageOf(cause)) })
+    return () => { alive = false }
+  }, [session, notice])
+
+  async function authenticate(create: boolean, event?: FormEvent) {
+    event?.preventDefault()
+    if (!client) return
+    setWorking(true); setError(''); setNotice('')
+    const result = create ? await client.auth.signUp({ email, password }) : await client.auth.signInWithPassword({ email, password })
+    if (result.error) setError(result.error.message)
+    else setNotice(create ? 'Cuenta creada. Si la confirmación está activa, abre el correo y luego inicia sesión.' : 'Sesión iniciada.')
+    setWorking(false)
+  }
+
+  async function createBusiness(event: FormEvent) {
+    event.preventDefault()
+    if (!client) return
+    setWorking(true); setError('')
+    const { data, error: createError } = await client.rpc('create_test_business', { p_name: newBusinessName.trim() })
+    if (createError) setError(createError.message)
+    else {
+      setNotice(`Negocio creado: ${data}`)
+      const { data: row } = await client.from('test_businesses').select('*').eq('id', data).single()
+      if (row) { setBusiness(row); setPendingModules(row.enabled_modules); setCanConfigure(true); setCanManageTeam(true); setCanManageCatalog(true) }
+    }
+    setWorking(false)
+  }
+
+  async function saveSettings(event: FormEvent) {
+    event.preventDefault()
+    if (!client || !business || !canConfigure) return
+    if (pendingModules.includes('mesas') && !pendingModules.includes('pedidos')) {
+      setError('Mesas requiere Pedidos. Activa Pedidos antes de guardar.'); return
+    }
+    setWorking(true); setError(''); setNotice('')
+    const form = new FormData(event.currentTarget as HTMLFormElement)
+    const { error: saveError } = await client.rpc('update_business_setup', {
+      p_business_id: business.id, p_name: String(form.get('business-name') ?? ''),
+      p_accent: String(form.get('accent') ?? business.accent), p_currency: String(form.get('currency') ?? business.currency),
+      p_locale: String(form.get('locale') ?? business.locale), p_time_zone: String(form.get('time-zone') ?? business.time_zone),
+      p_day_start: String(form.get('day-start') ?? '00:00'), p_enabled_modules: pendingModules,
+    })
+    if (saveError) setError(saveError.message)
+    else setNotice('Configuración del negocio guardada.')
+    setWorking(false)
+  }
+
+  async function addMember(event: FormEvent) {
+    event.preventDefault()
+    if (!client || !business) return
+    setWorking(true); setError('')
+    const { error: addError } = await client.rpc('add_business_member_by_email', { p_business_id: business.id, p_email: memberEmail.trim() })
+    if (addError) setError(addError.message)
+    else { setMemberEmail(''); setNotice('Persona añadida. Asigna sus permisos antes de que opere.') }
+    setWorking(false)
+  }
+
+  async function changePermission(member: Member, permission: Permission, value: boolean) {
+    if (!client || !business) return
+    const next = { ...member.permissions, [permission]: value }
+    setMembers((rows) => rows.map((item) => item.user_id === member.user_id ? { ...item, permissions: next } : item))
+    setWorking(true)
+    const { error: updateError } = await client.rpc('set_business_member_permissions', { p_business_id: business.id, p_user_id: member.user_id, p_permissions: next })
+    if (updateError) { setError(updateError.message); setNotice(String(Date.now())) }
+    else setNotice('Permiso actualizado.')
+    setWorking(false)
+  }
+
+  async function saveProduct(event: FormEvent) {
+    event.preventDefault()
+    if (!client || !business) return
+    const scale = currencyScale(business.currency, business.locale)
+    const minor = parseMinorUnits(productPrice, scale, decimalSeparator(business.locale))
+    if (minor === null) { setError(`Escribe un importe válido con máximo ${scale} decimales.`); return }
+    setWorking(true); setError('')
+    const { error: saveError } = await client.rpc('save_business_product', {
+      p_business_id: business.id, p_product_id: productId, p_name: productName.trim(),
+      p_price_minor_units: minor.toString(), p_sale_mode: saleMode, p_active: true,
+    })
+    if (saveError) setError(saveError.message)
+    else { setProductName(''); setProductPrice(''); setProductId(null); setNotice(productId ? 'Producto actualizado.' : 'Producto guardado. Su precio queda visible en el catálogo.') }
+    setWorking(false)
+  }
+
+  if (!client) return <main className="business-main"><Alert data-tone="error"><AlertTitle>Backend sin configurar</AlertTitle><AlertDescription>Inicia Supabase local y ejecuta <code>pnpm backend:env</code>.</AlertDescription></Alert></main>
+
+  return <div className="nomos-shell business-shell" data-accent={business?.accent ?? 'menta'}>
+    <header className="brand-bar"><a href="/" className="business-brand"><ArrowLeft aria-hidden="true" /> Nomos</a><Badge variant="outline">Configuración del negocio</Badge></header>
+    <main className="business-main">
+      <header className="business-heading"><div><p className="eyebrow">CONFIGURACIÓN / EQUIPO / CATÁLOGO</p><h1>Un negocio, con sus reglas.</h1><p>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</p></div>{business && <span className="business-mark" data-accent={business.accent} aria-hidden="true">{business.name.slice(0, 1).toUpperCase()}</span>}</header>
+      {!session && <section className="business-card"><h2>Inicia sesión</h2><p>Esta configuración se guarda en el negocio y su equipo.</p><form onSubmit={(event) => void authenticate(false, event)}><FieldGroup><Field><FieldLabel htmlFor="business-email">Correo</FieldLabel><Input id="business-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field><Field><FieldLabel htmlFor="business-password">Contraseña</FieldLabel><Input id="business-password" type="password" autoComplete="current-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></Field><div className="business-actions"><Button type="submit" disabled={working}>Iniciar sesión</Button><Button type="button" variant="outline" disabled={working} onClick={() => void authenticate(true)}>Crear cuenta</Button></div></FieldGroup></form></section>}
+      {session && !business && <section className="business-card"><h2>Crea el negocio</h2><p>La persona que lo crea recibe permisos iniciales de configuración, equipo, catálogo y operación.</p><form onSubmit={(event) => void createBusiness(event)}><FieldGroup><Field><FieldLabel htmlFor="new-business-name">Nombre del negocio</FieldLabel><Input id="new-business-name" value={newBusinessName} onChange={(event) => setNewBusinessName(event.target.value)} maxLength={120} required /></Field><Button type="submit" disabled={working}>Crear negocio</Button></FieldGroup></form></section>}
+      {business && <>
+        <nav className="business-nav" aria-label="Secciones disponibles">
+          {canConfigure && <a href="#business-settings">Negocio</a>}
+          {canManageTeam && <a href="#business-team">Equipo</a>}
+          {canManageCatalog && <a href="#business-catalog">Catálogo</a>}
+        </nav>
+        {canConfigure && <form id="business-settings" className="business-card" onSubmit={(event) => void saveSettings(event)}>
+          <input type="hidden" name="accent" value={business.accent} />
+          <div className="business-section-title"><div><p className="eyebrow">01 / NEGOCIO</p><h2>Identidad y operación</h2></div><Button type="submit" disabled={working}><Save data-icon="inline-start" aria-hidden="true" />Guardar cambios</Button></div>
+          <div className="business-form-grid">
+            <Field><FieldLabel htmlFor="business-name">Nombre</FieldLabel><Input id="business-name" name="business-name" defaultValue={business.name} maxLength={120} required /></Field>
+            <Field><FieldLabel htmlFor="currency">Moneda de operación</FieldLabel><select id="currency" name="currency" defaultValue={business.currency} disabled={!!business.first_amount_at}>{!currencies.includes(business.currency) && <option value={business.currency}>{business.currency}</option>}{currencies.map((currency) => <option key={currency} value={currency}>{currency} · {new Intl.DisplayNames([business.locale], { type: 'currency' }).of(currency)}</option>)}</select><small>{business.first_amount_at ? 'Moneda fijada por la primera operación con importe.' : `Precisión según moneda: ${currencyScale(business.currency, business.locale)} decimales.`}</small></Field>
+            <Field><FieldLabel htmlFor="locale">Formato regional</FieldLabel><select id="locale" name="locale" defaultValue={business.locale}><option value="es-CO">Español · Colombia</option><option value="es-MX">Español · México</option><option value="es-ES">Español · España</option><option value="en-US">English · United States</option></select></Field>
+            <Field><FieldLabel htmlFor="time-zone">Zona horaria del negocio</FieldLabel><Input id="time-zone" name="time-zone" defaultValue={business.time_zone} list="business-timezones" required /><datalist id="business-timezones">{Intl.supportedValuesOf('timeZone').map((zone) => <option key={zone} value={zone} />)}</datalist></Field>
+            <Field><FieldLabel htmlFor="day-start">Inicio del día operativo</FieldLabel><Input id="day-start" name="day-start" type="time" defaultValue={business.operational_day_start.slice(0, 5)} required /><small>La hora agrupa operaciones; no cierra cuentas.</small></Field>
+          </div>
+          <fieldset className="module-fieldset"><legend>Módulos del negocio</legend><div className="module-list">{modules.map((item) => {
+            const locked = item.id === 'pedidos' && pendingModules.includes('mesas')
+            return <label className="module-choice" key={item.id}><input type="checkbox" checked={pendingModules.includes(item.id)} disabled={working || locked} onChange={(event) => setPendingModules((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><span><strong>{item.label}</strong><small>{item.detail}</small></span><Badge variant="outline">{pendingModules.includes(item.id) ? 'Activo' : 'Desactivado'}</Badge></label>
+          })}</div><p className="small-note">Habilitar un módulo no concede a nadie permiso para operar. Mesas requiere Pedidos; los otros módulos son independientes. La desactivación se bloquea hasta poder comprobar pendientes de todos los dispositivos preparados.</p></fieldset>
+          <fieldset className="accent-fieldset"><legend>Acento de identidad</legend><ToggleGroup aria-label="Acento del negocio" value={[business.accent]} onValueChange={(values) => { if (values[0]) setBusiness({ ...business, accent: values[0] }) }}>{['menta','lavanda','rosa'].map((tone) => <ToggleGroupItem key={tone} value={tone}><span className="accent-dot" data-tone={tone} aria-hidden="true" />{tone[0].toUpperCase()+tone.slice(1)}</ToggleGroupItem>)}</ToggleGroup></fieldset>
+        </form>}
+        {canManageTeam && <section id="business-team" className="business-card"><div className="business-section-title"><div><p className="eyebrow">02 / EQUIPO</p><h2><Users aria-hidden="true" /> Personas y permisos</h2></div><Badge variant="outline">Sin permisos por defecto</Badge></div><p className="small-note">La persona debe tener una cuenta. Añadirla al negocio no habilita acciones.</p><form className="inline-form" onSubmit={(event) => void addMember(event)}><Field><FieldLabel htmlFor="team-email">Correo de una persona registrada</FieldLabel><Input id="team-email" type="email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} required /></Field><Button type="submit" disabled={working}>Añadir al equipo</Button></form><div className="member-list">{members.map((member) => <article className="member-card" key={member.user_id}><div className="member-heading"><strong>{member.email}</strong>{member.user_id === session?.user.id && <Badge variant="outline">Tú</Badge>}</div><div className="permission-grid">{permissions.map(([id, label]) => <label key={id}><input type="checkbox" checked={!!member.permissions[id]} disabled={working || (member.user_id === session?.user.id && id === 'team.manage' && members.filter((m) => m.permissions['team.manage']).length === 1)} onChange={(event) => void changePermission(member, id, event.target.checked)} /><span>{label}</span></label>)}</div></article>)}</div></section>}
+        {canManageCatalog && <section id="business-catalog" className="business-card"><div className="business-section-title"><div><p className="eyebrow">03 / CATÁLOGO COMPARTIDO</p><h2><PackagePlus aria-hidden="true" /> Productos y precios</h2></div><Badge variant="outline">No activa existencias</Badge></div><p className="small-note">Los precios se muestran antes de vender. Vender por importe no exige cantidad física ni control de stock.</p><form className="product-form" onSubmit={(event) => void saveProduct(event)}><Field><FieldLabel htmlFor="product-name">Producto</FieldLabel><Input id="product-name" value={productName} onChange={(event) => setProductName(event.target.value)} maxLength={120} required /></Field><Field><FieldLabel htmlFor="product-price">Precio de venta ({business.currency})</FieldLabel><Input id="product-price" inputMode="decimal" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder={business.locale === 'en-US' ? '0.00' : '0,00'} required /><small>Máximo {currencyScale(business.currency, business.locale)} decimales; el importe se guarda en unidades menores.</small></Field><Field><FieldLabel htmlFor="sale-mode">Cómo se vende</FieldLabel><select id="sale-mode" value={saleMode} onChange={(event) => setSaleMode(event.target.value)}><option value="quantity">Por cantidad</option><option value="amount">Por importe</option></select></Field><div className="product-form-actions"><Button type="submit" disabled={working}><Check data-icon="inline-start" aria-hidden="true" />{productId ? 'Actualizar producto' : 'Guardar producto'}</Button>{productId && <Button type="button" variant="outline" onClick={() => { setProductId(null); setProductName(''); setProductPrice('') }}>Cancelar edición</Button>}</div></form><div className="catalog-list">{products.filter((product) => product.active).map((product) => <article key={product.id}><div><strong>{product.name}</strong><small>{product.sale_mode === 'amount' ? 'Venta por importe' : 'Venta por cantidad'}</small></div><strong>{formatMinorUnits(BigInt(product.price_minor_units), business.currency, business.locale)}</strong><Button variant="outline" size="sm" onClick={() => { setProductId(product.id); setProductName(product.name); setProductPrice(priceInput(BigInt(product.price_minor_units), business.currency, business.locale)); setSaleMode(product.sale_mode) }}>Editar</Button></article>)}</div></section>}
+        {!canConfigure && !canManageTeam && !canManageCatalog && <section className="business-card"><h2>Acceso de consulta</h2><p>No tienes permisos de configuración, equipo ni catálogo. Una persona autorizada puede asignarlos desde esta pantalla.</p></section>}
+      </>}
+      {notice && <Alert role="status" data-tone="success"><AlertTitle>Guardado</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}
+      {error && <Alert role="alert" data-tone="error"><CircleAlert aria-hidden="true" /><AlertTitle>No se pudo guardar</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+    </main>
+  </div>
+}

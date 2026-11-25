@@ -22,6 +22,64 @@ test('an authenticated person creates and reads a synthetic operation for their 
   assert.equal(business.error?.code ?? null, null, 'server creates a business for its authenticated member')
   const businessId = business.data
   assert.ok(businessId)
+  await t.test('business setup preserves module dependencies, exact catalog prices and explicit permissions', async () => {
+    const setup = await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00',
+      p_enabled_modules: ['pedidos', 'mesas', 'gastos'],
+    })
+    assert.equal(setup.error, null)
+    const row = await person.from('test_businesses').select('accent,currency,locale,time_zone,operational_day_start,enabled_modules').eq('id', businessId).single()
+    assert.deepEqual(row.data, { accent: 'lavanda', currency: 'USD', locale: 'es-CO', time_zone: 'America/Bogota', operational_day_start: '04:00:00', enabled_modules: ['pedidos', 'mesas', 'gastos'] })
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+    })).error?.code, '55000', 'module deactivation remains blocked until disconnected devices can be checked')
+    assert.ok((await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Inválido', p_accent: 'menta', p_currency: 'USD', p_locale: 'es-CO',
+      p_time_zone: 'America/Bogota', p_day_start: '00:00:00', p_enabled_modules: ['mesas'],
+    })).error, 'Mesas cannot be enabled without Pedidos')
+
+    const product = await person.rpc('save_business_product', {
+      p_business_id: businessId, p_product_id: null, p_name: 'Precio preciso', p_price_minor_units: '9007199254740993',
+      p_sale_mode: 'amount', p_active: true,
+    })
+    assert.equal(product.error, null)
+    const savedProduct = await person.from('business_products').select('price_minor_units,sale_mode').eq('id', product.data!).single()
+    assert.equal(String(savedProduct.data?.price_minor_units), '9007199254740993')
+    assert.equal(savedProduct.data?.sale_mode, 'amount')
+
+    const teammate = client()
+    const teamEmail = `nomos-team-${randomUUID()}@example.test`
+    assert.equal((await teammate.auth.signUp({ email: teamEmail, password: `Local-${randomUUID()}!` })).error, null)
+    assert.equal((await person.rpc('add_business_member_by_email', { p_business_id: businessId, p_email: teamEmail })).error, null)
+    const members = await person.rpc('list_business_members', { p_business_id: businessId })
+    assert.equal(members.error, null)
+    const member = members.data?.find((item) => item.email === teamEmail)
+    assert.deepEqual(member?.permissions, {}, 'adding a team member grants no operational permissions')
+    assert.equal((await person.rpc('set_business_member_permissions', {
+      p_business_id: businessId, p_user_id: member!.user_id, p_permissions: { 'inventory.write': true },
+    })).error, null)
+    const updatedMembers = await person.rpc('list_business_members', { p_business_id: businessId })
+    assert.deepEqual(updatedMembers.data?.find((item) => item.email === teamEmail)?.permissions, { 'inventory.write': true })
+    assert.equal((await teammate.from('business_members').select('can_write').eq('business_id', businessId).single()).data?.can_write, false, 'inventory permission does not grant the legacy order-write capability')
+
+    execFileSync('docker', ['exec', '-i', 'supabase_db_nomos-mvp', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
+      input: `update public.test_businesses set first_amount_at=now() where id='${businessId}';`,
+      encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    const currencyChange = await person.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'EUR',
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
+    })
+    assert.equal(currencyChange.error?.code, '22023', 'currency cannot change after the first amount operation')
+
+    const denied = await teammate.rpc('update_business_setup', {
+      p_business_id: businessId, p_name: 'Escalada', p_accent: 'rosa', p_currency: 'USD', p_locale: 'es-CO',
+      p_time_zone: 'America/Bogota', p_day_start: '00:00:00', p_enabled_modules: ['pedidos'],
+    })
+    assert.equal(denied.error?.code, '42501', 'membership alone grants no settings permission')
+  })
   const id = randomUUID()
   const saved = await person.rpc('create_test_operation', {
     p_operation_id: id, p_business_id: businessId, p_body: { label: 'Operación sintética A' },
