@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** done
+**Status:** resolved
 
 **Responsable:** implementation/mvp-01. Base verificada: e9ed6fd, igual a implementation/mvp.
 
@@ -27,7 +27,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Mapa de planificación resuelto](../../mvp/map.md).
 - [Secuencia de implementación](../../mvp/issues/13-secuencia-de-implementacion.md).
 
-## Resolución
+## Answer
 
 Pantalla mínima de Nomos en español, demostración retirada y herramientas de verificación listas. Se reutilizan React, TypeScript y Vite existentes; TypeScript estricto también comprueba configuración y pruebas. `pnpm check` ejecuta lint, tipos, integración, compilación y navegador.
 
