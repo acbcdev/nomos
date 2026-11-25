@@ -20,8 +20,20 @@ const store = createLocalStore('nomos-sync-viability')
 const allowance = 5
 const testAuthorizationMs = 30 * 60 * 1000
 type DeviceSetup = { businessId: string; canWrite: boolean; expiresAt: number }
+type Membership = { businessId: string; canWrite: boolean }
 
 function setupKey(userId: string) { return `nomos-sync-device:${userId}` }
+function errorMessage(cause: unknown, fallback: string) {
+  if (cause instanceof Error) return cause.message
+  if (typeof cause === 'object' && cause !== null && 'message' in cause) return String(cause.message)
+  return fallback
+}
+async function readBusinessWritePermission(businessId: string, userId: string) {
+  if (!client) return false
+  const { data, error } = await client.from('business_members').select('can_write').eq('business_id', businessId).eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return Boolean(data?.can_write)
+}
 function getDeviceId() {
   const key = 'nomos-sync-device-id'
   let id = localStorage.getItem(key)
@@ -32,6 +44,7 @@ function getDeviceId() {
 export function SyncViability() {
   const [session, setSession] = useState<Session | null>(null)
   const [setup, setSetup] = useState<DeviceSetup | null>(null)
+  const [membership, setMembership] = useState<Membership | null>(null)
   const [records, setRecords] = useState<LocalRecord[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -52,6 +65,7 @@ export function SyncViability() {
     if (!client) return
     const applySession = (next: Session | null) => {
       setSession(next)
+      setMembership(null)
       setSetup(next ? JSON.parse(localStorage.getItem(setupKey(next.user.id)) ?? 'null') as DeviceSetup | null : null)
     }
     void client.auth.getSession().then(({ data }) => applySession(data.session))
@@ -82,11 +96,14 @@ export function SyncViability() {
     void Promise.resolve(client.from('business_members').select('business_id,can_write').eq('user_id', session.user.id).limit(1).maybeSingle())
       .then(({ data, error: loadError }) => {
         if (loadError) throw loadError
-        if (data) {
-          const next = { businessId: data.business_id, canWrite: data.can_write, expiresAt: Date.now() + testAuthorizationMs }
+        const nextMembership = data ? { businessId: data.business_id, canWrite: data.can_write } : null
+        setMembership(nextMembership)
+        const cached = JSON.parse(localStorage.getItem(setupKey(session.user.id)) ?? 'null') as DeviceSetup | null
+        if (cached) {
+          const next = { ...cached, canWrite: Boolean(nextMembership?.canWrite && nextMembership.businessId === cached.businessId) }
           localStorage.setItem(setupKey(session.user.id), JSON.stringify(next))
           setSetup(next)
-        } else setSetup(null)
+        }
       }).catch(() => setError('No se pudo verificar el permiso con el servidor. Se conserva la preparación local; sincroniza para confirmar su vigencia.'))
   }, [session])
 
@@ -117,6 +134,26 @@ export function SyncViability() {
     setBusy(false)
   }
 
+  async function prepareDevice() {
+    if (!client || !session || !membership) return
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const canWrite = await readBusinessWritePermission(membership.businessId, session.user.id)
+      if (!canWrite) {
+        setMembership({ ...membership, canWrite: false })
+        setError('Este dispositivo quedó en consulta. No se modificaron los datos pendientes.')
+      } else {
+        const next = { businessId: membership.businessId, canWrite: true, expiresAt: Date.now() + testAuthorizationMs }
+        localStorage.setItem(setupKey(session.user.id), JSON.stringify(next))
+        setSetup(next)
+        setMessage('Dispositivo preparado para este negocio de prueba.')
+      }
+    } catch (cause) {
+      setError(errorMessage(cause, 'No se pudo comprobar el permiso.'))
+    }
+    setBusy(false)
+  }
+
   async function saveOffline(event: FormEvent) {
     event.preventDefault()
     if (!setup || !canWrite || !hasDeviceQuotaRemaining(used, allowance)) return
@@ -139,23 +176,30 @@ export function SyncViability() {
   }
 
   async function synchronize() {
-    if (!client || !session || !setup) return
+    const businessId = setup?.businessId ?? membership?.businessId
+    if (!client || !session || !businessId) return
     setBusy(true); setError(''); setMessage('')
+    let writeConfirmed = false
     try {
-      const { data, error: permissionError } = await client.from('business_members').select('can_write').eq('business_id', setup.businessId).eq('user_id', session.user.id).maybeSingle()
-      if (permissionError) throw permissionError
-      const refreshed = { ...setup, canWrite: data?.can_write ?? false, expiresAt: Date.now() + testAuthorizationMs }
-      setSetup(refreshed)
-      localStorage.setItem(setupKey(session.user.id), JSON.stringify(refreshed))
-      if (!refreshed.canWrite) throw new Error('Este dispositivo quedó en consulta. Las operaciones pendientes se conservaron.')
+      writeConfirmed = await readBusinessWritePermission(businessId, session.user.id)
+      setMembership({ businessId, canWrite: writeConfirmed })
+      if (setup?.businessId === businessId) {
+        const refreshed = {
+          ...setup,
+          canWrite: writeConfirmed,
+          expiresAt: writeConfirmed ? Date.now() + testAuthorizationMs : setup.expiresAt,
+        }
+        setSetup(refreshed)
+        localStorage.setItem(setupKey(session.user.id), JSON.stringify(refreshed))
+      }
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : 'No se pudo comprobar el permiso.'
+      const reason = errorMessage(cause, 'No se pudo comprobar el permiso.')
       setError(reason)
       setBusy(false)
       return
     }
-    const pending = (await store.read()).pending.filter((record) => record.businessId === setup.businessId && record.status !== 'sent')
-    for (const operation of pending) {
+    const pending = (await store.read()).pending.filter((record) => record.businessId === businessId && record.status !== 'sent')
+    for (const operation of writeConfirmed && setup?.businessId === businessId ? pending : []) {
       try {
         let attachmentPath: string | undefined
         if (operation.attachment) {
@@ -170,22 +214,22 @@ export function SyncViability() {
         })
         await store.updatePending(operation.operationId, { status: 'sent', error: undefined, attachmentPath })
       } catch (cause) {
-        const reason = cause instanceof Error ? cause.message : 'No se pudo enviar.'
+        const reason = errorMessage(cause, 'No se pudo enviar.')
         await store.updatePending(operation.operationId, { status: 'failed', error: reason })
       }
     }
     try {
-      const remote = await readTestOperations(client, setup.businessId)
+      const remote = await readTestOperations(client, businessId)
       await store.mergeRemote(remote.map((operation) => ({
         id: operation.operationId, operationId: operation.operationId, businessId: operation.businessId,
         label: operation.body.label, attachmentPath: operation.body.attachmentPath, status: 'sent',
       })))
       const snapshot = await store.read()
       setRecords(snapshot.records)
-      const failed = snapshot.pending.filter((record) => record.businessId === setup.businessId && record.status === 'failed').length
+      const failed = snapshot.pending.filter((record) => record.businessId === businessId && record.status === 'failed').length
       setMessage(failed ? `Sincronización terminada con ${failed} operación(es) pendientes de reintento.` : 'Sincronización completada. Los datos recibidos se combinaron con los guardados en este dispositivo.')
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : 'No se pudo sincronizar.'
+      const reason = errorMessage(cause, 'No se pudo sincronizar.')
       setError(`No se pudo completar la sincronización: ${reason}`)
     }
     setBusy(false)
@@ -193,10 +237,11 @@ export function SyncViability() {
 
   async function signOut() {
     await client?.auth.signOut()
-    setSession(null); setSetup(null)
+    setSession(null); setSetup(null); setMembership(null)
   }
 
-  const deviceRecords = records.filter((record) => record.businessId === setup?.businessId)
+  const activeBusinessId = setup?.businessId ?? membership?.businessId
+  const deviceRecords = records.filter((record) => record.businessId === activeBusinessId)
   const pendingCount = deviceRecords.filter((record) => record.status !== 'sent').length
 
   return <div className="nomos-shell"><main className="sync-viability">
@@ -204,9 +249,9 @@ export function SyncViability() {
     <header className="workspace-heading"><div><p className="eyebrow">05 / VIABILIDAD</p><h1>Sincronización manual</h1><p>Prueba sintética de operaciones y archivos entre dispositivos.</p></div><Badge variant="outline">{online ? <Cloud aria-hidden="true" /> : <CloudOff aria-hidden="true" />}{online ? 'Con conexión' : 'Sin conexión'}</Badge></header>
     {!client && <Alert data-tone="error"><AlertTitle>Falta configuración local</AlertTitle><AlertDescription>Inicia Supabase local y ejecuta <code>pnpm backend:env</code> para preparar esta prueba.</AlertDescription></Alert>}
     {client && !session && <section className="controls-panel"><h2>Preparar una persona de prueba</h2><form onSubmit={(event) => void authenticate(false, event)}><FieldGroup><Field><FieldLabel htmlFor="sync-email">Correo</FieldLabel><Input id="sync-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field><Field><FieldLabel htmlFor="sync-password">Contraseña</FieldLabel><Input id="sync-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} /></Field><div className="sync-actions"><Button type="submit" disabled={busy}>Iniciar sesión</Button><Button type="button" variant="outline" disabled={busy} onClick={() => void authenticate(true)}>Crear cuenta de prueba</Button></div></FieldGroup></form><p className="small-note">Cada dispositivo inicia sesión con una cuenta autorizada. Las credenciales no se guardan en esta pantalla.</p></section>}
-    {session && !setup && <section className="controls-panel"><h2>Preparar el negocio sintético</h2><form onSubmit={(event) => void createBusiness(event)}><FieldGroup><Field><FieldLabel htmlFor="sync-business">Nombre de prueba</FieldLabel><Input id="sync-business" value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={120} /></Field><Button type="submit" disabled={busy}>Crear y autorizar este dispositivo</Button></FieldGroup></form></section>}
-    {session && setup && <>
-      <section className="sync-status controls-panel"><div><div className="section-heading"><div><p className="eyebrow">DISPOSITIVO PREPARADO</p><h2>Operaciones sintéticas</h2></div><Badge variant={canWrite ? 'secondary' : 'outline'}>{canWrite ? 'Puede registrar' : setup.canWrite ? 'Autorización vencida · solo consulta' : 'Solo consulta'}</Badge></div><p className="small-note">Cupo local de prueba: {used} de {allowance}. Autorización sintética hasta {new Date(setup.expiresAt).toLocaleTimeString()}.</p></div><Button variant="outline" disabled={busy || !online} onClick={() => void synchronize()}><RefreshCw data-icon="inline-start" aria-hidden="true" />Sincronizar ahora · {pendingCount} pendientes</Button></section>
+    {session && !setup && !membership && <section className="controls-panel"><h2>Preparar el negocio sintético</h2><form onSubmit={(event) => void createBusiness(event)}><FieldGroup><Field><FieldLabel htmlFor="sync-business">Nombre de prueba</FieldLabel><Input id="sync-business" value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={120} /></Field><Button type="submit" disabled={busy}>Crear y autorizar este dispositivo</Button></FieldGroup></form></section>}
+    {session && (setup || membership) && <>
+      <section className="sync-status controls-panel"><div><div className="section-heading"><div><p className="eyebrow">{setup ? 'DISPOSITIVO PREPARADO' : 'DISPOSITIVO SIN PREPARAR'}</p><h2>Operaciones sintéticas</h2></div><Badge variant={canWrite ? 'secondary' : 'outline'}>{canWrite ? 'Puede registrar' : setup ? setup.canWrite ? 'Autorización vencida · solo consulta' : 'Solo consulta' : 'Solo consulta · prepara este dispositivo para registrar'}</Badge></div>{setup ? <p className="small-note">Cupo local de prueba: {used} de {allowance}. Autorización sintética hasta {new Date(setup.expiresAt).toLocaleTimeString()}.</p> : <p className="small-note">Este dispositivo puede consultar y recibir datos. El inicio de sesión no lo prepara para registrar operaciones.</p>}</div><div className="sync-actions">{!setup && <Button variant="outline" disabled={busy} onClick={() => void prepareDevice()}>Preparar este dispositivo</Button>}<Button variant="outline" disabled={busy || !online} onClick={() => void synchronize()}><RefreshCw data-icon="inline-start" aria-hidden="true" />Sincronizar ahora · {pendingCount} pendientes</Button></div></section>
       {canWrite && <section className="controls-panel"><h2>Guardar sin conexión</h2><form onSubmit={(event) => void saveOffline(event)}><FieldGroup><Field><FieldLabel htmlFor="sync-label">Etiqueta de operación</FieldLabel><Input id="sync-label" value={label} onChange={(event) => setLabel(event.target.value)} required maxLength={200} /></Field><Field><FieldLabel htmlFor="sync-file">Archivo privado opcional</FieldLabel><Input id="sync-file" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><p className="small-note"><FileUp aria-hidden="true" /> Se conserva localmente y se carga antes de publicar la operación.</p></Field><Button type="submit" disabled={busy || !label.trim() || !hasDeviceQuotaRemaining(used, allowance)}>Guardar en este dispositivo</Button>{!hasDeviceQuotaRemaining(used, allowance) && <p role="status" className="small-note">Cupo de prueba alcanzado. Sincroniza antes de registrar más.</p>}</FieldGroup></form></section>}
       <section className="controls-panel"><div className="section-heading"><h2>Estado en este dispositivo</h2><Badge variant="outline">{pendingCount} pendientes</Badge></div><Separator /><ul className="sync-records">{deviceRecords.map((record) => <li key={record.operationId}><div><strong>{record.label}</strong><span>{record.attachment || record.attachmentPath ? 'Archivo privado adjunto' : 'Sin archivo'}</span></div><Badge variant={record.status === 'sent' ? 'secondary' : 'outline'}>{record.status === 'sent' ? 'Enviado' : record.status === 'failed' ? 'Falló' : 'Pendiente'}</Badge>{record.error && <p role="status">{record.error}</p>}</li>)}</ul></section>
       <div className="sync-actions"><span className="small-note">Sesión: {session.user.email}</span><Button variant="ghost" onClick={() => void signOut()}>Cerrar sesión</Button></div>

@@ -8,7 +8,7 @@ test('la prueba de sincronización se abre desde la muestra y explica su estado'
   await expect(page.getByText('Prueba sintética de operaciones y archivos entre dispositivos.')).toBeVisible()
 })
 
-test('envía por acción manual, reintenta el adjunto y recibe sin reemplazar el almacenamiento local', async ({ browser }) => {
+test('reintenta envíos fallidos y recibe en consulta sin reemplazar datos locales', async ({ browser }) => {
   const email = `sync-${randomUUID()}@example.test`
   const password = 'Prueba-local-123!'
   const first = await browser.newContext()
@@ -22,7 +22,7 @@ test('envía por acción manual, reintenta el adjunto y recibe sin reemplazar el
   await expect(firstPage.getByRole('heading', { name: 'Operaciones sintéticas' })).toBeVisible()
 
   await first.setOffline(true)
-  await firstPage.getByLabel('Etiqueta de operación').fill('Adjunto de prueba')
+  await firstPage.getByLabel('Etiqueta de operación').fill('Operación de prueba')
   await firstPage.getByLabel('Archivo privado opcional').setInputFiles({
     name: 'comprobante.txt', mimeType: 'text/plain', buffer: Buffer.from('contenido de prueba'),
   })
@@ -32,8 +32,22 @@ test('envía por acción manual, reintenta el adjunto y recibe sin reemplazar el
 
   await first.setOffline(false)
   await expect(firstPage.getByText('Pendiente', { exact: true })).toBeVisible()
+  let failSend = true
+  await firstPage.route('**/rest/v1/rpc/create_test_operation*', async (route) => {
+    if (failSend) {
+      failSend = false
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'injected send failure', code: 'TEST_FAILURE' }) })
+      return
+    }
+    await route.continue()
+  })
   await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
-  await expect(firstPage.getByText('Sincronización completada.', { exact: false })).toBeVisible()
+  await expect(firstPage.getByText('Falló', { exact: true })).toBeVisible()
+  await expect(firstPage.getByText('injected send failure')).toBeVisible()
+  expect(failSend).toBe(false)
+  await expect(firstPage.getByText('Sincronización terminada con 1 operación(es) pendientes de reintento.')).toBeVisible()
+  await expect(firstPage.getByText('Operación de prueba')).toBeVisible()
+  await firstPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
   await expect(firstPage.getByText('Enviado', { exact: true })).toBeVisible()
 
   const second = await browser.newContext()
@@ -43,14 +57,50 @@ test('envía por acción manual, reintenta el adjunto y recibe sin reemplazar el
   await secondPage.getByLabel('Contraseña').fill(password)
   await secondPage.getByRole('button', { name: 'Iniciar sesión' }).click()
   await expect(secondPage.getByRole('heading', { name: 'Operaciones sintéticas' })).toBeVisible()
-  await expect(secondPage.getByText('Adjunto de prueba')).toHaveCount(0)
+  await expect(secondPage.getByText('DISPOSITIVO SIN PREPARAR')).toBeVisible()
+  await expect(secondPage.getByRole('button', { name: 'Guardar en este dispositivo' })).toHaveCount(0)
+  await expect(secondPage.getByText('Operación de prueba')).toHaveCount(0)
+  await secondPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
+  await expect(secondPage.getByText('Operación de prueba')).toBeVisible()
+  await secondPage.getByRole('button', { name: 'Preparar este dispositivo' }).click()
+  await expect(secondPage.getByText('DISPOSITIVO PREPARADO', { exact: true })).toBeVisible()
   await second.setOffline(true)
   await secondPage.getByLabel('Etiqueta de operación').fill('Pendiente del segundo dispositivo')
   await secondPage.getByRole('button', { name: 'Guardar en este dispositivo' }).click()
   await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
   await second.setOffline(false)
+  let denyWriteOnce = true
+  await secondPage.route('**/rest/v1/business_members?**', async (route) => {
+    if (denyWriteOnce) {
+      denyWriteOnce = false
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ can_write: false }) })
+      return
+    }
+    await route.continue()
+  })
   await secondPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
-  await expect(secondPage.getByText('Adjunto de prueba')).toBeVisible()
+  await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
+  await expect(secondPage.getByText('Pendiente', { exact: true })).toBeVisible()
+  expect(denyWriteOnce).toBe(false)
+
+  let failReceive = true
+  const operationsRoute = /\/rest\/v1\/test_operations\?/
+  await secondPage.route(operationsRoute, async (route) => {
+    if (failReceive) {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'injected receive failure', code: 'TEST_FAILURE' }) })
+      return
+    }
+    await route.continue()
+  })
+  await secondPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
+  await expect(secondPage.getByRole('alert')).toContainText('injected receive failure')
+  failReceive = false
+  await secondPage.unroute(operationsRoute)
+  expect(failReceive).toBe(false)
+  await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
+  await expect(secondPage.getByText('Enviado', { exact: true })).toBeVisible()
+  await secondPage.getByRole('button', { name: /Sincronizar ahora/ }).click()
+  await expect(secondPage.getByText('Operación de prueba')).toBeVisible()
   await expect(secondPage.getByText('Pendiente del segundo dispositivo')).toBeVisible()
   await expect(secondPage.getByText('Enviado', { exact: true })).toHaveCount(2)
   await first.close()

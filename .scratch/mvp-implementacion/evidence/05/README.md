@@ -12,7 +12,7 @@ La prueba asigna cinco operaciones por navegador y una autorización offline sin
 
 - `pnpm test`: tres archivos, siete pruebas aprobadas.
 - `pnpm test:backend`: ocho recorridos aprobados contra el Supabase local `nomos-mvp`; incluye idempotencia, carga repetida del archivo, aislamiento y rechazo de escritura sin permiso.
-- `PLAYWRIGHT_PORT=4182 pnpm exec playwright test e2e/sync.spec.ts`: cuatro pruebas aprobadas en Chromium y Pixel 7 emulado. El recorrido guarda offline, confirma que volver online no envía, sincroniza con acción explícita, y recibe en otro navegador sin sustituir su operación local.
+- `PLAYWRIGHT_PORT=4182 pnpm exec playwright test e2e/sync.spec.ts`: cuatro pruebas aprobadas en Chromium y Pixel 7 emulado. El recorrido guarda offline con archivo, confirma que volver online no envía, inyecta fallos de envío y recepción y reintenta, y recibe en un navegador sin preparación antes de autorizarlo explícitamente para registrar.
 - `PLAYWRIGHT_PORT=4182 pnpm check`: lint, tipos, siete pruebas unitarias, build y suite completa (17 aprobadas; una ejecución móvil de reinicio/actualización se omite según el diseño previo del ticket 03).
 - `pnpm lint` conserva tres avisos Fast Refresh preexistentes en los componentes `button`, `toggle` y `badge`. El build conserva el aviso de bundle sobre 500 kB.
 
@@ -20,4 +20,4 @@ Para reproducir: `pnpm backend:start`, `pnpm backend:env`, `pnpm test:backend`, 
 
 ## Alcance de esta evidencia
 
-Los dos navegadores son contextos aislados de prueba, no teléfonos físicos. Android e iPhone reales, conectividad móvil y ciclo de vida del sistema operativo siguen siendo la puerta del ticket 06. La prueba de 30 minutos valida el vencimiento sintético de la preparación local; no valida todavía el criterio definitivo del turno del negocio.
+Los dos navegadores son contextos aislados de prueba, no teléfonos físicos. Android e iPhone reales, conectividad móvil y ciclo de vida del sistema operativo siguen siendo la puerta del ticket 06. La prueba de 30 minutos valida el vencimiento sintético de la preparación local; iniciar sesión no lo renueva. Solo una sincronización manual que confirma el permiso vigente extiende la autorización. Esto no valida todavía el criterio definitivo del turno del negocio.

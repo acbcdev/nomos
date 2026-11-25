@@ -32,6 +32,6 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 
 ## Answer
 
-Implementado en `/viabilidad/sync`: autenticación local de prueba, preparación de negocio, outbox IndexedDB, cupo de cinco operaciones por navegador, vencimiento de autorización sintética a los 30 minutos, sincronización manual, reintentos idempotentes y archivos privados vinculados por ruta determinista. Se verificaron dos contextos de navegador, autorización de escritura en SQL/RLS y conservación de operaciones locales al recibir las ajenas.
+Implementado en `/viabilidad/sync`: autenticación local de prueba, preparación explícita por dispositivo, recepción de solo consulta antes de prepararlo, outbox IndexedDB, cupo de cinco operaciones por navegador, vencimiento de autorización sintética a los 30 minutos, sincronización manual, reintentos idempotentes y archivos privados vinculados por ruta determinista. Iniciar sesión no renueva la autorización; solo la sincronización manual puede hacerlo tras confirmación del servidor. Se verificaron dos contextos de navegador, errores de envío y recepción con reintento, autorización de escritura en SQL/RLS y conservación de operaciones locales al recibir las ajenas.
 
 La autorización de 30 minutos es solo una sonda de viabilidad; la vigencia final por turno se conserva para el diseño acordado y los tickets posteriores. Evidencia, comandos, resultados y límite de dispositivos físicos: [evidence/05](../evidence/05/README.md). La comprobación física Android/iPhone corresponde al ticket 06.
