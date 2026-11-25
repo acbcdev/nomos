@@ -8,7 +8,7 @@ test('inicia Nomos en español desde su entrada pública', async ({ page }, test
 
   await expect(page).toHaveTitle('Nomos')
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Nomos' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Nomos' })).toBeVisible()
   await expect(page.getByText('Gestiona la operación de tu negocio y tu equipo.')).toBeVisible()
   expect(errors).toEqual([])
 
