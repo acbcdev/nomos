@@ -4,7 +4,7 @@ import { salesStorage } from './storage'
 
 test('conserva la copia de ventas y el orden de operaciones tras reabrir la base local', async () => {
   const businessId=crypto.randomUUID()
-  const snapshot={businessId,cash:{id:'caja',opening_amount_minor_units:'1000'},products:[],accounts:[],paidAccounts:[],items:{},accountIds:{},receipts:{}}
+  const snapshot={businessId,cash:{id:'caja',opening_amount_minor_units:'1000'},products:[],accounts:[],paidAccounts:[],items:{},accountIds:{},paymentIds:{},receipts:{}}
   const first={operationId:crypto.randomUUID(),businessId,deviceId:'device-0001',actorId:crypto.randomUUID(),kind:'account' as const,payload:{name:'Mostrador'},createdAt:'2026-01-01T00:00:00.000Z',status:'pending' as const}
   const second={...first,operationId:crypto.randomUUID(),kind:'payment' as const,payload:{accountId:'local-account',received:'2000'},createdAt:'2026-01-01T00:00:01.000Z'}
   await salesStorage.writeSnapshot(snapshot)

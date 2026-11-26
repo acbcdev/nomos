@@ -17,9 +17,9 @@ export type Database = {
         }]
       }
       test_businesses: {
-        Row: { accent: string; cash_entry_mode: 'exact' | 'received'; configuration_revision: number; counter_payment_timing: 'before_service' | 'after_service'; takeout_payment_timing: 'before_service' | 'after_service'; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
-        Insert: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
-        Update: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Row: { accent: string; cash_entry_mode: 'exact' | 'received'; configuration_revision: number; counter_payment_timing: 'before_service' | 'after_service'; takeout_payment_timing: 'before_service' | 'after_service'; refund_mode:'disabled'|'total_only'|'total_and_items'; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
+        Insert: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Update: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
         Relationships: []
       }
       test_operations: {
@@ -88,6 +88,30 @@ export type Database = {
         Update: { account_id?: string; business_id?: string; change_minor_units?: string; created_at?: string; created_by?: string; id?: string; operation_id?: string; received_minor_units?: string; register_id?: string; total_minor_units?: string }
         Relationships: []
       }
+      business_account_refunds: {
+        Row: { id:string;business_id:string;payment_id:string;register_id:string;operation_id:string;requested_item_id:string|null;requested_quantity:number|null;amount_minor_units:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at:string }
+        Insert: { id?:string;business_id:string;payment_id:string;register_id:string;operation_id:string;requested_item_id?:string|null;requested_quantity?:number|null;amount_minor_units:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at?:string }
+        Update: { id?:string;business_id?:string;payment_id?:string;register_id?:string;operation_id?:string;requested_item_id?:string|null;requested_quantity?:number|null;amount_minor_units?:string;reason?:string;created_by?:string;device_id?:string;recorded_at?:string;created_at?:string }
+        Relationships: []
+      }
+      business_payment_corrections: {
+        Row: { id:string;business_id:string;payment_id:string;operation_id:string;received_minor_units:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at:string }
+        Insert: { id?:string;business_id:string;payment_id:string;operation_id:string;received_minor_units:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at?:string }
+        Update: { id?:string;business_id?:string;payment_id?:string;operation_id?:string;received_minor_units?:string;reason?:string;created_by?:string;device_id?:string;recorded_at?:string;created_at?:string }
+        Relationships: []
+      }
+      business_account_refund_items: {
+        Row:{refund_id:string;account_item_id:string;quantity:number|null;amount_minor_units:string}
+        Insert:{refund_id:string;account_item_id:string;quantity?:number|null;amount_minor_units:string}
+        Update:{refund_id?:string;account_item_id?:string;quantity?:number|null;amount_minor_units?:string}
+        Relationships:[]
+      }
+      business_account_item_cancellations: {
+        Row:{id:string;business_id:string;item_id:string;refund_id:string;operation_id:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at:string}
+        Insert:{id?:string;business_id:string;item_id:string;refund_id:string;operation_id:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at?:string}
+        Update:{id?:string;business_id?:string;item_id?:string;refund_id?:string;operation_id?:string;reason?:string;created_by?:string;device_id?:string;recorded_at?:string;created_at?:string}
+        Relationships:[]
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
@@ -120,6 +144,11 @@ export type Database = {
       list_cash_participant_devices: { Args: { p_business_id: string }; Returns: { device_id: string; expires_at: string; name: string }[] }
       update_business_cash_entry_mode: { Args: { p_business_id: string; p_mode: 'exact' | 'received' }; Returns: undefined }
       update_business_payment_timing: { Args: { p_business_id: string; p_service_mode: string; p_timing: 'before_service' | 'after_service' }; Returns: undefined }
+      update_business_refund_mode: { Args: { p_business_id: string; p_mode: 'disabled'|'total_only'|'total_and_items' }; Returns: undefined }
+      update_business_sales_rules: { Args:{p_business_id:string;p_cash_mode:'exact'|'received';p_counter_timing:'before_service'|'after_service';p_takeout_timing:'before_service'|'after_service';p_refund_mode:'disabled'|'total_only'|'total_and_items'};Returns:undefined }
+      create_business_refund: { Args: { p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_payment_id:string;p_item_id:string|null;p_quantity:number|null;p_reason:string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_refunds']['Row'] }
+      correct_business_payment: { Args: { p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_payment_id:string;p_received:string;p_reason:string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_payment_corrections']['Row'] }
+      cancel_paid_business_item:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_item_id:string;p_reason:string;p_recorded_at?:string};Returns:Database['public']['Tables']['business_account_item_cancellations']['Row']}
       create_business_account: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_linked_from?: string | null; p_name: string; p_operation_id: string; p_service_mode: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
       add_business_account_item: { Args: { p_account_id: string; p_actor_id: string; p_amount: string | null; p_business_id: string; p_delivered?: boolean; p_device_id: string; p_operation_id: string; p_product_id: string; p_quantity: number | null }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
       pay_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_received: string }; Returns: Database['public']['Tables']['business_account_payments']['Row'] }

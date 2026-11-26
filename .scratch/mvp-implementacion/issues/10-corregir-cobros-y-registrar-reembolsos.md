@@ -4,19 +4,23 @@
 
 **Blocked by:** [09: Completar una venta sin Mesas ni Inventario](09-completar-una-venta-sin-mesas-ni-inventario.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 2. Venta completa por controles.
 
 ## Criterios de aceptación
 
-- [ ] Conservar el cobro original y vincular toda corrección o reembolso con responsable, permiso y motivo; no borrar ni sobrescribir hechos financieros.
-- [ ] Distinguir corrección de registro de devolución física: solo el reembolso real representa salida efectiva de caja.
-- [ ] Respetar reembolsos deshabilitados, totales o por productos y cantidades; no admitir importes libres ni devolver más del cobrado menos devoluciones conocidas.
-- [ ] Cancelar productos pagados exige el reembolso permitido; si la configuración no lo permite, bloquear y explicar la condición.
-- [ ] Offline exigir el cobro original en la copia local y avisar que un reembolso en otro celular puede no estar verificado.
-- [ ] Reembolsar una línea por importe íntegra sin inventar unidades; no consumir ni reponer existencias por corregir o devolver dinero.
-- [ ] Un reembolso de una venta de un turno anterior sale de la caja actual abierta y conserva su vínculo e historial sin reescribir el cierre anterior.
+- [x] Conservar el cobro original y vincular toda corrección o reembolso con responsable, permiso y motivo; no borrar ni sobrescribir hechos financieros.
+- [x] Distinguir corrección de registro de devolución física: solo el reembolso real representa salida efectiva de caja.
+- [x] Respetar reembolsos deshabilitados, totales o por productos y cantidades; no admitir importes libres ni devolver más del cobrado menos devoluciones conocidas.
+- [x] Cancelar productos pagados exige el reembolso permitido; si la configuración no lo permite, bloquear y explicar la condición.
+- [x] Offline exigir el cobro original en la copia local y avisar que un reembolso en otro celular puede no estar verificado.
+- [x] Reembolsar una línea por importe íntegra sin inventar unidades; no consumir ni reponer existencias por corregir o devolver dinero.
+- [x] Un reembolso de una venta de un turno anterior sale de la caja actual abierta y conserva su vínculo e historial sin reescribir el cierre anterior.
+
+## Resultado
+
+Validación con Chromium de escritorio y simuladores móviles: `pnpm check` (27 E2E aprobadas, 3 omitidas por configuración), `pnpm backend:reset`, `pnpm test:backend` (9/9). No se usaron dispositivos físicos. Actor, permiso, celular y ambas horas se conservan en historial. Los reembolsos originados por varios celulares se detectan y se marcan para revisión; la decisión humana queda en el ticket 12.
 
 ## Acuerdos aplicables
 

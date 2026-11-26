@@ -172,6 +172,74 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_account_id:receivedAccount.data!.id,p_received:'5000',
     })
     assert.deepEqual({total:changePayment.data?.total_minor_units,received:changePayment.data?.received_minor_units,change:changePayment.data?.change_minor_units},{total:'2000',received:'5000',change:'3000'})
+    const refundSetupSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    const refundSetupLatest=refundSetupSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:refundSetupLatest.revision,p_snapshot:refundSetupLatest.snapshot})).error,null)
+    const disabledCancellation=await person.rpc('cancel_paid_business_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:receivedItem.data!.id,p_reason:'Cancelar sin permiso de devolución'})
+    assert.match(disabledCancellation.error?.message??'',/deshabilita reembolsos/,'disabled refunds explain why a paid product cannot be cancelled')
+    assert.equal((await person.rpc('update_business_refund_mode',{p_business_id:businessId,p_mode:'total_only'})).error,null)
+    const noItemRefund=await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:changePayment.data!.id,p_item_id:receivedItem.data!.id,p_quantity:null,p_reason:'Configuración solo permite total'})
+    assert.ok(noItemRefund.error,'total-only setting rejects a line refund')
+    assert.ok((await person.rpc('cancel_paid_business_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:receivedItem.data!.id,p_reason:'Sin reembolso'})).error,'cannot cancel a paid product before its refund')
+    const refundOperationId=randomUUID()
+    const refundRecordedAt=new Date(Date.now()-60_000).toISOString()
+    const refund=await person.rpc('create_business_refund',{p_operation_id:refundOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:changePayment.data!.id,p_item_id:null,p_quantity:null,p_reason:'Cliente devolvió el pedido',p_recorded_at:refundRecordedAt})
+    assert.equal(refund.error,null)
+    assert.equal(refund.data?.amount_minor_units,'2000','net refund is the paid total, not the tendered cash')
+    assert.equal(refund.data?.register_id,cash.data!.id,'refund leaves through the currently open register')
+    assert.equal(refund.data?.device_id,deviceId,'refund retains the originating device')
+    assert.equal(Date.parse(refund.data!.recorded_at),Date.parse(refundRecordedAt),'offline operation time survives synchronization')
+    assert.ok(Date.parse(refund.data!.created_at)>Date.parse(refundRecordedAt),'server receipt time remains separately recorded')
+    const cancellationOperationId=randomUUID()
+    const cancellationRecordedAt=new Date(Date.now()-60_000).toISOString()
+    const cancellation=await person.rpc('cancel_paid_business_item',{p_operation_id:cancellationOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:receivedItem.data!.id,p_reason:'Cliente devolvió el producto',p_recorded_at:cancellationRecordedAt})
+    assert.equal(cancellation.error,null)
+    assert.equal((await person.rpc('cancel_paid_business_item',{p_operation_id:cancellationOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:receivedItem.data!.id,p_reason:'Cliente devolvió el producto',p_recorded_at:cancellationRecordedAt})).data?.id,cancellation.data?.id,'retry does not duplicate a cancellation')
+    assert.equal((await person.rpc('create_business_refund',{p_operation_id:refundOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:changePayment.data!.id,p_item_id:null,p_quantity:null,p_reason:'Cliente devolvió el pedido',p_recorded_at:refundRecordedAt})).data?.id,refund.data?.id,'retry reuses one physical cash outflow')
+    assert.ok((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:changePayment.data!.id,p_item_id:null,p_quantity:null,p_reason:'Duplicado'})).error,'cannot refund more than the amount paid')
+    const correction=await person.rpc('correct_business_payment',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:changePayment.data!.id,p_received:'6000',p_reason:'Se capturó mal el efectivo recibido'})
+    assert.equal(correction.error,null)
+    const correctedReceipt=await person.rpc('get_business_receipt',{p_account_id:receivedAccount.data!.id})
+    assert.equal((correctedReceipt.data as {payment:{received_minor_units:string}}).payment.received_minor_units,'5000','record correction does not overwrite the original or issue cash')
+    const auditedReceipt=correctedReceipt.data as {refunds:{id:string;actor:string;permission:string;device_id:string}[];corrections:{received_minor_units:string;actor:string;permission:string;device_id:string}[]}
+    assert.equal(auditedReceipt.refunds.length,1)
+    assert.equal(auditedReceipt.refunds[0].actor,login.data.user!.email)
+    assert.equal(auditedReceipt.refunds[0].permission,'cash.collect')
+    assert.equal(auditedReceipt.refunds[0].device_id,deviceId)
+    assert.equal(auditedReceipt.corrections[0].received_minor_units,'6000')
+    assert.equal(auditedReceipt.corrections[0].actor,login.data.user!.email)
+    assert.equal(auditedReceipt.corrections[0].permission,'cash.collect')
+    assert.equal(auditedReceipt.corrections[0].device_id,deviceId)
+    const afterRefundSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    const afterRefundLatest=afterRefundSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:afterRefundLatest.revision,p_snapshot:afterRefundLatest.snapshot})).error,null)
+    assert.equal((await person.rpc('update_business_refund_mode',{p_business_id:businessId,p_mode:'total_and_items'})).error,null)
+    const secondDeviceId=randomUUID()
+    const secondDeviceAuthorization=await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:secondDeviceId,p_name:'Segundo mostrador',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd})
+    assert.equal(secondDeviceAuthorization.error,null)
+    const secondDeviceSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    const secondDeviceLatest=secondDeviceSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondDeviceLatest.revision,p_snapshot:secondDeviceLatest.snapshot})).error,null)
+    const quantityProduct=await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Café por unidad',p_price_minor_units:'500',p_sale_mode:'quantity',p_active:true})
+    assert.equal(quantityProduct.error,null)
+    const quantityAccount=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_name:'Devolución parcial',p_service_mode:'takeout'})
+    const quantityItem=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_account_id:quantityAccount.data!.id,p_product_id:quantityProduct.data!,p_quantity:3,p_amount:null,p_delivered:true})
+    const quantityPayment=await person.rpc('pay_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_account_id:quantityAccount.data!.id,p_received:'1500'})
+    assert.equal(quantityPayment.error,null)
+    const partialRefund=await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:quantityPayment.data!.id,p_item_id:quantityItem.data!.id,p_quantity:2,p_reason:'Dos unidades devueltas'})
+    assert.equal(partialRefund.data?.amount_minor_units,'1000')
+    assert.ok((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:quantityPayment.data!.id,p_item_id:quantityItem.data!.id,p_quantity:2,p_reason:'Supera las unidades restantes'})).error,'partial refunds cannot exceed unrefunded quantity')
+    const remainderRefund=await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:quantityPayment.data!.id,p_item_id:null,p_quantity:null,p_reason:'Se devuelve el resto'})
+    assert.equal(remainderRefund.data?.amount_minor_units,'500','total refund uses the remaining paid amount only')
+    const conflictAccount=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_name:'Reembolsos offline',p_service_mode:'takeout'})
+    const conflictItem=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_account_id:conflictAccount.data!.id,p_product_id:quantityProduct.data!,p_quantity:3,p_amount:null,p_delivered:true})
+    const conflictPayment=await person.rpc('pay_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_account_id:conflictAccount.data!.id,p_received:'1500'})
+    assert.equal((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_payment_id:conflictPayment.data!.id,p_item_id:conflictItem.data!.id,p_quantity:1,p_reason:'Primera devolución offline'})).error,null)
+    assert.equal((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_payment_id:conflictPayment.data!.id,p_item_id:conflictItem.data!.id,p_quantity:1,p_reason:'Segunda devolución offline'})).error,null)
+    const conflictReceipt=await person.rpc('get_business_receipt',{p_account_id:conflictAccount.data!.id})
+    const conflictingRefunds=(conflictReceipt.data as {refunds:{needs_review:boolean;device_id:string}[]}).refunds
+    assert.equal(conflictingRefunds.every((row)=>row.needs_review),true,'refunds originating from different devices are flagged for human review')
+    assert.deepEqual(new Set(conflictingRefunds.map((row)=>row.device_id)),new Set([deviceId,secondDeviceId]))
     const emptyAccount=await person.rpc('create_business_account',{
       p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
       p_name:'Cuenta sin cobro',p_service_mode:'takeout',
@@ -234,6 +302,12 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_business_id:businessId,p_device_id:deviceId,
       p_revision:(latestDeviceSnapshot.data as {revision:number}).revision,
       p_snapshot:(latestDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error,null)
+    const latestSecondDeviceSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:secondDeviceId,
+      p_revision:(latestSecondDeviceSnapshot.data as {revision:number}).revision,
+      p_snapshot:(latestSecondDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
     })).error,null)
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
@@ -322,12 +396,16 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await person.rpc('revoke_business_device', {
       p_business_id: businessId, p_device_id: authorization.data.id, p_lost: false, p_reason: '',
     })).error, null)
+    assert.equal((await person.rpc('revoke_business_device', {
+      p_business_id: businessId, p_device_id: secondDeviceAuthorization.data!.id, p_lost: false, p_reason: '',
+    })).error, null)
     assert.equal((await person.rpc('get_business_device_authorization', {p_business_id:businessId,p_device_id:deviceId})).data?.[0].status,'revoked')
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
     })).error?.code,'55000','revocation does not unblock a module until the device acknowledges it')
     assert.equal((await person.rpc('acknowledge_business_device_revocation',{p_business_id:businessId,p_device_id:deviceId})).error,null)
+    assert.equal((await person.rpc('acknowledge_business_device_revocation',{p_business_id:businessId,p_device_id:secondDeviceId})).error,null)
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],

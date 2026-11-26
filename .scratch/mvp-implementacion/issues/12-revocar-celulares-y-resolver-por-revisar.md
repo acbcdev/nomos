@@ -13,6 +13,7 @@
 - [ ] Revocar con permiso y mostrar que surte efecto al conectar; conservar las operaciones válidas dentro de vigencia y enviar a revisión las ubicadas después de la revocación.
 - [ ] Declarar un celular perdido con motivo; no reasignar cupos por caducidad. Una reasignación futura exige la declaración manual acordada.
 - [ ] Reunir en «Por revisar» operaciones posteriores a revocación, de equipos excluidos o perdidos y horas dudosas, con motivo y permisos específicos.
+- [ ] Detectar reembolsos del mismo cobro originados en más de un celular y permitir que una persona autorizada decida si se duplicó el registro o hubo dos devoluciones físicas, conservando ambos movimientos y su historial.
 - [ ] Aceptar, corregir con historial o rechazar mediante efecto revertido visible; nunca borrar las operaciones revisadas ni conceder implícitamente permisos de reembolso o inventario.
 - [ ] Permitir cierre con operaciones no verificadas ante celular perdido, justificando diferencia y mostrando pendientes. No presentarlo como completo hasta recuperación o declaración motivada de irrecuperable.
 - [ ] Si reaparece, enviar sus operaciones a revisión y reabrir la revisión incluso tras declararlo irrecuperable.

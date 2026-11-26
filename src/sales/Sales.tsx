@@ -22,7 +22,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const client = url && key ? createBackendClient(url, key) : null
 type CashEntryMode = 'exact'|'received'
-type Business = { id: string; name: string; currency: string; locale: string; enabled_modules: string[]; cash_entry_mode: CashEntryMode; counter_payment_timing: 'before_service'|'after_service'; takeout_payment_timing: 'before_service'|'after_service' }
+type Business = { id: string; name: string; currency: string; locale: string; enabled_modules: string[]; cash_entry_mode: CashEntryMode; counter_payment_timing: 'before_service'|'after_service'; takeout_payment_timing: 'before_service'|'after_service'; refund_mode:'disabled'|'total_only'|'total_and_items' }
 type Product = { id: string; name: string; price_minor_units: string; sale_mode: 'quantity'|'amount' }
 type Account = { id: string; name: string; service_mode: 'counter'|'takeout'; cash_entry_mode_at_open: CashEntryMode; payment_timing_at_open?: 'before_service'|'after_service'; status?:'open'|'paid'; created_at: string; serverId?: string }
 type PaidAccount = { id: string; name: string; paid_at: string; serverId?: string }
@@ -63,6 +63,13 @@ export function Sales() {
   const [received,setReceived]=useState('')
   const [receipt,setReceipt]=useState<Receipt|null>(null)
   const [receiptAccountId,setReceiptAccountId]=useState('')
+  const [refundItemId,setRefundItemId]=useState('')
+  const [refundQuantity,setRefundQuantity]=useState('1')
+  const [refundReason,setRefundReason]=useState('')
+  const [correctionReceived,setCorrectionReceived]=useState('')
+  const [correctionReason,setCorrectionReason]=useState('')
+  const [cancelItemId,setCancelItemId]=useState('')
+  const [cancelItemReason,setCancelItemReason]=useState('')
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [working,setWorking]=useState(false)
@@ -80,7 +87,7 @@ export function Sales() {
   async function saveSalesCache(update:Partial<SalesSnapshot>) {
     if(!business)return
     const current=salesCache??await salesStorage.readSnapshot(business.id)??{
-      businessId:business.id,cash,products,accounts,paidAccounts,items:{},accountIds:{},receipts:{},
+      businessId:business.id,cash,products,accounts,paidAccounts,items:{},accountIds:{},paymentIds:{},receipts:{},
     }
     const next={...current,...update,businessId:business.id}
     await salesStorage.writeSnapshot(next)
@@ -119,7 +126,7 @@ export function Sales() {
       return [account.id,result.data as Line[]] as const
     }))
     const existingSnapshot=await salesStorage.readSnapshot(businessId)
-    const snapshot:SalesSnapshot={businessId,cash:cashResult.data[0]??null,accounts:accountResult.data as Account[],products:productResult.data as Product[],paidAccounts:paidResult.data as PaidAccount[],items:Object.fromEntries(accountItems),accountIds:Object.fromEntries((accountResult.data as Account[]).map((account)=>[account.id,account.id])),receipts:{...(existingSnapshot?.receipts??{})}}
+    const snapshot:SalesSnapshot={businessId,cash:cashResult.data[0]??null,accounts:accountResult.data as Account[],products:productResult.data as Product[],paidAccounts:paidResult.data as PaidAccount[],items:{...(existingSnapshot?.items??{}),...Object.fromEntries(accountItems)},accountIds:{...(existingSnapshot?.accountIds??{}),...Object.fromEntries((accountResult.data as Account[]).map((account)=>[account.id,account.id]))},paymentIds:{...(existingSnapshot?.paymentIds??{})},receipts:{...(existingSnapshot?.receipts??{})}}
     await salesStorage.writeSnapshot(snapshot)
     setSalesCache(snapshot)
     setPendingSalesCount((await salesStorage.pending(businessId)).length)
@@ -135,7 +142,7 @@ export function Sales() {
     const preparedSnapshot=current.snapshot as {openCash?:CashRegister|null;catalog?:Product[];openAccounts?:Array<Account&{items?:Line[]}>}
     const snapshot:SalesSnapshot=cached??{
       businessId:current.businessId,cash:preparedSnapshot.openCash??null,products:preparedSnapshot.catalog??[],
-      accounts:preparedSnapshot.openAccounts??[],paidAccounts:[],items:Object.fromEntries((preparedSnapshot.openAccounts??[]).map((account)=>[account.id,account.items??[]])),accountIds:Object.fromEntries((preparedSnapshot.openAccounts??[]).map((account)=>[account.id,account.id])),receipts:{},
+      accounts:preparedSnapshot.openAccounts??[],paidAccounts:[],items:Object.fromEntries((preparedSnapshot.openAccounts??[]).map((account)=>[account.id,account.items??[]])),accountIds:Object.fromEntries((preparedSnapshot.openAccounts??[]).map((account)=>[account.id,account.id])),paymentIds:{},receipts:{},
     }
     setBusiness(businessSnapshot);setAuthorization(current);setCash(snapshot.cash);setAccounts(snapshot.accounts);setProducts(snapshot.products);setPaidAccounts(snapshot.paidAccounts);setSalesCache(snapshot)
     setPendingSalesCount((await salesStorage.pending(current.businessId)).length)
@@ -154,7 +161,7 @@ export function Sales() {
       const membership=await client.from('business_members').select('business_id').eq('user_id',data.session.user.id).limit(1).maybeSingle()
       if(membership.error)throw membership.error
       if(!membership.data){await loadOfflineSales();return}
-      const profile=await client.from('test_businesses').select('id,name,currency,locale,enabled_modules,cash_entry_mode,counter_payment_timing,takeout_payment_timing').eq('id',membership.data.business_id).single()
+      const profile=await client.from('test_businesses').select('id,name,currency,locale,enabled_modules,cash_entry_mode,counter_payment_timing,takeout_payment_timing,refund_mode').eq('id',membership.data.business_id).single()
       if(profile.error)throw profile.error
       const authorizations=await readLocalAuthorizations()
       const current=authorizations.find((item)=>item.businessId===profile.data.id&&item.deviceId===device)??null
@@ -206,13 +213,43 @@ export function Sales() {
           }else if(operation.kind==='cancel'){
              const {error}=await client.rpc('cancel_empty_business_account',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_account_id:serverAccountId,p_reason:String(payload.reason)})
             if(error)failure=error
+          }else if(operation.kind==='refund'){
+            const paymentId=nextSnapshot?.paymentIds?.[accountId]
+            if(!paymentId)failure=new Error('El cobro original aún no está sincronizado.')
+            else{
+              const localItemId=payload.localItemId?String(payload.localItemId):null
+              const item=localItemId?Object.values(nextSnapshot?.items??{}).flat().find((candidate)=>candidate.id===localItemId||candidate.serverId===localItemId):null
+              if(localItemId&&!item?.serverId)failure=new Error('El producto original aún no está sincronizado.')
+              else{
+                const {error}=await client.rpc('create_business_refund',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_payment_id:paymentId,p_item_id:item?.serverId??null,p_quantity:payload.quantity===null?null:Number(payload.quantity),p_reason:String(payload.reason),p_recorded_at:operation.createdAt})
+                if(error)failure=error
+                else{const {data:receiptData,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:serverAccountId});if(receiptError)failure=receiptError;else if(nextSnapshot){const parsed=receiptData as unknown as Receipt;nextSnapshot={...nextSnapshot,receipts:{...nextSnapshot.receipts,[accountId]:{...parsed,syncStatus:'sent'}}};await salesStorage.writeSnapshot(nextSnapshot);setReceipt({...parsed,syncStatus:'sent'})}}
+              }
+            }
+          }else if(operation.kind==='correction'){
+            const paymentId=nextSnapshot?.paymentIds?.[accountId]
+            if(!paymentId)failure=new Error('El cobro original aún no está sincronizado.')
+            else{
+              const {error}=await client.rpc('correct_business_payment',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_payment_id:paymentId,p_received:String(payload.received),p_reason:String(payload.reason),p_recorded_at:operation.createdAt})
+              if(error)failure=error
+              else{const {data:receiptData,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:serverAccountId});if(receiptError)failure=receiptError;else if(nextSnapshot){const parsed=receiptData as unknown as Receipt;nextSnapshot={...nextSnapshot,receipts:{...nextSnapshot.receipts,[accountId]:{...parsed,syncStatus:'sent'}}};await salesStorage.writeSnapshot(nextSnapshot);setReceipt({...parsed,syncStatus:'sent'})}}
+            }
+          }else if(operation.kind==='cancel_item'){
+            const localItemId=String(payload.localItemId)
+            const item=Object.values(nextSnapshot?.items??{}).flat().find((candidate)=>candidate.id===localItemId||candidate.serverId===localItemId)
+            if(!item?.serverId)failure=new Error('El producto pagado aún no está sincronizado.')
+            else{
+              const {error}=await client.rpc('cancel_paid_business_item',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_item_id:item.serverId,p_reason:String(payload.reason),p_recorded_at:operation.createdAt})
+              if(error)failure=error
+              else{const {data:receiptData,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:serverAccountId});if(receiptError)failure=receiptError;else if(nextSnapshot){const parsed=receiptData as unknown as Receipt;nextSnapshot={...nextSnapshot,receipts:{...nextSnapshot.receipts,[accountId]:{...parsed,syncStatus:'sent'}}};await salesStorage.writeSnapshot(nextSnapshot);setReceipt({...parsed,syncStatus:'sent'})}}
+            }
           }else{
-            const {error}=await client.rpc('pay_business_account',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_account_id:serverAccountId,p_received:String(payload.received)})
+            const {data:paymentData,error}=await client.rpc('pay_business_account',{p_operation_id:operation.operationId,p_business_id:business.id,p_device_id:operation.deviceId,p_actor_id:operation.actorId,p_account_id:serverAccountId,p_received:String(payload.received)})
             if(error)failure=error
             else{
               const {data:receiptData,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:serverAccountId})
               if(receiptError)failure=receiptError
-              else if(nextSnapshot&&account){const parsed=receiptData as unknown as Receipt;const paid=nextSnapshot.paidAccounts.filter((item)=>item.id!==accountId);nextSnapshot={...nextSnapshot,paidAccounts:[{id:accountId,serverId:serverAccountId,name:account.name,paid_at:parsed.paidAt},...paid],receipts:{...nextSnapshot.receipts,[accountId]:{...parsed,syncStatus:'sent'}}};await salesStorage.writeSnapshot(nextSnapshot);setReceipt({...parsed,syncStatus:'sent'});setReceiptAccountId(serverAccountId)}
+              else if(nextSnapshot&&account){const parsed=receiptData as unknown as Receipt;const paid=nextSnapshot.paidAccounts.filter((item)=>item.id!==accountId);nextSnapshot={...nextSnapshot,paidAccounts:[{id:accountId,serverId:serverAccountId,name:account.name,paid_at:parsed.paidAt},...paid],paymentIds:{...nextSnapshot.paymentIds,[accountId]:paymentData.id},receipts:{...nextSnapshot.receipts,[accountId]:{...parsed,syncStatus:'sent'}}};await salesStorage.writeSnapshot(nextSnapshot);setReceipt({...parsed,syncStatus:'sent'});setReceiptAccountId(serverAccountId)}
             }
           }
         }
@@ -374,11 +411,95 @@ export function Sales() {
     setWorking(false)
   }
 
+  function cachedReceiptKey(snapshot:SalesSnapshot,id:string) {
+    return Object.entries(snapshot.receipts??{}).find(([key,candidate])=>key===id||candidate.account.id===id||snapshot.accountIds?.[key]===id)?.[0]
+  }
+
   async function loadReceipt(id:string) {
     if(!client)return
+    if(!isOnline){
+      const snapshot=await salesStorage.readSnapshot(business?.id??'')
+      const key=snapshot&&cachedReceiptKey(snapshot,id)
+      if(snapshot&&key){setReceipt(snapshot.receipts[key] as Receipt);setReceiptAccountId(id);return}
+      setError('Este celular no tiene una copia local de ese cobro. Sin conexión no se puede validar el reembolso.');return
+    }
     const {data,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:id})
     if(receiptError)setError(receiptError.message)
-    else{setReceipt(data as unknown as Receipt);setReceiptAccountId(id)}
+    else{const parsed=data as unknown as Receipt;setReceipt(parsed);setReceiptAccountId(id);await saveSalesCache({receipts:{...(salesCache?.receipts??{}),[id]:parsed},paymentIds:{...(salesCache?.paymentIds??{}),[id]:parsed.payment.id}})}
+  }
+
+  async function submitRefund(event:FormEvent) {
+    event.preventDefault()
+    if(!client||!business||!authorization||!actorId||!receipt||business.refund_mode==='disabled')return
+    const snapshot=await salesStorage.readSnapshot(business.id)
+    const cacheKey=snapshot&&cachedReceiptKey(snapshot,receiptAccountId)
+    if(!cacheKey||!snapshot){setError('Este celular no tiene una copia local del cobro original.');return}
+    const operationId=crypto.randomUUID()
+    const recordedAt=new Date().toISOString()
+    const refundItem=refundItemId?receipt.items.find((item)=>item.id===refundItemId):null
+    const quantity=refundItem?.sale_mode==='quantity'?Number(refundQuantity):null
+    if(refundItem?.sale_mode==='quantity'&&(!Number.isSafeInteger(quantity)||quantity!<1)){setError('Indica una cantidad válida.');return}
+    setWorking(true);setError('')
+    if(!isOnline){
+      if(!offlineAllowed()||!localPerson?.permissions['cash.collect']){setError('Este celular no tiene permiso vigente para reembolsar.');setWorking(false);return}
+      await salesStorage.enqueue({operationId,businessId:business.id,deviceId:device,actorId,kind:'refund',payload:{localAccountId:cacheKey,localItemId:refundItem?.id??null,quantity,reason:refundReason.trim()},createdAt:recordedAt,status:'pending'})
+      setPendingSalesCount((count)=>count+1);setNotice('Reembolso guardado localmente. Puede que otro celular ya haya reembolsado el cobro; se comprobará al sincronizar.')
+      setRefundReason('');setRefundItemId('');setWorking(false);return
+    }
+    const paymentId=snapshot.paymentIds?.[cacheKey]??(receipt.payment.id===cacheKey?undefined:receipt.payment.id)
+    if(!paymentId){setError('El cobro original aún no está sincronizado; sincroniza antes de reembolsar.');setWorking(false);return}
+    const serverItemId=refundItem?(Object.values(snapshot.items).flat().find((item)=>item.id===refundItem.id||item.serverId===refundItem.id)?.serverId??refundItem.id):null
+    const {error}=await client.rpc('create_business_refund',{p_operation_id:operationId,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_payment_id:paymentId,p_item_id:serverItemId,p_quantity:quantity,p_reason:refundReason.trim(),p_recorded_at:recordedAt})
+    if(error)setError(error.message)
+    else{setNotice('Reembolso registrado en la caja abierta y vinculado al cobro original.');setRefundReason('');setRefundItemId('');await loadReceipt(receiptAccountId)}
+    setWorking(false)
+  }
+
+  async function submitCorrection(event:FormEvent) {
+    event.preventDefault()
+    if(!client||!business||!authorization||!actorId||!receipt)return
+    const snapshot=await salesStorage.readSnapshot(business.id)
+    const cacheKey=snapshot&&cachedReceiptKey(snapshot,receiptAccountId)
+    if(!cacheKey||!snapshot){setError('Este celular no tiene una copia local del cobro original.');return}
+    const receivedMinor=parseMinorUnits(correctionReceived,currencyScale(business.currency,business.locale),decimalSeparator)
+    if(receivedMinor===null||receivedMinor<BigInt(receipt.payment.total_minor_units)||!correctionReason.trim()){setError('El efectivo corregido debe cubrir el total e incluir un motivo.');return}
+    const operationId=crypto.randomUUID();const recordedAt=new Date().toISOString();setWorking(true);setError('')
+    if(!isOnline){
+      if(!offlineAllowed()||!localPerson?.permissions['cash.collect']){setError('Este celular no tiene permiso vigente para corregir cobros.');setWorking(false);return}
+      await salesStorage.enqueue({operationId,businessId:business.id,deviceId:device,actorId,kind:'correction',payload:{localAccountId:cacheKey,received:receivedMinor.toString(),reason:correctionReason.trim()},createdAt:recordedAt,status:'pending'})
+      setPendingSalesCount((count)=>count+1);setNotice('Corrección guardada localmente sin registrar salida de efectivo. Se comprobará al sincronizar.')
+    }else{
+      const paymentId=snapshot.paymentIds?.[cacheKey]??receipt.payment.id
+      const {error}=await client.rpc('correct_business_payment',{p_operation_id:operationId,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_payment_id:paymentId,p_received:receivedMinor.toString(),p_reason:correctionReason.trim(),p_recorded_at:recordedAt})
+      if(error)setError(error.message)
+      else{setNotice('Corrección registrada sin cambiar el efectivo de caja.');await loadReceipt(receiptAccountId)}
+    }
+    setCorrectionReceived('');setCorrectionReason('');setWorking(false)
+  }
+
+  async function submitItemCancellation(event:FormEvent) {
+    event.preventDefault()
+    if(!client||!business||!authorization||!actorId||!receipt||!cancelItemId)return
+    const item=receipt.items.find((line)=>line.id===cancelItemId)
+    if(!item){setError('Selecciona el producto pagado que se va a cancelar.');return}
+    const refunded=(receipt.refundItems??[]).filter((refund)=>refund.item_id===item.id).reduce((sum,refund)=>sum+BigInt(refund.amount_minor_units),0n)
+    if(business.refund_mode==='disabled'){setError('Los reembolsos están deshabilitados. Pide a una persona autorizada que habilite la opción antes de cancelar el producto.');return}
+    if(refunded<BigInt(item.line_total_minor_units)){setError('Reembolsa el producto completo según la configuración antes de cancelarlo.');return}
+    const snapshot=await salesStorage.readSnapshot(business.id)
+    const cacheKey=snapshot&&cachedReceiptKey(snapshot,receiptAccountId)
+    if(!cacheKey||!snapshot){setError('Este celular no tiene una copia local del cobro original.');return}
+    const operationId=crypto.randomUUID();const recordedAt=new Date().toISOString();setWorking(true);setError('')
+    if(!isOnline){
+      if(!offlineAllowed()||!localPerson?.permissions['cash.collect']){setError('Este celular no tiene permiso vigente para cancelar productos cobrados.');setWorking(false);return}
+      await salesStorage.enqueue({operationId,businessId:business.id,deviceId:device,actorId,kind:'cancel_item',payload:{localAccountId:cacheKey,localItemId:item.id,reason:cancelItemReason.trim()},createdAt:recordedAt,status:'pending'})
+      setPendingSalesCount((count)=>count+1);setNotice('Cancelación guardada localmente y vinculada al reembolso. Se comprobará al sincronizar.')
+    }else{
+      const serverItemId=Object.values(snapshot.items).flat().find((candidate)=>candidate.id===item.id||candidate.serverId===item.id)?.serverId??item.id
+      const {error}=await client.rpc('cancel_paid_business_item',{p_operation_id:operationId,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_item_id:serverItemId,p_reason:cancelItemReason.trim(),p_recorded_at:recordedAt})
+      if(error)setError(error.message)
+      else{setNotice('Producto cancelado con vínculo al reembolso.');await loadReceipt(receiptAccountId)}
+    }
+    setCancelItemId('');setCancelItemReason('');setWorking(false)
   }
 
   async function pay(event:FormEvent) {
@@ -394,7 +515,7 @@ export function Sales() {
         if(!operationId)throw new Error('No se pudo guardar el cobro en este celular.')
         const now=new Date().toISOString()
         const name=selectedAccount?.name??'Cuenta'
-        const localReceipt:Receipt={business:{name:business.name,currency:business.currency,locale:business.locale},account:{name},items,payment:{total_minor_units:total.toString(),received_minor_units:receivedMinor.toString(),change_minor_units:(receivedMinor-total).toString(),created_at:now},issuer:localPerson.email,paidAt:now,reissuedAt:now,syncStatus:'pending'}
+        const localReceipt:Receipt={business:{name:business.name,currency:business.currency,locale:business.locale},account:{id:accountId,name},items,payment:{id:operationId,total_minor_units:total.toString(),received_minor_units:receivedMinor.toString(),change_minor_units:(receivedMinor-total).toString(),created_at:now},issuer:localPerson.email,paidAt:now,reissuedAt:now,syncStatus:'pending'}
         const hasPendingItems=items.some((item)=>item.service_status==='pending')
         const nextAccounts=hasPendingItems?accounts.map((account)=>account.id===accountId?{...account,status:'paid' as const}:account):accounts.filter((account)=>account.id!==accountId)
         const nextPaid=[{id:accountId,name,paid_at:now},...paidAccounts]
@@ -405,7 +526,7 @@ export function Sales() {
       setWorking(false);return
     }
     setWorking(true);setError('')
-    const {error:payError}=await client.rpc('pay_business_account',{
+    const {data:paymentData,error:payError}=await client.rpc('pay_business_account',{
       p_operation_id:crypto.randomUUID(),p_business_id:business.id,p_device_id:device,p_actor_id:actorId,
       p_account_id:accountId,p_received:receivedMinor.toString(),
     })
@@ -413,7 +534,7 @@ export function Sales() {
     else{
       const {data:receiptData,error:receiptError}=await client.rpc('get_business_receipt',{p_account_id:accountId})
       if(receiptError)setError(receiptError.message)
-      else{const parsedReceipt=receiptData as unknown as Receipt;const hasPendingItems=items.some((item)=>item.service_status==='pending');const nextAccounts=hasPendingItems?accounts.map((account)=>account.id===accountId?{...account,status:'paid' as const}:account):accounts.filter((account)=>account.id!==accountId);const nextPaid=[{id:accountId,name:parsedReceipt.account.name,paid_at:parsedReceipt.paidAt},...paidAccounts.filter((account)=>account.id!==accountId)];setReceipt(parsedReceipt);setReceiptAccountId(accountId);setPaidAccounts(nextPaid);setAccounts(nextAccounts);if(!hasPendingItems){setAccountId('');setItems([])}setReceived('');await saveSalesCache({accounts:nextAccounts,paidAccounts:nextPaid});setNotice('Cobro registrado en efectivo.')}
+      else{const parsedReceipt=receiptData as unknown as Receipt;const hasPendingItems=items.some((item)=>item.service_status==='pending');const nextAccounts=hasPendingItems?accounts.map((account)=>account.id===accountId?{...account,status:'paid' as const}:account):accounts.filter((account)=>account.id!==accountId);const nextPaid=[{id:accountId,name:parsedReceipt.account.name,paid_at:parsedReceipt.paidAt},...paidAccounts.filter((account)=>account.id!==accountId)];setReceipt(parsedReceipt);setReceiptAccountId(accountId);setPaidAccounts(nextPaid);setAccounts(nextAccounts);if(!hasPendingItems){setAccountId('');setItems([])}setReceived('');await saveSalesCache({accounts:nextAccounts,paidAccounts:nextPaid,paymentIds:{...(salesCache?.paymentIds??{}),[accountId]:paymentData.id},receipts:{...(salesCache?.receipts??{}),[accountId]:parsedReceipt}});setNotice('Cobro registrado en efectivo.')}
     }
     setWorking(false)
   }
@@ -429,6 +550,14 @@ export function Sales() {
       {cash&&<section className="business-card"><div className="business-section-title"><div><p className="eyebrow">02 / CUENTA</p><h2>Abrir una venta</h2></div></div><form onSubmit={(event)=>void createAccount(event)}><FieldGroup><Field><label className="sales-label" htmlFor="account-name">Nombre de la cuenta</label><input className="sales-input" id="account-name" value={accountName} onChange={(event)=>setAccountName(event.target.value)} maxLength={120} required/></Field><Field><FieldLabel htmlFor="service-mode">Tipo de atención</FieldLabel><select id="service-mode" value={serviceMode} onChange={(event)=>{const mode=event.target.value as 'counter'|'takeout';setServiceMode(mode);setLineServiceStatus((mode==='counter'?business.counter_payment_timing:business.takeout_payment_timing)==='before_service'?'pending':'delivered')}}><option value="counter">Mostrador</option><option value="takeout">Para llevar</option></select></Field><Button type="button" disabled={working} onClick={(event)=>void createAccount(event as unknown as FormEvent)}><Plus data-icon="inline-start"/> Abrir cuenta</Button></FieldGroup></form><div className="sales-accounts">{accounts.map((account)=> <Button key={account.id} variant={account.id===accountId?'secondary':'outline'} onClick={()=>{setAccountId(account.id);setReceived('');setReceipt(null);setReceiptAccountId('')}}>{account.name}</Button>)}</div>{paidAccounts.length>0&&<div className="sales-history"><p className="eyebrow">RECIBOS ANTERIORES</p>{paidAccounts.map((account)=><Button key={account.id} variant="outline" onClick={()=>void loadReceipt(account.id)}>{account.name} · {new Date(account.paid_at).toLocaleString(business.locale)}</Button>)}</div>}</section>}
       {cash&&accountId&&<section className="business-card"><div className="business-section-title"><div><p className="eyebrow">03 / PRODUCTOS</p><h2>Cuenta seleccionada</h2></div><Badge variant="outline">{selectedAccount?.name}</Badge></div><div className="sales-products">{products.map((product)=> <button type="button" key={product.id} className={`sales-product${selectedProduct===product.id?' selected':''}`} onClick={()=>setSelectedProduct(product.id)}><strong>{product.name}</strong><span>{product.sale_mode==='amount'?'Por importe':'Por cantidad'}</span><b>{formatMinorUnits(BigInt(product.price_minor_units),business.currency,business.locale)}</b></button>)}</div>{selected&&selectedAccount?.status!=='paid'&&<form className="sales-add" onSubmit={(event)=>void addItem(event)}><FieldGroup>{selected.sale_mode==='quantity'?<Field><FieldLabel htmlFor="product-quantity">Cantidad de {selected.name}</FieldLabel><Input id="product-quantity" type="number" min="1" step="1" value={quantity} onChange={(event)=>setQuantity(event.target.value)}/></Field>:<Field><FieldLabel htmlFor="product-amount">Importe de {selected.name} ({business.currency})</FieldLabel><Input id="product-amount" inputMode="decimal" value={amount} onChange={(event)=>setAmount(event.target.value)} placeholder="Ej. 2000"/></Field>}<Field><FieldLabel htmlFor="item-service-status">Estado del producto</FieldLabel><select id="item-service-status" value={lineServiceStatus} onChange={(event)=>setLineServiceStatus(event.target.value as 'delivered'|'pending')}><option value="delivered" disabled={paymentTiming==='before_service'}>Ya entregado</option><option value="pending">Por preparar</option></select><p className="small-note">{paymentTiming==='before_service'?'Cobra antes de entregar; los productos quedan por preparar.':'Entrega todos los productos antes de cobrar.'}</p></Field><Button type="button" disabled={working} onClick={(event)=>void addItem(event as unknown as FormEvent)}>Añadir producto</Button></FieldGroup></form>}<Separator/><ul className="sales-lines">{items.map((item)=><li key={item.id}><span>{item.quantity?`${item.quantity} × `:''}{item.product_name} · {item.service_status==='delivered'?'Entregado':'Por preparar'}</span><strong>{formatMinorUnits(BigInt(item.line_total_minor_units),business.currency,business.locale)}</strong>{item.service_status==='pending'&&<Button size="sm" variant="outline" disabled={working} onClick={()=>void markDelivered(item)}>Marcar entregado</Button>}</li>)}</ul><div className="sales-total"><span>Total</span><strong>{totalLabel}</strong></div>{items.length>0&&selectedAccount?.status!=='paid'&&<form className="sales-pay" onSubmit={(event)=>void pay(event)}><FieldGroup>{cashEntryMode==='exact'?<p className="small-note">Cobro rápido configurado: recibe exactamente {totalLabel}.</p>:<Field><FieldLabel htmlFor="cash-received">Efectivo recibido ({business.currency})</FieldLabel><Input id="cash-received" inputMode="decimal" value={received} onChange={(event)=>setReceived(event.target.value)} placeholder={totalLabel} required/></Field>}<div className="sales-actions">{cashEntryMode==='received'&&<Button type="button" variant="outline" onClick={()=>setReceived(exactPaymentInput)}>Efectivo exacto · {totalLabel}</Button>}<Button type="button" disabled={working} onClick={(event)=>void pay(event as unknown as FormEvent)}>Cobrar cuenta completa</Button></div></FieldGroup></form>}{items.length===0&&<FieldGroup><Field><FieldLabel htmlFor="cancel-reason">Motivo de cancelación sin cobro</FieldLabel><Input id="cancel-reason" value={cancelReason} onChange={(event)=>setCancelReason(event.target.value)} maxLength={500}/></Field><Button variant="outline" disabled={working||!cancelReason.trim()} onClick={()=>void cancelEmptyAccount()}>Cancelar cuenta sin cobro</Button></FieldGroup>}</section>}
       {receipt&&<section className="business-card receipt"><div className="business-section-title"><div><p className="eyebrow">RECIBO INTERNO</p><h2><ReceiptText aria-hidden="true"/> {receipt.business.name}</h2></div><Badge variant={receipt.syncStatus==='pending'?'outline':'secondary'}>{receipt.syncStatus==='pending'?'Cobrado · pendiente de sincronizar':'Cobrado'}</Badge></div><p>{receipt.account.name} · Cobrado {new Date(receipt.paidAt).toLocaleString(business.locale)}</p><ul className="sales-lines">{receipt.items.map((item)=><li key={item.id}><span>{item.quantity?`${item.quantity} × `:''}{item.product_name}</span><strong>{formatMinorUnits(BigInt(item.line_total_minor_units),receipt.business.currency,receipt.business.locale)}</strong></li>)}</ul><Separator/><p>Total <strong>{formatMinorUnits(BigInt(receipt.payment.total_minor_units),receipt.business.currency,receipt.business.locale)}</strong></p><p>Recibido {formatMinorUnits(BigInt(receipt.payment.received_minor_units),receipt.business.currency,receipt.business.locale)} · Cambio {formatMinorUnits(BigInt(receipt.payment.change_minor_units),receipt.business.currency,receipt.business.locale)}</p><p className="small-note">Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.</p><div className="sales-actions">{receipt.syncStatus!=='pending'&&<Button variant="outline" onClick={()=>void loadReceipt(receiptAccountId)}>Consultar de nuevo</Button>}<Button variant="outline" onClick={()=>{setLinkedFrom(receiptAccountId);setAccountName(`${receipt.account.name} · continuación`);setNotice('Escribe y abre la nueva cuenta vinculada al consumo anterior.')}}>Nueva cuenta vinculada</Button></div></section>}
+      {receipt&&<section className="business-card"><h2>Correcciones y devoluciones</h2>
+        {(receipt.refunds?.length??0)>0&&<div className="sales-history"><p className="eyebrow">REEMBOLSOS REGISTRADOS</p>{receipt.refunds?.some((refund)=>refund.needs_review)&&<p role="status">Reembolsos de más de un celular: requieren revisión humana. La decisión no cambia el efectivo registrado.</p>}{receipt.refunds?.map((refund)=><p key={`${refund.created_at}-${refund.amount_minor_units}`}>{formatMinorUnits(BigInt(refund.amount_minor_units),business.currency,business.locale)} · {refund.reason} · {refund.actor} ({refund.permission}) · Celular {refund.device_id} · Operado {new Date(refund.recorded_at).toLocaleString(business.locale)} · Recibido {new Date(refund.created_at).toLocaleString(business.locale)}</p>)}</div>}
+        {(receipt.corrections?.length??0)>0&&<div className="sales-history"><p className="eyebrow">CORRECCIONES DEL REGISTRO</p>{receipt.corrections?.map((correction)=><p key={`${correction.created_at}-${correction.received_minor_units}`}>Recibido corregido: {formatMinorUnits(BigInt(correction.received_minor_units),business.currency,business.locale)} · {correction.reason} · {correction.actor} ({correction.permission}) · Celular {correction.device_id} · Operado {new Date(correction.recorded_at).toLocaleString(business.locale)} · Recibido {new Date(correction.created_at).toLocaleString(business.locale)}</p>)}</div>}
+        {(receipt.cancellations?.length??0)>0&&<div className="sales-history"><p className="eyebrow">PRODUCTOS CANCELADOS</p>{receipt.cancellations?.map((cancellation)=><p key={cancellation.id??cancellation.item_id}>{receipt.items.find((item)=>item.id===cancellation.item_id)?.product_name} · {cancellation.reason} · {cancellation.actor} ({cancellation.permission}) · Celular {cancellation.device_id} · Operado {new Date(cancellation.recorded_at).toLocaleString(business.locale)} · Recibido {new Date(cancellation.created_at).toLocaleString(business.locale)}</p>)}</div>}
+        {cash&&business.refund_mode!=='disabled'&&<form onSubmit={(event)=>void submitRefund(event)}><FieldGroup><Field><FieldLabel htmlFor="refund-item">Qué se devuelve</FieldLabel><select id="refund-item" value={refundItemId} onChange={(event)=>setRefundItemId(event.target.value)}><option value="">Cobro total pendiente de devolución</option>{business.refund_mode==='total_and_items'&&receipt.items.map((item)=><option key={item.id} value={item.id}>{item.product_name}{item.sale_mode==='amount'?' · línea completa':item.quantity?` · hasta ${item.quantity}`:''}</option>)}</select></Field>{refundItemId&&receipt.items.find((item)=>item.id===refundItemId)?.sale_mode==='quantity'&&<Field><FieldLabel htmlFor="refund-quantity">Cantidad</FieldLabel><Input id="refund-quantity" type="number" min="1" max={receipt.items.find((item)=>item.id===refundItemId)?.quantity??1} value={refundQuantity} onChange={(event)=>setRefundQuantity(event.target.value)}/></Field>}<Field><FieldLabel htmlFor="refund-reason">Motivo del reembolso</FieldLabel><Input id="refund-reason" value={refundReason} onChange={(event)=>setRefundReason(event.target.value)} maxLength={500} required/></Field>{!isOnline&&<p className="small-note">El cobro está guardado en este celular; otro celular podría haberlo reembolsado. Se comprobará al sincronizar.</p>}<Button type="submit" disabled={working||(receipt.syncStatus==='pending'&&isOnline)}>Reembolsar en efectivo</Button></FieldGroup></form>}
+        <form onSubmit={(event)=>void submitCorrection(event)}><FieldGroup><Field><FieldLabel htmlFor="correction-received">Efectivo recibido correcto ({business.currency})</FieldLabel><Input id="correction-received" inputMode="decimal" value={correctionReceived} onChange={(event)=>setCorrectionReceived(event.target.value)} required/></Field><Field><FieldLabel htmlFor="correction-reason">Motivo de la corrección</FieldLabel><Input id="correction-reason" value={correctionReason} onChange={(event)=>setCorrectionReason(event.target.value)} maxLength={500} required/></Field><p className="small-note">La corrección conserva el cobro original y no registra una salida de caja.</p><Button type="submit" variant="outline" disabled={working||(receipt.syncStatus==='pending'&&isOnline)}>Corregir el registro</Button></FieldGroup></form>
+        <form onSubmit={(event)=>void submitItemCancellation(event)}><FieldGroup><Field><FieldLabel htmlFor="cancel-paid-item">Cancelar un producto cobrado</FieldLabel><select id="cancel-paid-item" value={cancelItemId} onChange={(event)=>setCancelItemId(event.target.value)}><option value="">Selecciona un producto</option>{receipt.items.map((item)=><option key={item.id} value={item.id}>{item.product_name}</option>)}</select></Field><Field><FieldLabel htmlFor="cancel-paid-reason">Motivo de cancelación</FieldLabel><Input id="cancel-paid-reason" value={cancelItemReason} onChange={(event)=>setCancelItemReason(event.target.value)} maxLength={500} required/></Field>{business.refund_mode==='disabled'&&<p className="small-note">No se puede cancelar un producto pagado mientras los reembolsos estén deshabilitados.</p>}{cancelItemId&&<p className="small-note">{(receipt.refundItems??[]).filter((refund)=>refund.item_id===cancelItemId).reduce((sum,refund)=>sum+BigInt(refund.amount_minor_units),0n)<BigInt(receipt.items.find((item)=>item.id===cancelItemId)?.line_total_minor_units??'0')?'Primero registra el reembolso completo permitido del producto.':'El producto cuenta con reembolso completo.'}</p>}<Button type="submit" variant="outline" disabled={working||business.refund_mode==='disabled'||receipt.syncStatus==='pending'||!cancelItemId||!receipt.refundItems?.some((refund)=>refund.item_id===cancelItemId)}>Cancelar producto cobrado</Button></FieldGroup></form>
+      </section>}
     </>}
     {notice&&<Alert role="status" data-tone="success"><AlertDescription>{notice}</AlertDescription></Alert>}{error&&<Alert role="alert" data-tone="error"><AlertTitle>Revisa la venta</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
   </main></div>

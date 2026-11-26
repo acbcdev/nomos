@@ -33,7 +33,8 @@ const permissions = [
 type Permission = typeof permissions[number][0]
 type CashEntryMode = 'exact'|'received'
 type PaymentTiming = 'before_service'|'after_service'
-type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null; offline_margin_hours: number; offline_hard_limit_hours: number; cash_entry_mode: CashEntryMode; counter_payment_timing: PaymentTiming; takeout_payment_timing: PaymentTiming }
+type RefundMode = 'disabled'|'total_only'|'total_and_items'
+type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null; offline_margin_hours: number; offline_hard_limit_hours: number; cash_entry_mode: CashEntryMode; counter_payment_timing: PaymentTiming; takeout_payment_timing: PaymentTiming; refund_mode:RefundMode }
 type Member = { user_id: string; email: string; permissions: Partial<Record<Permission, boolean>> }
 type Product = { id: string; name: string; price_minor_units: number | string; sale_mode: string; active: boolean }
 
@@ -67,6 +68,7 @@ export function BusinessSetup() {
   const [cashEntryMode,setCashEntryMode]=useState<'exact'|'received'>('received')
   const [counterPaymentTiming,setCounterPaymentTiming]=useState<PaymentTiming>('after_service')
   const [takeoutPaymentTiming,setTakeoutPaymentTiming]=useState<PaymentTiming>('after_service')
+  const [refundMode,setRefundMode]=useState<RefundMode>('disabled')
   const [pendingModules, setPendingModules] = useState<string[]>([])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
@@ -101,6 +103,7 @@ export function BusinessSetup() {
       setCashEntryMode(businessRow.cash_entry_mode)
        setCounterPaymentTiming(businessRow.counter_payment_timing)
        setTakeoutPaymentTiming(businessRow.takeout_payment_timing)
+       setRefundMode(businessRow.refund_mode)
       setCanConfigure(!!granted['business.configure'])
       setCanManageTeam(!!granted['team.manage'])
       setCanManageCatalog(!!granted['catalog.manage'])
@@ -135,7 +138,7 @@ export function BusinessSetup() {
     else {
       setNotice(`Negocio creado: ${data}`)
       const { data: row } = await client.from('test_businesses').select('*').eq('id', data).single()
-      if (row) { setBusiness(row); setPendingModules(row.enabled_modules); setCashEntryMode(row.cash_entry_mode); setCounterPaymentTiming(row.counter_payment_timing); setTakeoutPaymentTiming(row.takeout_payment_timing); setCanConfigure(true); setCanManageTeam(true); setCanManageCatalog(true) }
+      if (row) { setBusiness(row); setPendingModules(row.enabled_modules); setCashEntryMode(row.cash_entry_mode); setCounterPaymentTiming(row.counter_payment_timing); setTakeoutPaymentTiming(row.takeout_payment_timing); setRefundMode(row.refund_mode); setCanConfigure(true); setCanManageTeam(true); setCanManageCatalog(true) }
     }
     setWorking(false)
   }
@@ -162,17 +165,9 @@ export function BusinessSetup() {
       })
       if (limits.error) setError(limits.error.message)
       else {
-        const cashMode = await client.rpc('update_business_cash_entry_mode',{p_business_id:business.id,p_mode:cashEntryMode})
-        if (cashMode.error) setError(cashMode.error.message)
-        else {
-          const counterTiming=await client.rpc('update_business_payment_timing',{p_business_id:business.id,p_service_mode:'counter',p_timing:counterPaymentTiming})
-          if(counterTiming.error)setError(counterTiming.error.message)
-          else{
-            const takeoutTiming=await client.rpc('update_business_payment_timing',{p_business_id:business.id,p_service_mode:'takeout',p_timing:takeoutPaymentTiming})
-            if(takeoutTiming.error)setError(takeoutTiming.error.message)
-            else setNotice('Configuración del negocio guardada.')
-          }
-        }
+        const salesRules=await client.rpc('update_business_sales_rules',{p_business_id:business.id,p_cash_mode:cashEntryMode,p_counter_timing:counterPaymentTiming,p_takeout_timing:takeoutPaymentTiming,p_refund_mode:refundMode})
+        if(salesRules.error)setError(salesRules.error.message)
+        else setNotice('Configuración del negocio guardada.')
       }
     }
     setWorking(false)
@@ -241,6 +236,7 @@ export function BusinessSetup() {
             <Field><FieldLabel htmlFor="cash-entry-mode">Forma de registrar el efectivo</FieldLabel><select id="cash-entry-mode" value={cashEntryMode} onChange={(event)=>setCashEntryMode(event.target.value as 'exact'|'received')}><option value="exact">Cobro rápido con efectivo exacto</option><option value="received">Capturar efectivo recibido y calcular cambio</option></select></Field>
             <Field><FieldLabel htmlFor="counter-payment-timing">Cobro en mostrador</FieldLabel><select id="counter-payment-timing" value={counterPaymentTiming} onChange={(event)=>setCounterPaymentTiming(event.target.value as PaymentTiming)}><option value="before_service">Cobrar antes de entregar</option><option value="after_service">Cobrar después de entregar</option></select></Field>
             <Field><FieldLabel htmlFor="takeout-payment-timing">Cobro para llevar</FieldLabel><select id="takeout-payment-timing" value={takeoutPaymentTiming} onChange={(event)=>setTakeoutPaymentTiming(event.target.value as PaymentTiming)}><option value="before_service">Cobrar antes de entregar</option><option value="after_service">Cobrar después de entregar</option></select></Field>
+            <Field><FieldLabel htmlFor="refund-mode">Reembolsos</FieldLabel><select id="refund-mode" value={refundMode} onChange={(event)=>setRefundMode(event.target.value as RefundMode)}><option value="disabled">Deshabilitados</option><option value="total_only">Devolución total</option><option value="total_and_items">Total, productos y cantidades</option></select></Field>
             <Field><FieldLabel htmlFor="offline-margin">Margen offline (horas)</FieldLabel><Input id="offline-margin" name="offline-margin" type="number" min="0" max="48" defaultValue={business.offline_margin_hours} required /><small>Extiende la autorización después del fin del turno.</small></Field>
             <Field><FieldLabel htmlFor="offline-hard-limit">Límite offline (horas)</FieldLabel><Input id="offline-hard-limit" name="offline-hard-limit" type="number" min="12" max="168" defaultValue={business.offline_hard_limit_hours} required /><small>Tope máximo desde la preparación. Base acordada: 72 horas.</small></Field>
           </div>
