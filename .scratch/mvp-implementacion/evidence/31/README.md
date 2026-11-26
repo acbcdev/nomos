@@ -14,8 +14,9 @@
 | Reembolsos offline duplicados, revisión y cierre incompleto por celular perdido | Pasó | Pasó | Pasó |
 | Operación offline posterior a revocación, revisada y aceptada para sincronizar | Pasó | Pasó | Pasó |
 | Venta integral, recibo, reembolso, corrección, revisión de reloj y cierre | Pasó | Pasó | Pasó |
+| Reinicio del navegador y actualización de PWA con operaciones pendientes | Pasó | Pasó | Pasó |
 
-La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 25 pruebas unitarias, build y E2E: 77 pasaron y 1 se omitió por la matriz configurada. Se ampliaron seis recorridos de negocio —Gastos y adjuntos, Inventario, Notas, costos de receta, cuentas de mesa y vínculo gasto/compra— a Chromium de escritorio, Pixel 7 emulado (Chromium móvil) y iPhone 17 emulado (WebKit móvil). Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
+La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 25 pruebas unitarias, build y E2E: 78 pasaron y 0 se omitieron. El reinicio/actualización de la PWA con operaciones pendientes ahora corre en Chromium escritorio, Pixel 7 emulado (Chromium móvil) y iPhone 17 emulado (WebKit móvil). Se ampliaron seis recorridos de negocio —Gastos y adjuntos, Inventario, Notas, costos de receta, cuentas de mesa y vínculo gasto/compra— a los tres perfiles. Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
 
 Evidencia de recorridos: [ticket 22](../22/README.md), [ticket 23](../23/README.md) y [ticket 24](../24/README.md).
 

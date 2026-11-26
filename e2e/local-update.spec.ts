@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 
 test('reiniciar el navegador y actualizar la PWA conserva registros y pendientes', async ({ playwright }, testInfo) => {
-  test.skip(!['chromium', 'webkit-mobile'].includes(testInfo.project.name), 'El reinicio de proceso se verifica en escritorio y WebKit móvil.')
   test.setTimeout(120_000)
   const temp = await mkdtemp(join(tmpdir(), 'nomos-pwa-'))
   const first = join(temp, 'first')
@@ -30,7 +29,7 @@ test('reiniciar el navegador y actualizar la PWA conserva registros y pendientes
   const url = `http://127.0.0.1:${address.port}/viabilidad/local`
   const profile = join(temp, 'profile')
   const browserType = testInfo.project.name === 'webkit-mobile' ? playwright.webkit : playwright.chromium
-  const device = testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : {}
+  const device = testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : testInfo.project.name === 'chromium-mobile' ? devices['Pixel 7'] : {}
   let context = await browserType.launchPersistentContext(profile, device)
   try {
     let page = await context.newPage()
