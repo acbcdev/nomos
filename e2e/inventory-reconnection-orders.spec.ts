@@ -74,5 +74,5 @@ for(const firstReconnectOrder of ['A→B','B→A'] as const)test(`inventory reco
     await firstPage.goto('/ventas');await firstPage.getByRole('button',{name:/Ana/}).click();await expect(firstPage.getByText(/Listas 3 · Entregadas 0/)).toBeVisible()
     await firstPage.goto('/inventario');await firstPage.getByLabel('Tipo de ajuste').selectOption('return');await firstPage.getByLabel('Artículo',{exact:true}).nth(0).selectOption({label:'Galleta · unit'});await firstPage.getByLabel('Producto entregado que volvió físicamente').selectOption({index:1});await firstPage.getByLabel('Cantidad (unit)').fill('1');await firstPage.getByLabel('Motivo').fill('Unidad devuelta físicamente');await firstPage.getByRole('button',{name:'Registrar ajuste'}).click();await expect(firstPage.getByText('Devolución física registrada. No se generó un reembolso ni se repusieron ingredientes.')).toBeVisible();await expect(firstPage.getByRole('article').filter({hasText:'Galleta · saldo físico 1 unit'})).toBeVisible()
     await firstPage.screenshot({path:`.scratch/mvp-implementacion/evidence/31/reconexion-mesas-inventario-${test.info().project.name}-${firstReconnectOrder.replace('→','-')}.png`,fullPage:true})
-  }finally{await first.close();if(second)await second.close()}
+  }finally{if(second)await second.close();await first.close()}
 })

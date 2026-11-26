@@ -10,6 +10,6 @@ Running 6 tests using 1 worker
 
 Los cinco módulos Pedidos, Mesas, Inventario, Gastos y Notas se habilitan en el mismo negocio. El recorrido hace compras, vincula gastos y recetas, registra cupos y ventas, y reconecta dos celulares primero A→B y después B→A. Capturas separadas por perfil y orden.
 
-Revalidación posterior al full check (después de estabilizar la entrada de cantidad en inventario):
-$ pnpm exec playwright test e2e/inventory-reconnection-orders.spec.ts --project=webkit-mobile --workers=1
-Resultado: B→A pasó; A→B completó las aserciones y captura, pero Playwright agotó 120 s al cerrar el contexto. WebKit reportó un error interno de NetworkLoad.cpp/NetworkProcess. Una ejecución enfocada previa pasó 2/2, por lo que el fallo es intermitente; la suite completa no se considera verde ni la matriz WebKit estable.
+Revalidación final:
+$ pnpm check
+Resultado: ambos órdenes pasaron en Chromium, Pixel 7/Chromium emulado e iPhone 17/WebKit emulado. La prueba cierra el segundo contexto antes del primero; ambos cierres terminaron sin error. El comando completo terminó con 65 pruebas E2E pasadas y 13 omitidas.

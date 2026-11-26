@@ -15,13 +15,13 @@
 | Operación offline posterior a revocación, revisada y aceptada para sincronizar | Pasó | Pasó | Pasó |
 | Venta integral, recibo, reembolso, corrección, revisión de reloj y cierre | Pasó | Pasó | Pasó |
 
-La última suite completa antes de ampliar el flujo de venta pasó lint (con advertencias), typecheck, 23 unitarias y build; E2E: 63 pasaron y 15 se omitieron. La suite completa más reciente después de la ampliación terminó en 64 pasadas, 13 omitidas y 1 fallo WebKit móvil. En el recorrido integrado A→B acabaron sus aserciones y captura, pero WebKit lanzó un error interno de `NetworkLoad.cpp` al cerrar el contexto; el mismo orden había pasado en una ejecución enfocada anterior. Después de corregir la escritura de cantidad, el recorrido B→A pasó enfocado; A→B volvió a completar el flujo y falló otra vez al cerrar WebKit. El último full check no está verde. `pnpm test:backend` pasó 19/19.
+La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 23 pruebas unitarias, build y E2E: 65 pasaron y 13 se omitieron por estar limitadas a Chromium de escritorio. La cobertura de mesa compartida, preparación parcial y consumo de receta se estabilizó comprobando los valores escritos y esperando confirmaciones antes de continuar. Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
 
 Evidencia de recorridos: [ticket 22](../22/README.md), [ticket 23](../23/README.md) y [ticket 24](../24/README.md).
 
 Cobertura complementaria de modalidades: cobro antes/después y preparación activada/desactivada pasaron en los tres perfiles ([resultado](cobro-configurado.txt)). Capturas de cobro antes de entregar: [Chromium](cobro-antes-entrega-chromium.png), [Pixel 7 emulado](cobro-antes-entrega-chromium-mobile.png), [iPhone 17/WebKit emulado](cobro-antes-entrega-webkit-mobile.png). Capturas sin cola de preparación: [Chromium](venta-sin-seguimiento-chromium.png), [Pixel 7 emulado](venta-sin-seguimiento-chromium-mobile.png), [iPhone 17/WebKit emulado](venta-sin-seguimiento-webkit-mobile.png).
 
-La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en ambos órdenes de reconexión y los tres perfiles en la matriz focalizada registrada ([resultado](reconexion-mesas-inventario.txt)). Las seis capturas separan cada orden y perfil. La E2E completa más reciente mostró inestabilidad al cerrar WebKit después del orden A→B.
+La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en ambos órdenes de reconexión y los tres perfiles en la matriz focalizada registrada ([resultado](reconexion-mesas-inventario.txt)) y en la corrida final completa. Las seis capturas separan cada orden y perfil.
 
 La conciliación de dos cobros físicos, los reembolsos duplicados, la operación posterior a revocación y el cierre incompleto por celular perdido pasaron en los tres perfiles ([comandos y resultados](conflictos-pago-reembolso.txt)). Las capturas separan cada perfil para cobros, revocación, cierre pendiente y resolución del reembolso duplicado.
 
