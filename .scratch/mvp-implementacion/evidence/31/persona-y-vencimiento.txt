@@ -19,4 +19,4 @@ Ambos recorridos usan datos de prueba y perfiles de navegador emulados; no repre
 Comando 3 — margen y límite de la autorización real:
 pnpm exec playwright test e2e/device-turn-expiration.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
 
-Resultado observado: 6 passed en los tres perfiles. Un turno termina una hora después de preparar y vence con el margen de 12 horas; otro termina a las 65 horas y vence al alcanzar el límite de 72 horas desde preparación. En ambos casos se comprueba la hora de expiración devuelta por `prepare_business_device` y el modo de solo consulta al llegar a ella.
+Resultado observado: 6 passed en los tres perfiles. Un turno termina una hora después de preparar y vence con el margen de 12 horas; otro termina a las 65 horas y vence al alcanzar el límite de 72 horas desde preparación. En ambos casos se comprueba la hora de expiración devuelta por `prepare_business_device` y se intenta guardar una entrada de Inventario offline tras vencer; la operación se rechaza y no queda pendiente.

@@ -29,7 +29,7 @@ La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en 
 
 La conciliación de dos cobros físicos, los reembolsos duplicados, la operación posterior a revocación y el cierre incompleto por celular perdido pasaron en los tres perfiles ([comandos y resultados](conflictos-pago-reembolso.txt)). Las capturas separan cada perfil para cobros, revocación, cierre pendiente y resolución del reembolso duplicado.
 
-El cambio entre dos personas conserva las operaciones locales atribuidas a cada PIN. La sonda sintética de 30 minutos conserva pendientes y oculta los controles de escritura al vencer; por separado, la autorización real del turno vence según el margen configurado de 12 horas y respeta el tope de 72 horas ([comandos y resultados](persona-y-vencimiento.txt)).
+El cambio entre dos personas conserva las operaciones locales atribuidas a cada PIN. La sonda sintética de 30 minutos conserva pendientes y oculta los controles de escritura al vencer; por separado, la autorización real del turno vence según el margen configurado de 12 horas y respeta el tope de 72 horas. Una entrada de Inventario offline intentada después del vencimiento se rechaza y no queda pendiente ([comandos y resultados](persona-y-vencimiento.txt)).
 
 El flujo integral de venta por controles también pasó en los tres perfiles: configuración, efectivo exacto, recibo, corrección, reembolso, venta offline, movimiento de caja con hora dudosa y revisión, cierre, cuenta que continúa al siguiente turno y cobro posterior ([comando y resultados](flujo-integral-venta-cierre.txt)). Las capturas finales separan los perfiles.
 
