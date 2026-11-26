@@ -30,9 +30,11 @@ test('inventory entries from two offline devices reconcile in either reconnect o
   }
   try{
     await prepareDevice(firstPage,'Simulador A',true)
+    const firstDeviceId=await firstPage.evaluate(()=>localStorage.getItem('nomos-sync-device-id'))
     await firstPage.goto('/inventario');await firstPage.getByLabel('Artículo').selectOption({label:'Harina · saldo 0 g'});await firstPage.getByLabel('Tipo de entrada').selectOption('manual_entry');await firstPage.getByLabel('Cantidad recibida').fill('100');await firstPage.getByLabel('Unidad',{exact:true}).selectOption('g');await firstPage.getByRole('button',{name:'Guardar entrada'}).click();await expect(firstPage.getByText('Ingrediente · 100 g')).toBeVisible()
-    second=await browser.newContext({storageState:await first.storageState()});secondPage=await second.newPage()
+    second=await browser.newContext({storageState:await first.storageState()});await second.addInitScript((id)=>localStorage.setItem('nomos-sync-device-id',id),randomUUID());secondPage=await second.newPage()
     await prepareDevice(secondPage,'Simulador B')
+    await expect.poll(()=>secondPage.evaluate(()=>localStorage.getItem('nomos-sync-device-id'))).not.toBe(firstDeviceId)
     await firstPage.goto('/inventario');await secondPage.goto('/inventario')
     await addOfflineEntry(firstPage,first,'50');await addOfflineEntry(secondPage,second,'50')
     await reconnect(firstPage,first);await expect(firstPage.getByText('Ingrediente · 150 g')).toBeVisible()
