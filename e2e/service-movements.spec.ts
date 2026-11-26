@@ -128,7 +128,10 @@ test('sells takeout without a preparation queue when tracking is disabled',async
   await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible()
 
   await page.goto('/ventas')
-  await page.getByLabel('Fondo inicial (USD)').fill('20.00')
+  const openingCash = page.getByLabel('Fondo inicial (USD)')
+  await openingCash.fill('20.00')
+  await expect(openingCash).toHaveValue('20.00')
+  await openingCash.press('Tab')
   await page.getByRole('button',{name:'Abrir caja'}).click()
   await page.getByLabel('Nombre de la cuenta').fill('Para llevar')
   await page.getByLabel('Tipo de atención').selectOption('takeout')
