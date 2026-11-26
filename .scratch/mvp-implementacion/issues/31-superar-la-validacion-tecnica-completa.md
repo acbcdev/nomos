@@ -34,4 +34,4 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 
 ## Evidencia parcial
 
-Los recorridos automatizados de inventario controlado, consumo de recetas y excepciones pasan en Chromium de escritorio, emulación Pixel 7 y perfil iPhone 17/WebKit. La matriz completa, incluida la validación de hardware físico, IA, rendimiento bajo dos turnos, fallos de almacenamiento y aceptación técnica y del negocio, sigue pendiente: [evidencia de validación simulada](../evidence/31/README.md).
+Los recorridos automatizados de inventario controlado, consumo de recetas y excepciones pasan en Chromium de escritorio, emulación Pixel 7 y perfil iPhone 17/WebKit. También hay evidencia automatizada previa de persistencia y actualización, respuesta de sincronización perdida, algunos conflictos de cobro/reembolso y movimientos físicos distintos. Esa cobertura complementaria no completa los criterios integrados de este ticket. Siguen pendientes la cuota de almacenamiento agotada, la matriz completa de módulos y conflictos, la carga de dos turnos, p95, IA y aceptación técnica y del negocio: [evidencia de validación simulada](../evidence/31/README.md).

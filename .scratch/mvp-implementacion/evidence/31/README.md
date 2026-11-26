@@ -18,8 +18,13 @@ Evidencia de recorridos: [ticket 22](../22/README.md), [ticket 23](../23/README.
 ## Límites y pendientes
 
 - El usuario autorizó explícitamente usar estos perfiles como sustituto del hardware físico para esta validación. Son emulaciones de navegador; no se probaron equipos físicos Android/iPhone ni sistemas operativos nativos.
-- Esta matriz sigue sin cubrir la regresión completa de módulos, conflictos concurrentes, reintentos tras respuesta perdida, almacenamiento lleno, carga equivalente a dos turnos ni mediciones p95. Los recorridos siguen siendo emulaciones de navegador, no sistemas operativos nativos.
+- Hay cobertura automatizada complementaria de tickets anteriores, pero no equivale a la matriz integrada completa de este ticket:
+  - [Sincronización](../../issues/05-construir-el-recorrido-minimo-de-sincronizacion.md) cubre fallos de envío y recepción, pérdida simulada de respuesta tras guardar, reintento manual, archivos pendientes y autorización vencida. Véase `e2e/sync.spec.ts`.
+  - [Persistencia local](../../evidence/03/README.md) cubre reapertura, reinicio de Chromium, actualización de la PWA, un error de escritura de IndexedDB y recuperación posterior. Véanse `e2e/local.spec.ts`, `e2e/local-update.spec.ts` y `src/local/storage.test.ts`.
+  - `e2e/account-payment-conflicts.spec.ts`, `e2e/refund-review.spec.ts` y `backend/isolation.test.ts` cubren conflictos de pagos/reembolsos, revisión de dos movimientos físicos y cierre incompleto por celular perdido. No prueban todas las combinaciones ni todas las simultaneidades del criterio.
+  - Los tickets [09](../../evidence/09/README.md), [22](../22/README.md), [23](../23/README.md) y [24](../24/README.md) aportan recorridos de venta, cuentas, entregas parciales, inventario y recetas, algunos con módulos desactivados. No cubren la matriz completa de combinaciones independientes y combinadas.
+- Sigue pendiente simular cuota de almacenamiento realmente agotada; el caso de error de escritura inyecta un fallo de IndexedDB y no afirma que el dispositivo se haya quedado sin espacio. También faltan la carga equivalente a dos turnos y las mediciones p95.
 - IA no se implementó ni evaluó; sus tickets precedentes siguen sujetos a decisión y configuración de credenciales.
 - No hay aceptación técnica reproducible ni aceptación del responsable del negocio.
 
-Por esos límites, el ticket 31 sigue `in-progress` y el piloto supervisado del ticket 32 no se inicia ni se declara completado con estas pruebas.
+La regresión total entre módulos, los conflictos concurrentes completos, la carga, los límites de rendimiento y las aceptaciones siguen pendientes. El ticket 31 permanece `in-progress`; el piloto supervisado del ticket 32 no se inicia ni se declara completado con estas pruebas.
