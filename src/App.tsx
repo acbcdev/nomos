@@ -140,7 +140,7 @@ function App() {
             </div>
           </div>
         </section>
-        <footer className="workspace-footer"><span>Nomos / Base visual</span><a href="/configuracion">Configurar negocio, equipo y catálogo ↗</a><a href="/turno">Preparar un celular ↗</a><a href="/viabilidad/sync">Abrir prueba de sincronización ↗</a><span>Diseñado para el día a día.</span></footer>
+        <footer className="workspace-footer"><span>Nomos / Base visual</span><a href="/ventas">Abrir ventas ↗</a><a href="/configuracion">Configurar negocio, equipo y catálogo ↗</a><a href="/turno">Preparar un celular ↗</a><a href="/viabilidad/sync">Abrir prueba de sincronización ↗</a><span>Diseñado para el día a día.</span></footer>
       </main>
     </div>
   )

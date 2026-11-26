@@ -17,9 +17,9 @@ export type Database = {
         }]
       }
       test_businesses: {
-        Row: { accent: string; configuration_revision: number; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
-        Insert: { accent?: string; configuration_revision?: number; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
-        Update: { accent?: string; configuration_revision?: number; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Row: { accent: string; cash_entry_mode: 'exact' | 'received'; configuration_revision: number; counter_payment_timing: 'before_service' | 'after_service'; takeout_payment_timing: 'before_service' | 'after_service'; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
+        Insert: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Update: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
         Relationships: []
       }
       test_operations: {
@@ -64,6 +64,30 @@ export type Database = {
         Update: { acknowledged_at?: string | null; authorization_snapshot?: Json; authorized_user_ids?: string[]; business_id?: string; device_id?: string; expires_at?: string; id?: string; lost_reason?: string | null; name?: string; prepared_at?: string; prepared_by?: string; revoked_at?: string | null; status?: string; synced_revision?: number; turn_ends_at?: string }
         Relationships: []
       }
+      business_cash_registers: {
+        Row: { business_id: string; closed_at: string | null; id: string; opened_at: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status: string }
+        Insert: { business_id: string; closed_at?: string | null; id?: string; opened_at?: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status?: string }
+        Update: { business_id?: string; closed_at?: string | null; id?: string; opened_at?: string; opened_by?: string; opening_amount_minor_units?: string; opening_operation_id?: string; participating_device_ids?: string[]; status?: string }
+        Relationships: []
+      }
+      business_accounts: {
+        Row: { business_id: string; cancellation_operation_id: string | null; cancellation_reason: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open: 'before_service' | 'after_service'; created_at: string; created_by: string; id: string; linked_from: string | null; name: string; opening_operation_id: string; paid_at: string | null; register_id: string; service_mode: string; service_status: string; status: string }
+        Insert: { business_id: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service'; created_at?: string; created_by: string; id?: string; linked_from?: string | null; name: string; opening_operation_id: string; paid_at?: string | null; register_id: string; service_mode: string; service_status?: string; status?: string }
+        Update: { business_id?: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open?: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service'; created_at?: string; created_by?: string; id?: string; linked_from?: string | null; name?: string; opening_operation_id?: string; paid_at?: string | null; register_id?: string; service_mode?: string; service_status?: string; status?: string }
+        Relationships: []
+      }
+      business_account_items: {
+        Row: { account_id: string; business_id: string; created_at: string; created_by: string; delivered_at: string | null; delivery_operation_id: string | null; id: string; line_total_minor_units: string; operation_id: string; product_id: string; product_name: string; quantity: number | null; sale_mode: string; service_status: string; unit_price_minor_units: string }
+        Insert: { account_id: string; business_id: string; created_at?: string; created_by: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units: string; operation_id: string; product_id: string; product_name: string; quantity?: number | null; sale_mode: string; service_status: string; unit_price_minor_units: string }
+        Update: { account_id?: string; business_id?: string; created_at?: string; created_by?: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units?: string; operation_id?: string; product_id?: string; product_name?: string; quantity?: number | null; sale_mode?: string; service_status?: string; unit_price_minor_units?: string }
+        Relationships: []
+      }
+      business_account_payments: {
+        Row: { account_id: string; business_id: string; change_minor_units: string; created_at: string; created_by: string; id: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
+        Insert: { account_id: string; business_id: string; change_minor_units: string; created_at?: string; created_by: string; id?: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
+        Update: { account_id?: string; business_id?: string; change_minor_units?: string; created_at?: string; created_by?: string; id?: string; operation_id?: string; received_minor_units?: string; register_id?: string; total_minor_units?: string }
+        Relationships: []
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
@@ -91,6 +115,20 @@ export type Database = {
       acknowledge_business_device_revocation: { Args: { p_business_id: string; p_device_id: string }; Returns: undefined }
       acknowledge_business_device_sync: { Args: { p_business_id: string; p_device_id: string; p_revision: number; p_snapshot: Json }; Returns: undefined }
       get_business_device_snapshot: { Args: { p_business_id: string; p_device_id: string }; Returns: Json }
+      open_business_cash: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_opening_amount: string; p_operation_id: string; p_participating_device_ids: string[] }; Returns: Database['public']['Tables']['business_cash_registers']['Row'] }
+      get_open_business_cash: { Args: { p_business_id: string }; Returns: Database['public']['Tables']['business_cash_registers']['Row'][] }
+      list_cash_participant_devices: { Args: { p_business_id: string }; Returns: { device_id: string; expires_at: string; name: string }[] }
+      update_business_cash_entry_mode: { Args: { p_business_id: string; p_mode: 'exact' | 'received' }; Returns: undefined }
+      update_business_payment_timing: { Args: { p_business_id: string; p_service_mode: string; p_timing: 'before_service' | 'after_service' }; Returns: undefined }
+      create_business_account: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_linked_from?: string | null; p_name: string; p_operation_id: string; p_service_mode: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
+      add_business_account_item: { Args: { p_account_id: string; p_actor_id: string; p_amount: string | null; p_business_id: string; p_delivered?: boolean; p_device_id: string; p_operation_id: string; p_product_id: string; p_quantity: number | null }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
+      pay_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_received: string }; Returns: Database['public']['Tables']['business_account_payments']['Row'] }
+      cancel_empty_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_reason: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
+      list_business_accounts: { Args: { p_business_id: string }; Returns: Database['public']['Tables']['business_accounts']['Row'][] }
+      list_business_account_items: { Args: { p_account_id: string }; Returns: Database['public']['Tables']['business_account_items']['Row'][] }
+      mark_business_item_delivered: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_item_id: string; p_operation_id: string }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
+      list_business_paid_accounts: { Args: { p_business_id: string }; Returns: { id: string; name: string; paid_at: string }[] }
+      get_business_receipt: { Args: { p_account_id: string }; Returns: Json }
       update_offline_authorization_limits: { Args: { p_business_id: string; p_hard_limit_hours: number; p_margin_hours: number }; Returns: undefined }
     }
     Enums: { [_ in never]: never }

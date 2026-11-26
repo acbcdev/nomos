@@ -190,10 +190,11 @@ export function SyncViability() {
     event.preventDefault()
     if (!activeBusinessId || !canWrite || !hasDeviceQuotaRemaining(used, allowance)) return
     setBusy(true); setError(''); setMessage('')
+    const preparedDevice = deviceAuthorization?.businessId === activeBusinessId ? deviceId : undefined
+    const preparedActor = preparedDevice ? localActor?.id ?? session?.user.id : undefined
     const record: LocalRecord = {
       id: crypto.randomUUID(), operationId: crypto.randomUUID(), businessId: activeBusinessId,
-      originDeviceId: deviceId, authorUserId: localActor?.id ?? session?.user.id,
-      createdAt: new Date().toISOString(),
+      ...(preparedDevice && preparedActor ? { originDeviceId: preparedDevice, authorUserId: preparedActor, createdAt: new Date().toISOString() } : {}),
       label: label.trim(),
       status: 'pending',
     }

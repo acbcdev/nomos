@@ -32,8 +32,9 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_enabled_modules: ['pedidos', 'mesas', 'gastos'],
     })
     assert.equal(setup.error, null)
-    const row = await person.from('test_businesses').select('accent,currency,locale,time_zone,operational_day_start,enabled_modules').eq('id', businessId).single()
-    assert.deepEqual(row.data, { accent: 'lavanda', currency: 'USD', locale: 'es-CO', time_zone: 'America/Bogota', operational_day_start: '04:00:00', enabled_modules: ['pedidos', 'mesas', 'gastos'] })
+    assert.equal((await person.rpc('update_business_cash_entry_mode',{p_business_id:businessId,p_mode:'exact'})).error,null)
+    const row = await person.from('test_businesses').select('accent,currency,locale,time_zone,operational_day_start,enabled_modules,cash_entry_mode').eq('id', businessId).single()
+    assert.deepEqual(row.data, { accent: 'lavanda', currency: 'USD', locale: 'es-CO', time_zone: 'America/Bogota', operational_day_start: '04:00:00', enabled_modules: ['pedidos', 'mesas', 'gastos'], cash_entry_mode:'exact' })
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
@@ -65,6 +66,124 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((authorization.data.authorization_snapshot as {business:{currency:string}}).business.currency, 'USD')
     assert.equal((authorization.data.authorization_snapshot as {resources:{scope:string}}).resources.scope, 'business')
     assert.ok(Date.parse(authorization.data.expires_at) > Date.parse(turnEnd), 'the 12-hour margin extends the shift')
+    const cash = await person.rpc('open_business_cash',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_opening_amount:'5000',p_participating_device_ids:[deviceId],
+    })
+    assert.equal(cash.error,null)
+    assert.equal((await person.rpc('get_open_business_cash',{p_business_id:businessId})).data?.[0].id,cash.data?.id)
+    assert.equal((await person.rpc('list_cash_participant_devices',{p_business_id:businessId})).data?.[0].device_id,deviceId)
+    const accountOperationId=randomUUID()
+    const account=await person.rpc('create_business_account',{
+      p_operation_id:accountOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_name:'Mostrador',p_service_mode:'counter',
+    })
+    assert.equal(account.error,null)
+    const saleOperationId=randomUUID()
+    const saleItem=await person.rpc('add_business_account_item',{
+      p_operation_id:saleOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:account.data!.id,p_product_id:product.data!,p_quantity:null,p_amount:'2000',p_delivered:false,
+    })
+    assert.equal(saleItem.error,null,'amount-based bread is sold without a physical quantity')
+    assert.equal(saleItem.data?.line_total_minor_units,'2000')
+    const delivery=await person.rpc('mark_business_item_delivered',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:saleItem.data!.id,
+    })
+    assert.equal(delivery.error,null,'a pending product can be marked delivered later')
+    assert.equal(delivery.data?.service_status,'delivered')
+    const accountSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    const openAccounts=(accountSnapshot.data as {snapshot:{openAccounts:{id:string;items:{product_name:string}[]}[]}}).snapshot.openAccounts
+    assert.equal(openAccounts.find((item)=>item.id===account.data!.id)?.items[0]?.product_name,'Precio preciso','prepared devices receive open accounts with their line items')
+    assert.equal((accountSnapshot.data as {snapshot:{openCash:{id:string}}}).snapshot.openCash.id,cash.data!.id,'prepared devices receive the open cash register')
+    assert.ok((await person.rpc('pay_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:account.data!.id,p_received:'5000',
+    })).error,'exact mode rejects extra cash rather than bypassing its business setting')
+    const insufficient=await person.rpc('pay_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:account.data!.id,p_received:'1999',
+    })
+    assert.ok(insufficient.error,'insufficient cash cannot confirm a payment')
+    const paymentOperationId=randomUUID()
+    const payment=await person.rpc('pay_business_account',{
+      p_operation_id:paymentOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:account.data!.id,p_received:'2000',
+    })
+    assert.equal(payment.error,null)
+    assert.deepEqual({total:payment.data?.total_minor_units,received:payment.data?.received_minor_units,change:payment.data?.change_minor_units},{total:'2000',received:'2000',change:'0'})
+    assert.equal((await person.rpc('pay_business_account',{
+      p_operation_id:paymentOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:account.data!.id,p_received:'2000',
+    })).error,null,'retry does not create a second payment')
+    const receipt=await person.rpc('get_business_receipt',{p_account_id:account.data!.id})
+    assert.equal(receipt.error,null)
+    assert.equal((receipt.data as {payment:{change_minor_units:string}}).payment.change_minor_units,'0')
+    assert.ok((receipt.data as {paidAt:string}).paidAt,'reissued receipts retain the original payment time')
+    assert.ok((await person.from('test_businesses').select('first_amount_at').eq('id',businessId).single()).data?.first_amount_at)
+    const linkedAccount=await person.rpc('create_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_name:'Mostrador · continuación',p_service_mode:'counter',p_linked_from:account.data!.id,
+    })
+    assert.equal(linkedAccount.error,null,'new consumption gets a linked account after payment')
+    assert.equal((receipt.data as {account:{status:string}}).account.status,'paid')
+    const latestSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    const latest=latestSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:deviceId,p_revision:latest.revision,p_snapshot:latest.snapshot,
+    })).error,null)
+    assert.equal((await person.rpc('update_business_cash_entry_mode',{p_business_id:businessId,p_mode:'received'})).error,null)
+    const cashModeSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    const cashModeLatest=cashModeSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:cashModeLatest.revision,p_snapshot:cashModeLatest.snapshot})).error,null)
+    assert.equal((await person.rpc('update_business_payment_timing',{p_business_id:businessId,p_service_mode:'counter',p_timing:'before_service'})).error,null)
+    const beforeServiceAccount=await person.rpc('create_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_name:'Cobro antes de entregar',p_service_mode:'counter',
+    })
+    assert.equal(beforeServiceAccount.error,null)
+    const beforeServiceItem=await person.rpc('add_business_account_item',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:beforeServiceAccount.data!.id,p_product_id:product.data!,p_quantity:null,p_amount:'2000',p_delivered:false,
+    })
+    assert.equal(beforeServiceItem.error,null)
+    assert.ok((await person.rpc('mark_business_item_delivered',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:beforeServiceItem.data!.id,
+    })).error,'before-service mode blocks delivery before payment')
+    const beforeServicePayment=await person.rpc('pay_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:beforeServiceAccount.data!.id,p_received:'2000',
+    })
+    assert.equal(beforeServicePayment.error,null)
+    assert.equal((await person.rpc('mark_business_item_delivered',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:beforeServiceItem.data!.id,
+    })).error,null,'the paid account can finish service afterward')
+    const receivedAccount=await person.rpc('create_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_name:'Mostrador con cambio',p_service_mode:'takeout',p_linked_from:account.data!.id,
+    })
+    assert.equal(receivedAccount.error,null)
+    const receivedItem=await person.rpc('add_business_account_item',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:receivedAccount.data!.id,p_product_id:product.data!,p_quantity:null,p_amount:'2000',p_delivered:true,
+    })
+    assert.equal(receivedItem.error,null)
+    const changePayment=await person.rpc('pay_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:receivedAccount.data!.id,p_received:'5000',
+    })
+    assert.deepEqual({total:changePayment.data?.total_minor_units,received:changePayment.data?.received_minor_units,change:changePayment.data?.change_minor_units},{total:'2000',received:'5000',change:'3000'})
+    const emptyAccount=await person.rpc('create_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_name:'Cuenta sin cobro',p_service_mode:'takeout',
+    })
+    assert.equal(emptyAccount.error,null)
+    const cancelled=await person.rpc('cancel_empty_business_account',{
+      p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
+      p_account_id:emptyAccount.data!.id,p_reason:'El cliente se retiró antes de pedir',
+    })
+    assert.equal(cancelled.error,null)
+    assert.equal(cancelled.data?.status,'cancelled','an empty account can close without creating a payment')
+    assert.equal(cancelled.data?.cancellation_reason,'El cliente se retiró antes de pedir')
     const offlineId = randomUUID()
     const offlineBody = {
       label: 'Creada con PIN local', originUserId: login.data.user!.id, originDeviceId: deviceId,
@@ -222,10 +341,6 @@ test('an authenticated person creates and reads a synthetic operation for their 
     })).error, null)
     assert.equal((await person.rpc('list_business_devices', { p_business_id: businessId })).data?.[0].status, 'lost')
 
-    execFileSync('docker', ['exec', '-i', 'supabase_db_nomos-mvp', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
-      input: `update public.test_businesses set first_amount_at=now() where id='${businessId}';`,
-      encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-    })
     const currencyChange = await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'EUR',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
