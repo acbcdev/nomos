@@ -19,6 +19,8 @@ Cobertura complementaria de modalidades: cobro antes/después y preparación act
 
 La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en ambos órdenes de reconexión y los tres perfiles ([resultado](reconexion-mesas-inventario.txt)). Las seis capturas separan cada orden y perfil.
 
+La cobertura de módulos incluye ejecución independiente de Inventario sin Pedidos (`e2e/inventory.spec.ts`) y de Notas sin Pedidos, Gastos o Inventario (`e2e/notes.spec.ts`); Pedidos sin Mesas ni Inventario (`sells takeout without a preparation queue`, en `e2e/service-movements.spec.ts`); Pedidos + Mesas sin Inventario (`e2e/table-accounts.spec.ts`); Pedidos + Inventario sin Mesas (`e2e/controlled-inventory.spec.ts`); y los cinco módulos juntos en la reconexión anterior. Ventas por importe están en `e2e/business-setup.spec.ts`, cuentas compartidas en `e2e/table-accounts.spec.ts` y entregas parciales en `e2e/service-movements.spec.ts`. La suite completa más reciente registrada arriba cubrió los recorridos previos; los dos recorridos nuevos de este ticket pasaron en los tres perfiles. Esto completa el criterio de cobertura de módulos y modalidades; no completa la matriz de conflictos, rendimiento ni aceptación.
+
 ## Límites y pendientes
 
 - El usuario autorizó explícitamente usar estos perfiles como sustituto del hardware físico para esta validación. Son emulaciones de navegador; no se probaron equipos físicos Android/iPhone ni sistemas operativos nativos.

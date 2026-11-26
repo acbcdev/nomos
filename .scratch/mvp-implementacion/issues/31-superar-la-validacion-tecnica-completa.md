@@ -11,7 +11,7 @@
 ## Criterios de aceptación
 
 - [x] Por sustitución autorizada explícitamente por el usuario, usar un perfil Android Pixel 7 y un perfil iPhone 17/WebKit emulados y registrar proyecto y flujos ejecutados; no presentar emulaciones como equipos físicos.
-- [ ] Cubrir módulos independientes y combinados, con y sin Mesas e Inventario, cobro antes o después, preparación configurable, ventas por importe, cuentas compartidas y entregas parciales.
+- [x] Cubrir módulos independientes y combinados, con y sin Mesas e Inventario, cobro antes o después, preparación configurable, ventas por importe, cuentas compartidas y entregas parciales.
 - [ ] Ejecutar aislamiento, cierre, reinicio, actualización, almacenamiento lleno, archivos pendientes, respuestas perdidas, reintentos y reconexiones en ambos órdenes.
 - [ ] Ejecutar conflictos, cobros y reembolsos concurrentes, cupos, recetas, vencimiento, revocación, cambio de persona, celular perdido, cambios sensibles, reloj incorrecto y cierres parciales.
 - [ ] Comprobar exactitud monetaria, separación de cuentas y recibos; cero pérdida de operaciones confirmadas como guardadas, duplicación del mismo efecto, acciones sin permiso o flujos obligatorios incompletables.
