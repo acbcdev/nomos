@@ -17,6 +17,8 @@ Evidencia de recorridos: [ticket 22](../22/README.md), [ticket 23](../23/README.
 
 Cobertura complementaria de modalidades: cobro antes/después y preparación activada/desactivada pasaron en los tres perfiles ([resultado](cobro-configurado.txt)). Capturas de cobro antes de entregar: [Chromium](cobro-antes-entrega-chromium.png), [Pixel 7 emulado](cobro-antes-entrega-chromium-mobile.png), [iPhone 17/WebKit emulado](cobro-antes-entrega-webkit-mobile.png). Capturas sin cola de preparación: [Chromium](venta-sin-seguimiento-chromium.png), [Pixel 7 emulado](venta-sin-seguimiento-chromium-mobile.png), [iPhone 17/WebKit emulado](venta-sin-seguimiento-webkit-mobile.png).
 
+La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en ambos órdenes de reconexión y los tres perfiles ([resultado](reconexion-mesas-inventario.txt)). Las seis capturas separan cada orden y perfil.
+
 ## Límites y pendientes
 
 - El usuario autorizó explícitamente usar estos perfiles como sustituto del hardware físico para esta validación. Son emulaciones de navegador; no se probaron equipos físicos Android/iPhone ni sistemas operativos nativos.
@@ -26,6 +28,7 @@ Cobertura complementaria de modalidades: cobro antes/después y preparación act
   - `e2e/account-payment-conflicts.spec.ts`, `e2e/refund-review.spec.ts` y `backend/isolation.test.ts` cubren conflictos de pagos/reembolsos, revisión de dos movimientos físicos y cierre incompleto por celular perdido. No prueban todas las combinaciones ni todas las simultaneidades del criterio.
   - Los tickets [09](../../evidence/09/README.md), [22](../22/README.md), [23](../23/README.md) y [24](../24/README.md) aportan recorridos de venta, cuentas, entregas parciales, inventario y recetas, algunos con módulos desactivados. No cubren la matriz completa de combinaciones independientes y combinadas.
   - `e2e/service-movements.spec.ts` prueba ambas modalidades de cobro y la preparación con seguimiento activado y desactivado en los tres perfiles ([resultado](cobro-configurado.txt)).
+  - `e2e/inventory-reconnection-orders.spec.ts` combina los cinco módulos y ejercita ambos órdenes de reconexión en los tres perfiles ([resultado](reconexion-mesas-inventario.txt)).
 - `e2e/local.spec.ts` inyecta `DOMException` con nombre `QuotaExceededError` en una escritura de IndexedDB; comprueba que no se confirme el guardado, que el texto siga disponible y que una escritura posterior funcione. Esto simula el rechazo por cuota, pero no llena el almacenamiento ni mide el límite real del dispositivo. También faltan la carga equivalente a dos turnos y las mediciones p95.
 - IA no se implementó ni evaluó; sus tickets precedentes siguen sujetos a decisión y configuración de credenciales.
 - No hay aceptación técnica reproducible ni aceptación del responsable del negocio.

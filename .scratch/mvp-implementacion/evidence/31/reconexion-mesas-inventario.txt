@@ -1,0 +1,11 @@
+$ pnpm exec playwright test e2e/inventory-reconnection-orders.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Running 6 tests using 1 worker
+  ✓ [chromium] A→B preserves the integrated inventory workflow
+  ✓ [chromium] B→A preserves the integrated inventory workflow
+  ✓ [chromium-mobile] A→B preserves the integrated inventory workflow
+  ✓ [chromium-mobile] B→A preserves the integrated inventory workflow
+  ✓ [webkit-mobile] A→B preserves the integrated inventory workflow
+  ✓ [webkit-mobile] B→A preserves the integrated inventory workflow
+6 passed (1.5m)
+
+Los cinco módulos Pedidos, Mesas, Inventario, Gastos y Notas se habilitan en el mismo negocio. El recorrido hace compras, vincula gastos y recetas, registra cupos y ventas, y reconecta dos celulares primero A→B y después B→A. Capturas separadas por perfil y orden.
