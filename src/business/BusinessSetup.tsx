@@ -9,6 +9,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { createBackendClient } from '@/backend/client'
+import { inventoryStorage } from '@/inventory/storage'
 import { currencyScale, formatMinorUnits, parseMinorUnits } from './money'
 import './business.css'
 
@@ -159,6 +160,10 @@ export function BusinessSetup() {
     if (!client || !business || !canConfigure) return
     if (pendingModules.includes('mesas') && !pendingModules.includes('pedidos')) {
       setError('Mesas requiere Pedidos. Activa Pedidos antes de guardar.'); return
+    }
+    if(business.enabled_modules.includes('inventario')&&!pendingModules.includes('inventario')){
+      const pendingInventory=await inventoryStorage.pending(business.id)
+      if(pendingInventory.length){setError(`No se puede desactivar Inventario mientras este celular tiene ${pendingInventory.length} entrada(s) pendiente(s). Sincronízalas primero.`);return}
     }
     const form = new FormData(event.currentTarget as HTMLFormElement)
     const name=String(form.get('business-name')??'')

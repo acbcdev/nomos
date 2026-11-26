@@ -8,7 +8,7 @@
 | Receta versionada, reserva y consumo | Pasó | Pasó | Pasó |
 | Permiso, compra vinculada, sobrante contado, merma y devolución física | Pasó | Pasó | Pasó |
 
-Ejecución más reciente: `pnpm exec playwright test e2e/controlled-inventory.spec.ts e2e/recipe-consumption.spec.ts e2e/inventory-exceptions.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile` — 9 de 9 pasaron.
+Ejecución más reciente de la matriz: `pnpm exec playwright test e2e/controlled-inventory.spec.ts e2e/recipe-consumption.spec.ts e2e/inventory-exceptions.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile` — 9 de 9 pasaron. También pasó `pnpm exec playwright test e2e/inventory-reconnection-orders.spec.ts --project=chromium --workers=1` (1/1), que sincroniza entradas desde dos contextos en ambos órdenes. No se ejecutó este escenario en Pixel 7 ni iPhone emulados.
 
 La ejecución completa de `pnpm check` pasó lint (con advertencias), typecheck, 23 pruebas unitarias y build. En sus 69 casos E2E hubo 45 aprobados, 23 omitidos por matriz de proyectos y una prueba de conflicto de cobros agotó el tiempo al avanzar antes de guardar el verificador del PIN. Después se corrigió esa espera y el caso aislado pasó (`pnpm exec playwright test e2e/account-payment-conflicts.spec.ts --project=chromium --workers=1`, 1/1). La suite completa no se volvió a ejecutar; por tanto, no se acredita un `pnpm check` totalmente verde.
 
