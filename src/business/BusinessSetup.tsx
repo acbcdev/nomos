@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { createBackendClient } from '@/backend/client'
 import { inventoryStorage } from '@/inventory/storage'
+import { BusinessNavigation } from './BusinessNavigation'
 import { currencyScale, formatMinorUnits, parseMinorUnits } from './money'
 import './business.css'
 
@@ -81,6 +82,7 @@ export function BusinessSetup() {
   const [canConfigure, setCanConfigure] = useState(false)
   const [canManageTeam, setCanManageTeam] = useState(false)
   const [canManageCatalog, setCanManageCatalog] = useState(false)
+  const [myPermissions,setMyPermissions]=useState<Record<string,boolean>>({})
 
   useEffect(() => {
     if (!client) return
@@ -114,6 +116,7 @@ export function BusinessSetup() {
       setCanConfigure(!!granted['business.configure'])
       setCanManageTeam(!!granted['team.manage'])
       setCanManageCatalog(!!granted['catalog.manage'])
+      setMyPermissions(granted)
       if (granted['team.manage']) {
         const { data, error: teamError } = await client.rpc('list_business_members', { p_business_id: row.business_id })
         if (teamError) throw teamError
@@ -239,6 +242,7 @@ export function BusinessSetup() {
 
   return <div className="nomos-shell business-shell" data-accent={business?.accent ?? 'menta'}>
     <header className="brand-bar"><a href="/" className="business-brand"><ArrowLeft aria-hidden="true" /> Nomos</a><Badge variant="outline">Configuración del negocio</Badge></header>
+    {business&&<BusinessNavigation business={business} permissions={myPermissions} active="configuracion"/>}
     <main className="business-main">
       <header className="business-heading"><div><p className="eyebrow">CONFIGURACIÓN / EQUIPO / CATÁLOGO</p><h1>Un negocio, con sus reglas.</h1><p>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</p></div>{business && <span className="business-mark" data-accent={business.accent} aria-hidden="true">{business.name.slice(0, 1).toUpperCase()}</span>}</header>
       {!session && <section className="business-card"><h2>Inicia sesión</h2><p>Esta configuración se guarda en el negocio y su equipo.</p><form onSubmit={(event) => void authenticate(false, event)}><FieldGroup><Field><FieldLabel htmlFor="business-email">Correo</FieldLabel><Input id="business-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field><Field><FieldLabel htmlFor="business-password">Contraseña</FieldLabel><Input id="business-password" type="password" autoComplete="current-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></Field><div className="business-actions"><Button type="submit" disabled={working}>Iniciar sesión</Button><Button type="button" variant="outline" disabled={working} onClick={() => void authenticate(true)}>Crear cuenta</Button></div></FieldGroup></form></section>}

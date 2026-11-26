@@ -9,6 +9,7 @@
 .business-nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; background: var(--charcoal); }
 .business-nav a { flex: 0 0 auto; padding: 9px 14px; border: 1px solid #59615c; border-radius: 999px; color: var(--ivory); text-decoration: none; font-size: 13px; }
 .business-nav a:hover, .business-nav a:focus-visible { background: var(--primary); color: var(--charcoal); }
+.business-nav a[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--charcoal); }
 .business-card { margin: 16px 0; padding: clamp(20px, 4vw, 32px); background: var(--ivory); border-radius: 24px; }
 .business-card > h2, .business-section-title h2 { display: flex; align-items: center; gap: 10px; font-size: clamp(22px, 3vw, 28px); letter-spacing: -.8px; line-height: 1.2; }
 .business-card > p { margin: 8px 0 20px; }
