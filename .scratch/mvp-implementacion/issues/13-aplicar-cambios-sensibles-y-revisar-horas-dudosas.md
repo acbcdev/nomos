@@ -4,7 +4,7 @@
 
 **Blocked by:** [09: Completar una venta sin Mesas ni Inventario](09-completar-una-venta-sin-mesas-ni-inventario.md).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Etapa:** 2. Venta completa por controles.
 
@@ -30,3 +30,9 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Colaboración y cupos offline](../../mvp/issues/05-autoridad-y-cupos-offline.md).
 - [Vigencia, permisos y recuperación](../../mvp/issues/06-vigencia-permisos-y-recuperacion.md).
 - [Configuración internacional](../../mvp/issues/07-configuracion-internacional.md).
+
+## Progreso
+
+Los cambios actuales de módulos, ventas, caja, moneda, formato regional, zona y jornada esperan confirmación de celulares preparados y muestran sus nombres. Los eventos monetarios conservan zona y jornada de origen; la revisión de hora usa cinco minutos y bloquea el cierre. La revisión detecta tanto desviaciones mayores de cinco minutos como operaciones recibidas después del cierre real de su jornada, aun si la diferencia es menor; ambos casos bloquean el cierre hasta resolverlos. La prueba de backend cubre este límite. La capacidad de excluir por fuerza un celular y poner sus operaciones posteriores en la cola sigue pendiente del ticket 12. Los escritores de configuración usan una barrera común reutilizable para reglas futuras de recetas, equivalencias, controles, conteos y caja; el alta de celulares bloquea la misma fila del negocio para serializar la captura del snapshot con esos cambios. Inventario y recetas aún no tienen sus flujos.
+
+Evidencia automatizada: [cambios sensibles y revisión de horas](../evidence/13/README.md).

@@ -63,6 +63,18 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const secondDeviceAuthorization=await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:secondDeviceId,p_name:'Segundo mostrador',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd})
     assert.equal(authorization.error, null)
     assert.equal(secondDeviceAuthorization.error,null)
+    const pendingConfigDevices=await person.rpc('list_business_device_sync_status',{p_business_id:businessId})
+    assert.deepEqual(pendingConfigDevices.data?.map((row)=>row.name).sort(),['Mostrador Android','Segundo mostrador'])
+    const sensitiveUpdate=await person.rpc('update_business_configuration',{
+      p_business_id:businessId,p_name:'Negocio con reglas',p_accent:'lavanda',p_currency:'USD',p_locale:'es-CO',p_time_zone:'America/Guayaquil',p_day_start:'04:00:00',
+      p_enabled_modules:['pedidos','mesas','gastos'],p_margin_hours:12,p_hard_limit_hours:72,p_cash_mode:'exact',p_counter_timing:'after_service',p_takeout_timing:'after_service',p_refund_mode:'disabled',
+    })
+    assert.equal(sensitiveUpdate.error?.code,'55000',sensitiveUpdate.error?.message??'sensitive configuration waits for every prepared phone to sync')
+    assert.equal((await person.rpc('update_offline_authorization_limits',{p_business_id:businessId,p_margin_hours:14,p_hard_limit_hours:72})).error?.code,'55000','offline authorization limits reuse the same device-sync barrier')
+    assert.equal((await person.rpc('update_business_payment_timing',{p_business_id:businessId,p_service_mode:'counter',p_timing:'before_service'})).error?.code,'55000','legacy payment-timing updates lock and check the same barrier')
+    assert.equal((await person.rpc('update_business_cash_entry_mode',{p_business_id:businessId,p_mode:'received'})).error?.code,'55000')
+    assert.equal((await person.rpc('update_business_refund_mode',{p_business_id:businessId,p_mode:'total_only'})).error?.code,'55000')
+    assert.equal((await person.rpc('update_business_sales_rules',{p_business_id:businessId,p_cash_mode:'received',p_counter_timing:'before_service',p_takeout_timing:'after_service',p_refund_mode:'total_only'})).error?.code,'55000')
     assert.ok(authorization.data)
     assert.deepEqual(authorization.data.authorized_user_ids, [login.data.user!.id])
     assert.equal(authorization.data.status, 'authorized')
@@ -250,6 +262,15 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const conflictingRefunds=(conflictReceipt.data as {refunds:{needs_review:boolean;device_id:string}[]}).refunds
     assert.equal(conflictingRefunds.every((row)=>row.needs_review),true,'refunds originating from different devices are flagged for human review')
     assert.deepEqual(new Set(conflictingRefunds.map((row)=>row.device_id)),new Set([deviceId,secondDeviceId]))
+    const refundReviewQueue=await person.rpc('list_business_refund_review_queue',{p_business_id:businessId})
+    assert.equal(refundReviewQueue.data?.length,1,'cross-device refund conflicts enter the review queue')
+    const duplicateOperationId=refundReviewQueue.data![0].refunds as {operation_id:string}[]
+    assert.equal((await person.rpc('review_business_refund_conflict',{p_business_id:businessId,p_payment_id:conflictPayment.data!.id,p_outcome:'duplicate',p_duplicate_operation_id:duplicateOperationId[0].operation_id,p_reason:'Un solo reembolso físico'})).error,null)
+    assert.equal((await person.rpc('list_business_refund_review_queue',{p_business_id:businessId})).data?.length,0,'review removes the conflict from the active queue')
+    const refundHistory=await person.rpc('list_business_refund_review_history',{p_business_id:businessId})
+    assert.equal(refundHistory.data?.[0].outcome,'duplicate')
+    assert.equal(refundHistory.data?.[0].permission,'operations.review')
+    assert.equal((await person.rpc('get_business_receipt',{p_account_id:conflictAccount.data!.id})).error,null,'both original refund records remain readable after review')
     const emptyAccount=await person.rpc('create_business_account',{
       p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
       p_name:'Cuenta sin cobro',p_service_mode:'takeout',
@@ -268,26 +289,47 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const entryRecordedAt=new Date().toISOString()
     const cashEntry=await person.rpc('create_business_cash_movement',{p_operation_id:entryOperationId,p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1000',p_reason:'Añadir cambio',p_recorded_at:entryRecordedAt})
     assert.equal(cashEntry.error,null)
+    assert.equal(cashEntry.data?.time_zone_at_operation,'America/Bogota')
+    assert.equal(cashEntry.data?.day_start_at_operation,'04:00:00')
+    assert.equal(cashEntry.data?.operational_day,new Date(Date.parse(entryRecordedAt)-9*60*60_000).toISOString().slice(0,10))
     assert.equal((await person.rpc('create_business_cash_movement',{p_operation_id:entryOperationId,p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1000',p_reason:'Añadir cambio',p_recorded_at:entryRecordedAt})).data?.id,cashEntry.data?.id,'retry does not count a movement twice')
     assert.equal((await person.rpc('create_business_cash_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_direction:'out',p_amount:'500',p_reason:'Retirar cambio'})).error,null)
     const cashSummary=await person.rpc('get_business_cash_summary',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id})
-    assert.equal((cashSummary.data as {expected_amount_minor_units:string}).expected_amount_minor_units,'10000','expected net cash includes opening, net sales, refunds and one copy of each movement')
+    assert.equal((cashSummary.data as {expected_amount_minor_units:string}).expected_amount_minor_units,'10500','a reviewed duplicate remains in history but is excluded from net cash')
+    assert.equal((await person.rpc('review_business_refund_conflict',{p_business_id:businessId,p_payment_id:conflictPayment.data!.id,p_outcome:'two_returns',p_duplicate_operation_id:null,p_reason:'Confirmadas dos devoluciones físicas'})).error,null)
+    const twoReturnSummary=await person.rpc('get_business_cash_summary',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id})
+    assert.equal((twoReturnSummary.data as {expected_amount_minor_units:string}).expected_amount_minor_units,'10000','two physical refunds both remain in expected cash')
     const movement=((cashSummary.data as {movements:Array<{created_by:string;device_id:string;actor:string;permission:string}>}).movements)[0]
     assert.equal(movement.created_by,login.data.user!.id,'cash history identifies its responsible person')
     assert.equal(movement.actor,login.data.user!.email,'cash history exposes the responsible person in the UI')
     assert.equal(movement.device_id,deviceId,'cash history identifies the participating device')
     assert.equal(movement.permission,'cash.collect','cash history preserves the permission used')
+    const doubtfulMovementIds=[randomUUID(),randomUUID()]
+    for(const [index,operationId] of doubtfulMovementIds.entries()){
+      const recordedAt=new Date(Date.now()-(10+index*10)*60_000).toISOString()
+      assert.equal((await person.rpc('create_business_cash_movement',{p_operation_id:operationId,p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1',p_reason:`Hora dudosa ${index+1}`,p_recorded_at:recordedAt})).error,null)
+    }
     assert.ok((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_counted_amount:'10000'})).error,'partial close is blocked while participants can still operate')
     assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id})).error,null)
     assert.ok((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_counted_amount:'10000'})).error,'one finished device does not close a shared register')
     assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:cash.data!.id,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id})).error,null)
     assert.match((await person.rpc('create_business_cash_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'out',p_amount:'1',p_reason:'Movimiento después de terminar'})).error?.message??'',/no puede registrar más movimientos/)
+    const timeReviewQueue=await person.rpc('list_business_time_review_queue',{p_business_id:businessId})
+    assert.equal(timeReviewQueue.data?.length,2,'the five-minute threshold surfaces doubtful operation times')
+    assert.equal((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9502'})).error?.message,'Hay horas dudosas pendientes de revisar','the server blocks close until time review is complete')
+    const acceptedTime=timeReviewQueue.data!.find((item)=>item.operation_id===doubtfulMovementIds[0])!
+    const correctedTime=timeReviewQueue.data!.find((item)=>item.operation_id===doubtfulMovementIds[1])!
+    assert.equal((await person.rpc('review_business_operation_time',{p_business_id:businessId,p_source:acceptedTime.source,p_operation_id:acceptedTime.operation_id,p_decision:'accepted',p_corrected_at:null,p_reason:'Hora confirmada con responsable'})).error,null)
+    assert.equal((await person.rpc('review_business_operation_time',{p_business_id:businessId,p_source:correctedTime.source,p_operation_id:correctedTime.operation_id,p_decision:'corrected',p_corrected_at:new Date().toISOString(),p_reason:'Hora ajustada según recibo'})).error,null)
+    assert.equal((await person.rpc('list_business_time_review_queue',{p_business_id:businessId})).data?.length,0)
+    assert.equal((await person.rpc('list_business_operation_time_review_history',{p_business_id:businessId})).data?.length,2,'both time decisions remain auditable')
+    assert.equal((await person.rpc('list_business_operation_time_review_history',{p_business_id:businessId})).data?.every((row)=>row.permission==='operations.review'),true)
     const closeOperationId=randomUUID()
-    const closedCash=await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9500'})
+    const closedCash=await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9502'})
     assert.equal(closedCash.error,null,'a different participating device with close permission can close')
-    assert.equal(closedCash.data?.expected_amount_minor_units,'10000')
+    assert.equal(closedCash.data?.expected_amount_minor_units,'10002')
     assert.equal(closedCash.data?.difference_minor_units,'-500')
-    assert.equal((await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9500'})).data?.id,cash.data!.id,'retry preserves one close and its difference')
+    assert.equal((await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9502'})).data?.id,cash.data!.id,'retry preserves one close and its difference')
     assert.ok((await person.rpc('list_business_accounts',{p_business_id:businessId})).data?.some((row)=>row.id===linkedAccount.data!.id),'closing cash leaves the unpaid account open')
     for(const participantDeviceId of [deviceId,secondDeviceId]){
       const fresh=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:participantDeviceId})
@@ -325,19 +367,15 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
-    })).error, null)
-    assert.equal((await person.rpc('update_business_setup', {
-      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
-      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
-    })).error?.code, '55000', 'module deactivation waits until the prepared device syncs or is declared lost')
+    })).error?.code,'55000','module activation waits for the prepared devices to sync')
     const refreshedDeviceSnapshot = await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
     assert.equal(refreshedDeviceSnapshot.error,null)
     const currentRevision = await person.from('test_businesses').select('configuration_revision').eq('id',businessId).single()
     assert.equal((refreshedDeviceSnapshot.data as {revision:number}).revision, currentRevision.data?.configuration_revision)
-    assert.deepEqual((refreshedDeviceSnapshot.data as {snapshot:{business:{enabled_modules:string[]}}}).snapshot.business.enabled_modules,['pedidos','mesas','gastos'])
+    assert.deepEqual((refreshedDeviceSnapshot.data as {snapshot:{business:{enabled_modules:string[]}}}).snapshot.business.enabled_modules,['pedidos','mesas'])
     assert.equal((await person.rpc('update_business_setup',{
-      p_business_id: businessId,p_name:'Negocio con reglas',p_accent:'lavanda',p_currency:'USD',p_locale:'es-CO',
-      p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas','gastos'],
+      p_business_id: businessId,p_name:'Negocio con reglas',p_accent:'rosa',p_currency:'USD',p_locale:'es-CO',
+      p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas'],
     })).error,null)
     assert.equal((await person.rpc('acknowledge_business_device_sync',{
       p_business_id:businessId,p_device_id:deviceId,
@@ -357,13 +395,29 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_snapshot:(latestSecondDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
     })).error,null)
     assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId,p_name:'Negocio con reglas',p_accent:'rosa',p_currency:'USD',p_locale:'es-CO',
+      p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas','gastos'],
+    })).error,null,'a sensitive module change is accepted once every prepared phone confirms the current revision')
+    assert.equal((await person.rpc('update_business_setup', {
+      p_business_id: businessId,p_name:'Negocio con reglas',p_accent:'rosa',p_currency:'USD',p_locale:'es-CO',
+      p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas'],
+    })).error?.code,'55000','module deactivation waits until the prepared device syncs or is declared lost')
+    const currentDeviceSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:deviceId,
+      p_revision:(currentDeviceSnapshot.data as {revision:number}).revision,
+      p_snapshot:(currentDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error,null)
+    const currentSecondDeviceSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{
+      p_business_id:businessId,p_device_id:secondDeviceId,
+      p_revision:(currentSecondDeviceSnapshot.data as {revision:number}).revision,
+      p_snapshot:(currentSecondDeviceSnapshot.data as {snapshot:Record<string,unknown>}).snapshot as Json,
+    })).error,null)
+    assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
     })).error,null,'a live device that synced the current configuration no longer blocks module deactivation')
-    assert.equal((await person.rpc('update_business_setup', {
-      p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
-      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
-    })).error,null)
 
     const teammate = client()
     const teamEmail = `nomos-team-${randomUUID()}@example.test`
@@ -399,6 +453,7 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await teammate.auth.signInWithPassword({ email: teamEmail, password: teamPassword })).error, null)
     assert.equal((await readonlyPerson.auth.signInWithPassword({ email: readonlyEmail, password: readonlyPassword })).error, null)
     assert.equal((await readonlyPerson.from('business_members').select('can_write').eq('business_id', businessId).single()).data?.can_write, false)
+    assert.equal((await readonlyPerson.rpc('review_business_refund_conflict',{p_business_id:businessId,p_payment_id:conflictPayment.data!.id,p_outcome:'two_returns',p_duplicate_operation_id:null,p_reason:'Sin permiso de revisión'})).error?.code,'42501','refund review requires its dedicated permission')
     const teammateOperationId = randomUUID()
     const teammateBody = {
       label: 'Guardada por persona autorizada con PIN', originUserId: member!.user_id,
@@ -433,6 +488,10 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await readonlyPerson.rpc('create_test_operation', {
       p_operation_id:teammateOperation.data!.operation_id,p_business_id:businessId,p_body:teammateOperation.data!.body,
     })).error,null,'a retry of the already received operation remains idempotent after permission changes')
+    assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:nextRegister.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id})).error,null)
+    assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:nextRegister.data!.id,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id})).error,null)
+    const closedNextRegister=await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_counted_amount:'1000'})
+    assert.equal(closedNextRegister.error,null)
     assert.equal((await person.rpc('revoke_business_device', {
       p_business_id: businessId, p_device_id: sharedAuthorization.data!.id, p_lost: false, p_reason: '',
     })).error, null)
@@ -449,14 +508,14 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await person.rpc('get_business_device_authorization', {p_business_id:businessId,p_device_id:deviceId})).data?.[0].status,'revoked')
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
-      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
     })).error?.code,'55000','revocation does not unblock a module until the device acknowledges it')
     assert.equal((await person.rpc('acknowledge_business_device_revocation',{p_business_id:businessId,p_device_id:deviceId})).error,null)
     assert.equal((await person.rpc('acknowledge_business_device_revocation',{p_business_id:businessId,p_device_id:secondDeviceId})).error,null)
     assert.equal((await person.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Negocio con reglas', p_accent: 'lavanda', p_currency: 'USD',
-      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas'],
-    })).error,null,'an acknowledged revocation allows safe module deactivation')
+      p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
+    })).error,null,'an acknowledged revocation allows safe module activation')
     const lostDevice = await person.rpc('prepare_business_device', {
       p_business_id: businessId,p_device_id:randomUUID(),p_name:'Celular perdido',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd,
     })
@@ -471,6 +530,42 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_locale: 'es-CO', p_time_zone: 'America/Bogota', p_day_start: '04:00:00', p_enabled_modules: ['pedidos','mesas','gastos'],
     })
     assert.equal(currencyChange.error?.code, '22023', 'currency cannot change after the first amount operation')
+    assert.equal((await person.rpc('update_business_setup',{
+      p_business_id:businessId,p_name:'Negocio con reglas',p_accent:'lavanda',p_currency:'USD',p_locale:'es-CO',
+      p_time_zone:'America/New_York',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas','gastos'],
+    })).error,null,'confirmed revocations and lost devices do not block a sensitive change')
+    assert.deepEqual({time_zone_at_operation:cashEntry.data?.time_zone_at_operation,day_start_at_operation:cashEntry.data?.day_start_at_operation},
+      {time_zone_at_operation:'America/Bogota',day_start_at_operation:'04:00:00'},'past operation configuration is not silently reclassified')
+
+    const closeDeviceIds=[randomUUID(),randomUUID()]
+    const closeDevices=await Promise.all(closeDeviceIds.map((id,index)=>person.rpc('prepare_business_device',{
+      p_business_id:businessId,p_device_id:id,p_name:`Cierre ${index+1}`,p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd,
+    })))
+    assert.equal(closeDevices.every((result)=>!result.error),true)
+    const lostClose=await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id,p_opening_amount:'0',p_participating_device_ids:closeDeviceIds})
+    assert.equal(lostClose.error,null)
+    const afterCloseOperation=await person.rpc('create_business_cash_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_register_id:lostClose.data!.id,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1',p_reason:'Operación recibida después del cierre',p_recorded_at:new Date(new Date(closedNextRegister.data!.closed_at!).getTime()-60_000).toISOString()})
+    assert.equal(afterCloseOperation.error,null)
+    const closedDayReview=await person.rpc('list_business_time_review_queue',{p_business_id:businessId})
+    assert.ok(closedDayReview.data?.some((operation)=>operation.operation_id===afterCloseOperation.data?.operation_id),'an operation received after an actual close is reviewed even within the same operational day')
+    assert.equal((await person.rpc('revoke_business_device',{p_business_id:businessId,p_device_id:closeDevices[1].data!.id,p_lost:true,p_reason:'No volvió a sincronizar'})).error,null)
+    assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:lostClose.data!.id,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id})).error,null)
+    const closeBlockedByTimeReview=await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id,p_counted_amount:'0',p_lost_device_reason:'Intento de cierre con pendiente temporal'})
+    assert.equal(closeBlockedByTimeReview.error?.message,'Hay horas dudosas pendientes de revisar')
+    assert.equal((await person.rpc('review_business_operation_time',{p_business_id:businessId,p_source:'cash_movement',p_operation_id:afterCloseOperation.data!.operation_id,p_decision:'accepted',p_corrected_at:null,p_reason:'Se confirmó la hora recibida tras revisar el cierre previo'})).error,null)
+    assert.equal((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id,p_counted_amount:'0'})).error?.message,'Justifica el cierre con celulares perdidos')
+    const incompleteClose=await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:closeDeviceIds[0],p_actor_id:login.data.user!.id,p_counted_amount:'0',p_lost_device_reason:'No hay respuesta del mostrador; diferencia asumida como no verificada.'})
+    assert.equal(incompleteClose.data?.review_status,'pending')
+    assert.deepEqual(incompleteClose.data?.unresolved_device_ids,[closeDeviceIds[1]])
+    assert.equal(incompleteClose.data?.closure_review_reason,'No hay respuesta del mostrador; diferencia asumida como no verificada.')
+    assert.equal((await person.rpc('list_business_pending_cash_reviews',{p_business_id:businessId})).data?.length,1)
+    assert.equal((await person.rpc('resolve_business_cash_review',{p_business_id:businessId,p_register_id:lostClose.data!.id,p_outcome:'irrecoverable',p_reason:'Se agotó la recuperación del equipo y se conserva el pendiente'})).error,null)
+    assert.equal((await person.rpc('list_business_pending_cash_reviews',{p_business_id:businessId})).data?.length,0)
+    assert.equal((await person.rpc('list_business_cash_review_history',{p_business_id:businessId})).data?.[0].permission,'operations.review')
+    const recoveredLostDevice=await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:closeDeviceIds[1],p_name:'Celular recuperado',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd})
+    assert.equal(recoveredLostDevice.error,null)
+    assert.equal((await person.rpc('list_business_pending_cash_reviews',{p_business_id:businessId})).data?.length,1,'a reappearing device reopens a cash review after an irrecoverable decision')
+    assert.equal((await person.rpc('resolve_business_cash_review',{p_business_id:businessId,p_register_id:lostClose.data!.id,p_outcome:'irrecoverable',p_reason:'No se puede volver a declarar irrecuperable'})).error?.message,'El celular reapareció: sus operaciones requieren revisión antes de cerrar el caso')
 
     const denied = await teammate.rpc('update_business_setup', {
       p_business_id: businessId, p_name: 'Escalada', p_accent: 'rosa', p_currency: 'USD', p_locale: 'es-CO',

@@ -37,6 +37,7 @@ type RefundMode = 'disabled'|'total_only'|'total_and_items'
 type Business = { id: string; name: string; accent: string; currency: string; locale: string; time_zone: string; operational_day_start: string; enabled_modules: string[]; first_amount_at: string | null; offline_margin_hours: number; offline_hard_limit_hours: number; cash_entry_mode: CashEntryMode; counter_payment_timing: PaymentTiming; takeout_payment_timing: PaymentTiming; refund_mode:RefundMode }
 type Member = { user_id: string; email: string; permissions: Partial<Record<Permission, boolean>> }
 type Product = { id: string; name: string; price_minor_units: number | string; sale_mode: string; active: boolean }
+type DeviceSyncStatus = { device_id:string; name:string; synced_revision:number; required_revision:number }
 
 function messageOf(cause: unknown) {
   return cause instanceof Error ? cause.message : 'No se pudo completar el cambio.'
@@ -57,6 +58,7 @@ export function BusinessSetup() {
   const [business, setBusiness] = useState<Business | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [pendingDevices,setPendingDevices]=useState<DeviceSyncStatus[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newBusinessName, setNewBusinessName] = useState('')
@@ -112,6 +114,11 @@ export function BusinessSetup() {
         if (teamError) throw teamError
         if (alive) setMembers(data as Member[])
       }
+      if (granted['business.configure']) {
+        const {data,error:syncError}=await client.rpc('list_business_device_sync_status',{p_business_id:row.business_id})
+        if(syncError)throw syncError
+        if(alive)setPendingDevices(data as DeviceSyncStatus[])
+      }
       const { data: productRows, error: productError } = await client.from('business_products').select('id,name,price_minor_units,sale_mode,active').eq('business_id', row.business_id).order('created_at')
       if (productError) throw productError
       if (alive) setProducts(productRows)
@@ -149,27 +156,34 @@ export function BusinessSetup() {
     if (pendingModules.includes('mesas') && !pendingModules.includes('pedidos')) {
       setError('Mesas requiere Pedidos. Activa Pedidos antes de guardar.'); return
     }
-    setWorking(true); setError(''); setNotice('')
     const form = new FormData(event.currentTarget as HTMLFormElement)
-    const { error: saveError } = await client.rpc('update_business_setup', {
-      p_business_id: business.id, p_name: String(form.get('business-name') ?? ''),
-      p_accent: String(form.get('accent') ?? business.accent), p_currency: String(form.get('currency') ?? business.currency),
-      p_locale: String(form.get('locale') ?? business.locale), p_time_zone: String(form.get('time-zone') ?? business.time_zone),
-      p_day_start: String(form.get('day-start') ?? '00:00'), p_enabled_modules: pendingModules,
-    })
-    if (saveError) setError(saveError.message)
-    else {
-      const limits = await client.rpc('update_offline_authorization_limits', {
-        p_business_id: business.id, p_margin_hours: Number(form.get('offline-margin')),
-        p_hard_limit_hours: Number(form.get('offline-hard-limit')),
-      })
-      if (limits.error) setError(limits.error.message)
-      else {
-        const salesRules=await client.rpc('update_business_sales_rules',{p_business_id:business.id,p_cash_mode:cashEntryMode,p_counter_timing:counterPaymentTiming,p_takeout_timing:takeoutPaymentTiming,p_refund_mode:refundMode})
-        if(salesRules.error)setError(salesRules.error.message)
-        else setNotice('Configuración del negocio guardada.')
-      }
+    const name=String(form.get('business-name')??'')
+    const accent=String(form.get('accent')??business.accent)
+    const currency=String(form.get('currency')??business.currency)
+    const locale=String(form.get('locale')??business.locale)
+    const timeZone=String(form.get('time-zone')??business.time_zone)
+    const dayStart=String(form.get('day-start')??'00:00')
+    const margin=Number(form.get('offline-margin'))
+    const hardLimit=Number(form.get('offline-hard-limit'))
+    const sensitiveChanged=currency!==business.currency||locale!==business.locale||timeZone!==business.time_zone||dayStart!==business.operational_day_start.slice(0,5)
+      ||pendingModules.join('|')!==business.enabled_modules.join('|')||margin!==business.offline_margin_hours||hardLimit!==business.offline_hard_limit_hours
+      ||cashEntryMode!==business.cash_entry_mode||counterPaymentTiming!==business.counter_payment_timing
+      ||takeoutPaymentTiming!==business.takeout_payment_timing||refundMode!==business.refund_mode
+    setWorking(true); setError(''); setNotice('')
+    if(sensitiveChanged){
+      const status=await client.rpc('list_business_device_sync_status',{p_business_id:business.id})
+      if(status.error){setError(status.error.message);setWorking(false);return}
+      const pending=status.data as DeviceSyncStatus[]
+      setPendingDevices(pending)
+      if(pending.length){setError(`Cambio sensible bloqueado. Sincroniza o declara perdidos estos celulares: ${pending.map((item)=>item.name).join(', ')}.`);setWorking(false);return}
     }
+    const {error:saveError}=await client.rpc('update_business_configuration',{
+      p_business_id:business.id,p_name:name,p_accent:accent,p_currency:currency,p_locale:locale,p_time_zone:timeZone,p_day_start:dayStart,
+      p_enabled_modules:pendingModules,p_margin_hours:margin,p_hard_limit_hours:hardLimit,p_cash_mode:cashEntryMode,
+      p_counter_timing:counterPaymentTiming,p_takeout_timing:takeoutPaymentTiming,p_refund_mode:refundMode,
+    })
+    if(saveError)setError(saveError.message)
+    else setNotice('Configuración del negocio guardada. Los celulares deben sincronizar antes de operar con las reglas nuevas.')
     setWorking(false)
   }
 
@@ -224,9 +238,10 @@ export function BusinessSetup() {
           {canManageTeam && <a href="#business-team">Equipo</a>}
           {canManageCatalog && <a href="#business-catalog">Catálogo</a>}
         </nav>
-        {canConfigure && <form id="business-settings" className="business-card" onSubmit={(event) => void saveSettings(event)}>
+         {canConfigure && <form id="business-settings" className="business-card" onSubmit={(event) => void saveSettings(event)}>
           <input type="hidden" name="accent" value={business.accent} />
           <div className="business-section-title"><div><p className="eyebrow">01 / NEGOCIO</p><h2>Identidad y operación</h2></div><div><a className="turn-link" href="/turno">Preparar celulares ↗</a><Button type="submit" disabled={working}><Save data-icon="inline-start" aria-hidden="true" />Guardar cambios</Button></div></div>
+          {pendingDevices.length>0&&<Alert role="status"><AlertTitle>Celulares sin la configuración vigente</AlertTitle><AlertDescription>Los cambios sensibles esperan sincronización. {pendingDevices.map((item)=>item.name).join(', ')}. Para excluir un celular perdido, decláralo en Preparar celulares.</AlertDescription></Alert>}
           <div className="business-form-grid">
             <Field><FieldLabel htmlFor="business-name">Nombre</FieldLabel><Input id="business-name" name="business-name" defaultValue={business.name} maxLength={120} required /></Field>
             <Field><FieldLabel htmlFor="currency">Moneda de operación</FieldLabel><select id="currency" name="currency" defaultValue={business.currency} disabled={!!business.first_amount_at}>{!currencies.includes(business.currency) && <option value={business.currency}>{business.currency}</option>}{currencies.map((currency) => <option key={currency} value={currency}>{currency} · {new Intl.DisplayNames([business.locale], { type: 'currency' }).of(currency)}</option>)}</select><small>{business.first_amount_at ? 'Moneda fijada por la primera operación con importe.' : `Precisión según moneda: ${currencyScale(business.currency, business.locale)} decimales.`}</small></Field>
