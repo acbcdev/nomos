@@ -27,7 +27,7 @@ const permissions = [
   ['business.configure', 'Configurar negocio'], ['team.manage', 'Gestionar equipo'], ['catalog.manage', 'Gestionar catálogo'],
   ['devices.authorize', 'Autorizar o renovar celulares'], ['devices.revoke', 'Revocar o declarar celulares perdidos'], ['operations.review', 'Revisar operaciones'],
   ['cash.open', 'Abrir y preparar caja'], ['cash.collect', 'Cobrar en efectivo'],
-  ['orders.write', 'Operar Pedidos'], ['tables.write', 'Operar Mesas'], ['inventory.write', 'Operar Inventario'],
+  ['orders.write', 'Operar Pedidos'], ['tables.write', 'Operar Mesas'], ['inventory.write', 'Operar Inventario'], ['inventory.adjust', 'Registrar mermas y devoluciones físicas'],
   ['expenses.write', 'Operar Gastos'], ['notes.write', 'Operar Notas'], ['costs.read', 'Consultar costos'],
 ] as const
 type Permission = typeof permissions[number][0]

@@ -1050,3 +1050,209 @@ test('stores notes and versioned recipes without changing inventory',async()=>{
   const setup=await person.from('test_businesses').select('enabled_modules').eq('id',businessId).single()
   assert.deepEqual(setup.data?.enabled_modules as string[],['notas'],'Notes works with Inventory disabled')
 })
+
+test('controlled finished goods reserve per device and consume only on delivery',async()=>{
+  const person=client(),email=`nomos-controlled-stock-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
+  assert.equal((await person.auth.signUp({email,password})).error,null);assert.equal((await person.auth.signInWithPassword({email,password})).error,null)
+  const created=await person.rpc('create_test_business',{p_name:'Control por celular'});assert.equal(created.error,null)
+  const businessId=created.data!,actorId=(await person.auth.getSession()).data.session!.user.id,deviceA=randomUUID(),deviceB=randomUUID(),deviceC=randomUUID()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Control por celular',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error,null)
+  assert.equal((await person.rpc('update_business_sales_rules',{p_business_id:businessId,p_cash_mode:'exact',p_counter_timing:'after_service',p_takeout_timing:'after_service',p_refund_mode:'disabled'})).error,null)
+  const productId=(await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Café',p_price_minor_units:'1200',p_sale_mode:'quantity',p_active:true})).data!
+  const stock=await person.rpc('create_business_inventory_item',{p_business_id:businessId,p_name:'Café',p_item_kind:'product',p_base_unit:'unit',p_product_id:productId});assert.equal(stock.error,null)
+  for(const [deviceId,name] of [[deviceA,'Simulador A'],[deviceB,'Simulador B'],[deviceC,'Simulador sin cupo']] as const){
+    assert.equal((await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:deviceId,p_name:name,p_user_ids:[actorId],p_turn_ends_at:new Date(Date.now()+60*60*1000).toISOString()})).error,null)
+    const latest=(await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})).data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:latest.revision,p_snapshot:latest.snapshot})).error,null)
+  }
+  assert.equal((await person.rpc('record_business_inventory_entry',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_item_id:stock.data!.id,p_movement_kind:'manual_entry',p_quantity:5,p_unit:'unit',p_package_count:null,p_package_content:null,p_package_unit:null,p_amount:null,p_recorded_at:new Date().toISOString()})).error,null)
+  assert.equal((await person.rpc('set_business_inventory_device_allocations',{p_business_id:businessId,p_item_id:stock.data!.id,p_allocations:[{device_id:deviceA,quantity:3},{device_id:deviceB,quantity:2}]})).error,null)
+  const register=await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_opening_amount:'0',p_participating_device_ids:[deviceA,deviceB,deviceC]});assert.equal(register.error,null)
+  const accountA=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_name:'A',p_service_mode:'counter'});assert.equal(accountA.error,null)
+  const saleOperation=randomUUID(),saleArgs={p_operation_id:saleOperation,p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_account_id:accountA.data!.id,p_product_id:productId,p_quantity:3,p_amount:null,p_delivered:false}
+  const sale=await person.rpc('add_business_account_item',saleArgs);assert.equal(sale.error,null)
+  assert.equal((await person.rpc('add_business_account_item',saleArgs)).error,null,'retry does not duplicate the reservation')
+  const capacityA=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId})
+  assert.equal(capacityA.data?.[0]?.available_quantity,0);assert.equal(capacityA.data?.[0]?.reserved_quantity,3);assert.equal(capacityA.data?.[0]?.quantity_on_hand,5)
+  const accountB=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceB,p_actor_id:actorId,p_name:'B',p_service_mode:'counter'});assert.equal(accountB.error,null)
+  const tooMany=await person.rpc('add_business_account_item',{...saleArgs,p_operation_id:randomUUID(),p_device_id:deviceB,p_account_id:accountB.data!.id,p_quantity:3})
+  assert.equal(tooMany.error?.message,'Este celular agotó su cupo para este producto','a device cannot spend another device allocation')
+  const saleBArgs={...saleArgs,p_operation_id:randomUUID(),p_device_id:deviceB,p_account_id:accountB.data!.id,p_quantity:2,p_delivered:true}
+  const saleB=await person.rpc('add_business_account_item',saleBArgs)
+  assert.equal(saleB.error,null,'the second device can consume only its own allocation')
+  assert.equal((await person.rpc('add_business_account_item',saleBArgs)).error,null,'retry of an already-delivered sale does not consume twice')
+  const capacityB=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceB,p_actor_id:actorId})
+  assert.equal(capacityB.data?.[0]?.available_quantity,0);assert.equal(capacityB.data?.[0]?.reserved_quantity,0);assert.equal(capacityB.data?.[0]?.quantity_on_hand,3)
+  const capacityC=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceC,p_actor_id:actorId})
+  assert.equal(capacityC.data?.[0]?.product_id,productId);assert.equal(capacityC.data?.[0]?.available_quantity,0,'controlled goods remain visible as controlled even with no allocation row')
+  const accountC=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceC,p_actor_id:actorId,p_name:'Sin cupo',p_service_mode:'counter'});assert.equal(accountC.error,null)
+  assert.equal((await person.rpc('add_business_account_item',{...saleArgs,p_operation_id:randomUUID(),p_device_id:deviceC,p_account_id:accountC.data!.id,p_quantity:1})).error?.message,'Este celular agotó su cupo para este producto')
+  assert.equal((await person.rpc('mark_business_item_prepared',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_item_id:sale.data!.id,p_quantity:3,p_recorded_at:new Date().toISOString()})).error,null)
+  const deliveredOperation=randomUUID(),deliveryArgs={p_operation_id:deliveredOperation,p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId,p_item_id:sale.data!.id,p_quantity:1,p_recorded_at:new Date().toISOString()}
+  assert.equal((await person.rpc('mark_business_item_delivered',deliveryArgs)).error,null)
+  assert.equal((await person.rpc('mark_business_item_delivered',deliveryArgs)).error,null,'retry does not consume a second time')
+  const afterDelivery=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceA,p_actor_id:actorId})
+  assert.equal(afterDelivery.data?.[0]?.available_quantity,0);assert.equal(afterDelivery.data?.[0]?.reserved_quantity,2);assert.equal(afterDelivery.data?.[0]?.quantity_on_hand,2)
+  const itemRows=await person.rpc('list_business_inventory_items',{p_business_id:businessId})
+  assert.equal(itemRows.data?.[0]?.quantity_on_hand,2,'direct delivery and one partial delivery consume three finished units; preparation consumes none')
+})
+
+test('splitting a controlled sale moves its reservation without duplicating it',async()=>{
+  const person=client(),email=`nomos-controlled-split-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
+  assert.equal((await person.auth.signUp({email,password})).error,null);assert.equal((await person.auth.signInWithPassword({email,password})).error,null)
+  const created=await person.rpc('create_test_business',{p_name:'Separar producto con cupo'});assert.equal(created.error,null)
+  const businessId=created.data!,actorId=(await person.auth.getSession()).data.session!.user.id,deviceId=randomUUID()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Separar producto con cupo',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','mesas','inventario']})).error,null)
+  assert.equal((await person.rpc('update_business_sales_rules',{p_business_id:businessId,p_cash_mode:'exact',p_counter_timing:'after_service',p_takeout_timing:'after_service',p_refund_mode:'disabled'})).error,null)
+  const productId=(await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Jugo',p_price_minor_units:'900',p_sale_mode:'quantity',p_active:true})).data!
+  const stock=(await person.rpc('create_business_inventory_item',{p_business_id:businessId,p_name:'Jugo',p_item_kind:'product',p_base_unit:'unit',p_product_id:productId})).data!
+  assert.equal((await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:deviceId,p_name:'Simulador de mesa',p_user_ids:[actorId],p_turn_ends_at:new Date(Date.now()+60*60*1000).toISOString()})).error,null)
+  assert.equal((await person.rpc('record_business_inventory_entry',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:stock.id,p_movement_kind:'manual_entry',p_quantity:5,p_unit:'unit',p_package_count:null,p_package_content:null,p_package_unit:null,p_amount:null,p_recorded_at:new Date().toISOString()})).error,null)
+  const table=(await person.rpc('create_business_table',{p_business_id:businessId,p_name:'Mesa 1'})).data!
+  const latest=(await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})).data as {revision:number;snapshot:Json}
+  assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:latest.revision,p_snapshot:latest.snapshot})).error,null)
+  assert.equal((await person.rpc('set_business_inventory_device_allocations',{p_business_id:businessId,p_item_id:stock.id,p_allocations:[{device_id:deviceId,quantity:5}]})).error,null)
+  assert.equal((await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_opening_amount:'0',p_participating_device_ids:[deviceId]})).error,null)
+  const accountArgs=(name:string)=>person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:name,p_service_mode:'counter',p_table_id:table.id})
+  const source=await accountArgs('Origen'),destination=await accountArgs('Destino');assert.equal(source.error,null);assert.equal(destination.error,null)
+  const sale=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:source.data!.id,p_product_id:productId,p_quantity:3,p_amount:null,p_delivered:false});assert.equal(sale.error,null)
+  const transferOperation=randomUUID(),transferArgs={p_operation_id:transferOperation,p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_source_item_id:sale.data!.id,p_destination_account_id:destination.data!.id,p_quantity:1}
+  assert.equal((await person.rpc('move_business_account_item',transferArgs)).error,null)
+  assert.equal((await person.rpc('move_business_account_item',transferArgs)).error,null,'retry does not copy another reserved quantity')
+  const reserved=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(reserved.data?.[0]?.reserved_quantity,3)
+  const destinationItems=await person.rpc('list_business_account_items',{p_account_id:destination.data!.id})
+  assert.equal(destinationItems.data?.length,1)
+  const deliveryArgs={p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:destinationItems.data![0]!.id,p_quantity:1,p_recorded_at:new Date().toISOString()}
+  assert.equal((await person.rpc('mark_business_item_delivered',deliveryArgs)).error,null)
+  const afterDelivery=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(afterDelivery.data?.[0]?.reserved_quantity,2);assert.equal(afterDelivery.data?.[0]?.quantity_on_hand,4)
+})
+
+test('recipe sales keep their accepted recipe version and consume exact ingredient totals',async()=>{
+  const person=client(),email=`nomos-recipe-consumption-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
+  assert.equal((await person.auth.signUp({email,password})).error,null);assert.equal((await person.auth.signInWithPassword({email,password})).error,null)
+  const created=await person.rpc('create_test_business',{p_name:'Consumo por receta'});assert.equal(created.error,null)
+  const businessId=created.data!,actorId=(await person.auth.getSession()).data.session!.user.id,deviceId=randomUUID()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Consumo por receta',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario','notas','mesas']})).error,null)
+  assert.equal((await person.rpc('update_business_sales_rules',{p_business_id:businessId,p_cash_mode:'exact',p_counter_timing:'after_service',p_takeout_timing:'after_service',p_refund_mode:'total_and_items'})).error,null)
+  const productId=(await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Café',p_price_minor_units:'1200',p_sale_mode:'quantity',p_active:true})).data!
+  const flour=(await person.rpc('create_business_inventory_item',{p_business_id:businessId,p_name:'Harina',p_item_kind:'ingredient',p_base_unit:'g'})).data!
+  const recipeArgs={p_operation_id:randomUUID(),p_business_id:businessId,p_recipe_id:null,p_name:'Base de 3 cafés',p_description:'Proporción base',p_yield_quantity:3,p_yield_unit:'unit',p_ingredients:[{name:'Harina',quantity:100,unit:'g',inventory_item_id:flour.id}]}
+  const recipe=await person.rpc('save_business_recipe',recipeArgs);assert.equal(recipe.error,null)
+  assert.equal((await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:deviceId,p_name:'Simulador de cocina',p_user_ids:[actorId],p_turn_ends_at:new Date(Date.now()+60*60*1000).toISOString()})).error,null)
+  const acknowledge=async()=>{const latest=(await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})).data as {revision:number;snapshot:Json};assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:latest.revision,p_snapshot:latest.snapshot})).error,null)}
+  await acknowledge()
+  assert.equal((await person.rpc('save_business_product_recipe_link',{p_business_id:businessId,p_product_id:productId,p_recipe_id:recipe.data!.id})).error,null)
+  await acknowledge()
+  assert.equal((await person.rpc('record_business_inventory_entry',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:flour.id,p_movement_kind:'manual_entry',p_quantity:240,p_unit:'g',p_package_count:null,p_package_content:null,p_package_unit:null,p_amount:null,p_recorded_at:new Date().toISOString()})).error,null)
+  assert.equal((await person.rpc('set_business_inventory_device_allocations',{p_business_id:businessId,p_item_id:flour.id,p_allocations:[{device_id:deviceId,quantity:240}]})).error,null)
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Consumo por receta',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario','mesas']})).error,null)
+  await acknowledge()
+  const table=(await person.rpc('create_business_table',{p_business_id:businessId,p_name:'Mesa receta'})).data!
+  assert.equal((await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_opening_amount:'0',p_participating_device_ids:[deviceId]})).error,null)
+  const account=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Mesa',p_service_mode:'counter',p_table_id:table.id});assert.equal(account.error,null)
+  const destination=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Cuenta separada',p_service_mode:'counter',p_table_id:table.id});assert.equal(destination.error,null)
+  const oldLines:Database['public']['Tables']['business_account_items']['Row'][]=[]
+  const addRecipeLine=async(quantity:number):Promise<Database['public']['Tables']['business_account_items']['Row']>=>{const result=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:account.data!.id,p_product_id:productId,p_quantity:quantity,p_amount:null,p_delivered:false});assert.equal(result.error,null);assert.ok(result.data);return result.data}
+  oldLines.push(await addRecipeLine(3))
+  const oldCapacity=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(oldCapacity.data?.[0]?.available_quantity,4);assert.equal(oldCapacity.data?.[0]?.reserved_quantity,3);assert.equal(oldCapacity.data?.[0]?.recipe_version,1)
+  await acknowledge()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Consumo por receta',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario','notas','mesas']})).error,null)
+  await acknowledge()
+  const nextRecipe=await person.rpc('save_business_recipe',{...recipeArgs,p_operation_id:randomUUID(),p_recipe_id:recipe.data!.id,p_ingredients:[{name:'Harina',quantity:120,unit:'g',inventory_item_id:flour.id}]})
+  assert.equal(nextRecipe.error,null);assert.equal(nextRecipe.data?.version,2)
+  await acknowledge()
+  const switchedRecipe=await person.rpc('save_business_recipe',{...recipeArgs,p_operation_id:randomUUID(),p_recipe_id:null,p_name:'Base alternativa',p_ingredients:[{name:'Harina',quantity:120,unit:'g',inventory_item_id:flour.id}]})
+  assert.equal(switchedRecipe.error,null)
+  await acknowledge()
+  assert.equal((await person.rpc('save_business_product_recipe_link',{p_business_id:businessId,p_product_id:productId,p_recipe_id:switchedRecipe.data!.id})).error,null)
+  await acknowledge()
+  const noRecipeAtAcceptanceAccount=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Sin receta al aceptar',p_service_mode:'counter',p_table_id:table.id});assert.equal(noRecipeAtAcceptanceAccount.error,null)
+  assert.equal((await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:noRecipeAtAcceptanceAccount.data!.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:false,p_recipe_id:null,p_recipe_version:null,p_recipe_snapshot_known:true})).error,null,'an offline order accepted with no recipe does not adopt one attached before sync')
+  const afterNoRecipeAcceptance=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(afterNoRecipeAcceptance.data?.[0]?.reserved_quantity,3,'the order with an accepted empty recipe snapshot reserves no ingredients')
+  const oldRecipeAtAcceptanceAccount=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Receta anterior al aceptar',p_service_mode:'counter',p_table_id:table.id});assert.equal(oldRecipeAtAcceptanceAccount.error,null)
+  assert.equal((await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:oldRecipeAtAcceptanceAccount.data!.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:true,p_recipe_id:recipe.data!.id,p_recipe_version:1,p_recipe_snapshot_known:true})).error,null,'an offline order accepted with an older recipe still uses its original recipe after the product link changes')
+  const cancelledSale=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:account.data!.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:false})
+  assert.equal(cancelledSale.error,null,'a new line in the same account uses the current recipe')
+  const transfer=await person.rpc('move_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_source_item_id:oldLines[0]!.id,p_destination_account_id:destination.data!.id,p_quantity:1})
+  assert.equal(transfer.error,null,'splitting a recipe line moves its reservation to the destination line')
+  const paid=await person.rpc('pay_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:account.data!.id,p_received:'3600'});assert.equal(paid.error,null)
+  assert.equal((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_payment_id:paid.data!.id,p_item_id:cancelledSale.data!.id,p_quantity:1,p_reason:'Preparación cancelada',p_recorded_at:new Date().toISOString()})).error,null)
+  assert.equal((await person.rpc('cancel_paid_business_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:cancelledSale.data!.id,p_reason:'Preparación cancelada',p_recorded_at:new Date().toISOString()})).error,null)
+  const afterCancel=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(afterCancel.data?.[0]?.reserved_quantity,3,'cancel frees the exact recipe reservation without recalculating the version-one line')
+  const replacement=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:destination.data!.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:false})
+  assert.equal(replacement.error,null,'a later sale can reserve the returned recipe capacity')
+  const directArgs={p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:destination.data!.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:true}
+  assert.equal((await person.rpc('add_business_account_item',directArgs)).error,null,'already-delivered recipe sales consume on registration')
+  assert.equal((await person.rpc('add_business_account_item',directArgs)).error,null,'retrying an already-delivered recipe sale does not consume twice')
+  const splitCapacity=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(splitCapacity.data?.[0]?.available_quantity,0);assert.equal(splitCapacity.data?.[0]?.reserved_quantity,4)
+  for(const [itemId,quantity] of [[oldLines[0]!.id,2],[transfer.data!.destination_item_id,1],[replacement.data!.id,1]] as const) assert.equal((await person.rpc('mark_business_item_prepared',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:itemId,p_quantity:quantity,p_recorded_at:new Date().toISOString()})).error,null)
+  const flourAfter=await person.rpc('list_business_inventory_items',{p_business_id:businessId})
+  assert.ok(Math.abs(Number(flourAfter.data?.find((item)=>item.id===flour.id)?.quantity_on_hand)-26.666667)<0.000001,'the old accepted v1 sale consumes its historical fraction while replacement and direct sales use the newly linked recipe')
+})
+
+test('inventory loss, physical returns and reactivation counts preserve stock without refunds',async()=>{
+  const person=client(),email=`nomos-inventory-exceptions-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
+  assert.equal((await person.auth.signUp({email,password})).error,null);assert.equal((await person.auth.signInWithPassword({email,password})).error,null)
+  const created=await person.rpc('create_test_business',{p_name:'Excepciones de Inventario'});assert.equal(created.error,null)
+  const businessId=created.data!,actorId=(await person.auth.getSession()).data.session!.user.id,deviceId=randomUUID()
+  const basePermissions={'business.configure':true,'team.manage':true,'catalog.manage':true,'orders.write':true,'tables.write':true,'inventory.write':true,'inventory.adjust':true,'expenses.write':true,'notes.write':true,'devices.authorize':true,'devices.revoke':true,'operations.review':true,'cash.open':true,'cash.collect':true,'costs.read':true}
+  assert.equal((await person.rpc('set_business_member_permissions',{p_business_id:businessId,p_user_id:actorId,p_permissions:basePermissions})).error,null)
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Excepciones de Inventario',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error,null)
+  assert.equal((await person.rpc('update_business_sales_rules',{p_business_id:businessId,p_cash_mode:'exact',p_counter_timing:'after_service',p_takeout_timing:'after_service',p_refund_mode:'total_and_items'})).error,null)
+  const productId=(await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Jugo',p_price_minor_units:'900',p_sale_mode:'quantity',p_active:true})).data!
+  const stock=(await person.rpc('create_business_inventory_item',{p_business_id:businessId,p_name:'Jugo',p_item_kind:'product',p_base_unit:'unit',p_product_id:productId})).data!
+  assert.equal((await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:deviceId,p_name:'Simulador',p_user_ids:[actorId],p_turn_ends_at:new Date(Date.now()+60*60*1000).toISOString()})).error,null)
+  assert.equal((await person.rpc('record_business_inventory_entry',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:stock.id,p_movement_kind:'manual_entry',p_quantity:5,p_unit:'unit',p_package_count:null,p_package_content:null,p_package_unit:null,p_amount:null,p_recorded_at:new Date().toISOString()})).error,null)
+  const snapshot=(await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})).data as {revision:number;snapshot:Json}
+  assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:snapshot.revision,p_snapshot:snapshot.snapshot})).error,null)
+  assert.equal((await person.rpc('set_business_inventory_device_allocations',{p_business_id:businessId,p_item_id:stock.id,p_allocations:[{device_id:deviceId,quantity:5}]})).error,null)
+  const surplusId=randomUUID(),surplusArgs={p_operation_id:surplusId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:stock.id,p_kind:'surplus',p_quantity:1,p_reason:'Conteo físico superior al saldo',p_returned_item_id:null}
+  assert.equal((await person.rpc('record_business_inventory_adjustment',surplusArgs)).error,null)
+  assert.equal((await person.rpc('record_business_inventory_adjustment',surplusArgs)).error,null,'retry does not add the physical surplus twice')
+  const lossId=randomUUID(),lossArgs={p_operation_id:lossId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:stock.id,p_kind:'loss',p_quantity:2,p_reason:'Envase roto'}
+  assert.equal((await person.rpc('record_business_inventory_adjustment',lossArgs)).error,null)
+  assert.equal((await person.rpc('record_business_inventory_adjustment',lossArgs)).error,null,'retry does not subtract the loss twice')
+  assert.equal((await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_opening_amount:'0',p_participating_device_ids:[deviceId]})).error,null)
+  const account=(await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Mostrador',p_service_mode:'counter'})).data!
+  const sale=(await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:account.id,p_product_id:productId,p_quantity:1,p_amount:null,p_delivered:true})).data!
+  const returnArgs={...lossArgs,p_operation_id:randomUUID(),p_kind:'return',p_quantity:1,p_reason:'Cliente devolvió el envase',p_returned_item_id:sale.id}
+  assert.equal((await person.rpc('record_business_inventory_adjustment',returnArgs)).error,null)
+  assert.equal((await person.rpc('record_business_inventory_adjustment',{...returnArgs,p_operation_id:randomUUID()})).error?.message,'Ya se repuso toda la cantidad devuelta disponible')
+  const afterReturn=await person.rpc('list_business_inventory_items',{p_business_id:businessId})
+  assert.equal(afterReturn.data?.find((item)=>item.id===stock.id)?.quantity_on_hand,4,'el sobrante confirmado suma uno, la merma resta dos, la venta resta una y el retorno físico suma una unidad')
+  const pendingAccount=(await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_name:'Pedido incompleto',p_service_mode:'counter'})).data!
+  const pendingSale=(await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:pendingAccount.id,p_product_id:productId,p_quantity:2,p_amount:null,p_delivered:false})).data!
+  const paid=await person.rpc('pay_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_account_id:pendingAccount.id,p_received:'1800'});assert.equal(paid.error,null)
+  assert.equal((await person.rpc('record_business_item_service_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:pendingSale.id,p_movement:'delivered',p_quantity:1,p_recorded_at:new Date().toISOString()})).error,null)
+  assert.equal((await person.rpc('create_business_refund',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_payment_id:paid.data!.id,p_item_id:pendingSale.id,p_quantity:2,p_reason:'Pedido cancelado',p_recorded_at:new Date().toISOString()})).error,null)
+  assert.equal((await person.rpc('cancel_paid_business_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId,p_item_id:pendingSale.id,p_reason:'Pedido cancelado',p_recorded_at:new Date().toISOString()})).error,null)
+  const afterCancellation=await person.rpc('list_business_inventory_sales_capacity',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:actorId})
+  assert.equal(afterCancellation.data?.[0]?.reserved_quantity,0,'cancelling a partly delivered line releases only the unconsumed reservation')
+  assert.equal(afterCancellation.data?.[0]?.quantity_on_hand,3,'the delivered unit stays consumed after the remaining preparation is cancelled')
+
+  const reactivation=await person.rpc('create_test_business',{p_name:'Conteo para reactivar'});assert.equal(reactivation.error,null)
+  const reactivationId=reactivation.data!
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo para reactivar',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error,null)
+  const flour=(await person.rpc('create_business_inventory_item',{p_business_id:reactivationId,p_name:'Harina',p_item_kind:'ingredient',p_base_unit:'g'})).data!
+  const countDevice=randomUUID()
+  assert.equal((await person.rpc('prepare_business_device',{p_business_id:reactivationId,p_device_id:countDevice,p_name:'Simulador de conteo',p_user_ids:[actorId],p_turn_ends_at:new Date(Date.now()+60*60*1000).toISOString()})).error,null)
+  const acknowledgeCountDevice=async()=>{const latest=(await person.rpc('get_business_device_snapshot',{p_business_id:reactivationId,p_device_id:countDevice})).data as {revision:number;snapshot:Json};assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:reactivationId,p_device_id:countDevice,p_revision:latest.revision,p_snapshot:latest.snapshot})).error,null)}
+  await acknowledgeCountDevice()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo actualizado',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error,null)
+  const staleDisable=await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo actualizado',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos']})
+  assert.equal(staleDisable.error?.message,'Cambio sensible pendiente: sincroniza estos celulares o decláralos perdidos para excluirlos')
+  await acknowledgeCountDevice()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo actualizado',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos']})).error,null)
+  await acknowledgeCountDevice()
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo actualizado',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error?.message,'Cuenta el inventario físico de cada artículo activo antes de reactivarlo')
+  assert.equal((await person.rpc('record_business_inventory_reactivation_count',{p_business_id:reactivationId,p_item_id:flour.id,p_quantity:275})).error,null)
+  assert.equal((await person.rpc('update_business_setup',{p_business_id:reactivationId,p_name:'Conteo actualizado',p_accent:'menta',p_currency:'USD',p_locale:'en-US',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos','inventario']})).error,null)
+  const counted=await person.rpc('list_business_inventory_items',{p_business_id:reactivationId})
+  assert.equal(counted.data?.find((item)=>item.id===flour.id)?.quantity_on_hand,275,'reactivation sets the physical count and does not replay old sales')
+})

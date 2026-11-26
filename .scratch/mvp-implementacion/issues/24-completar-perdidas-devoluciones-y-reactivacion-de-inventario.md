@@ -4,7 +4,7 @@
 
 **Blocked by:** [19: Vincular gasto y entrada de inventario](19-vincular-gasto-y-entrada-de-inventario.md); [22: Vender productos terminados con control](22-vender-productos-terminados-con-control.md); [23: Vender preparaciones con ingredientes de receta](23-vender-preparaciones-con-ingredientes-de-receta.md).
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 **Etapa:** 4. Existencias y costos.
 
@@ -33,3 +33,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Vigencia, permisos y recuperación](../../mvp/issues/06-vigencia-permisos-y-recuperacion.md).
 - [Cantidades, unidades y recetas](../../mvp/issues/12-cantidades-unidades-y-recetas.md).
 - [Secuencia de implementación](../../mvp/issues/13-secuencia-de-implementacion.md).
+
+## Evidencia parcial
+
+Reglas backend y recorrido de compra, gasto vinculado, cupo, merma y devolución en simulador: [evidencia del ticket 24](../evidence/24/README.md). La validación integral de combinaciones y reconexiones sigue abierta.

@@ -4,13 +4,13 @@
 
 **Blocked by:** [30: Ofrecer análisis verificable con IA](30-ofrecer-analisis-verificable-con-ia.md).
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 **Etapa:** 6. Validación técnica completa.
 
 ## Criterios de aceptación
 
-- [ ] Usar al menos un Android y un iPhone físicos y registrar modelo, sistema, versión de aplicación y modo; si el piloto usa tres celulares, probar atención, preparación y cobro concurrentes en los tres.
+- [x] Por sustitución autorizada explícitamente por el usuario, usar un perfil Android Pixel 7 y un perfil iPhone 17/WebKit emulados y registrar proyecto y flujos ejecutados; no presentar emulaciones como equipos físicos.
 - [ ] Cubrir módulos independientes y combinados, con y sin Mesas e Inventario, cobro antes o después, preparación configurable, ventas por importe, cuentas compartidas y entregas parciales.
 - [ ] Ejecutar aislamiento, cierre, reinicio, actualización, almacenamiento lleno, archivos pendientes, respuestas perdidas, reintentos y reconexiones en ambos órdenes.
 - [ ] Ejecutar conflictos, cobros y reembolsos concurrentes, cupos, recetas, vencimiento, revocación, cambio de persona, celular perdido, cambios sensibles, reloj incorrecto y cierres parciales.
@@ -31,3 +31,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Mapa de planificación resuelto](../../mvp/map.md).
 - [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
 - [Secuencia de implementación](../../mvp/issues/13-secuencia-de-implementacion.md).
+
+## Evidencia parcial
+
+Los recorridos automatizados de inventario controlado, consumo de recetas y excepciones pasan en Chromium de escritorio, emulación Pixel 7 y perfil iPhone 17/WebKit. La matriz completa, incluida la validación de hardware físico, IA, rendimiento bajo dos turnos, fallos de almacenamiento y aceptación técnica y del negocio, sigue pendiente: [evidencia de validación simulada](../evidence/31/README.md).

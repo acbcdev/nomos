@@ -28,6 +28,7 @@ test('reconciles two offline payments against one shared account',async({browser
   await firstPage.getByRole('button',{name:'Preparar turno en este celular'}).click()
   await firstPage.getByLabel(`PIN local de ${email}`).fill('042681')
   await firstPage.getByRole('button',{name:'Guardar PIN'}).click()
+  await expect(firstPage.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
   await firstPage.getByLabel('Entrar con PIN en este celular').fill('042681')
   await firstPage.getByRole('button',{name:'Iniciar sesión local'}).click()
 
@@ -41,6 +42,7 @@ test('reconciles two offline payments against one shared account',async({browser
   await secondPage.getByRole('button',{name:'Preparar turno en este celular'}).click()
   await secondPage.getByLabel(`PIN local de ${email}`).fill('042681')
   await secondPage.getByRole('button',{name:'Guardar PIN'}).click()
+  await expect(secondPage.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
   await secondPage.getByLabel('Entrar con PIN en este celular').fill('042681')
   await secondPage.getByRole('button',{name:'Iniciar sesión local'}).click()
 

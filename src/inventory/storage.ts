@@ -1,7 +1,7 @@
 import Dexie,{type Table} from 'dexie'
 import type { InventoryUnit } from './units'
 
-export type InventoryItemSnapshot={id:string;name:string;item_kind:string;base_unit:InventoryUnit;quantity_on_hand:number;product_id:string|null}
+export type InventoryItemSnapshot={id:string;name:string;item_kind:string;base_unit:InventoryUnit;quantity_on_hand:number;product_id:string|null;active:boolean}
 export type InventoryDraft={operationId:string;businessId:string;deviceId:string;actorId:string;itemId:string;movementKind:'purchase'|'manual_entry';quantity:number|null;unit:InventoryUnit|null;packageCount:number|null;packageContent:number|null;packageUnit:InventoryUnit|null;amount:string|null;recordedAt:string;status:'pending'|'sent'}
 type Snapshot={businessId:string;items:InventoryItemSnapshot[]}
 const db=new Dexie('nomos-inventory')
