@@ -1,0 +1,19 @@
+Fecha: 2026-11-26
+
+Comando:
+pnpm exec playwright test e2e/business-setup.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Resultado observado: 3 passed (33.2s)
+
+Perfiles: Chromium escritorio, Pixel 7 emulado (Chromium) e iPhone 17 emulado (WebKit).
+
+Flujo comprobado en cada perfil:
+- Configuración modular y catálogo con venta por importe.
+- Efectivo exacto, recibo y su reemisión sin nuevo cobro.
+- Reembolso, corrección del efectivo recibido sin movimiento de caja y cancelación vinculada.
+- Venta y reembolso offline con sincronización manual.
+- Movimiento de caja recibido offline con hora dudosa, revisión y motivo.
+- Cierre exacto; la cuenta abierta continúa y se cobra en la caja siguiente.
+
+Las capturas finales están en venta-reembolso-cierre-chromium.png, venta-reembolso-cierre-chromium-mobile.png y venta-reembolso-cierre-webkit-mobile.png.
+
+Límite: este flujo no es una aceptación del negocio ni sustituye los tres turnos supervisados del piloto. Tampoco mide latencia p95 bajo carga equivalente a dos turnos.

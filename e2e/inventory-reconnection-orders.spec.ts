@@ -35,7 +35,7 @@ for(const firstReconnectOrder of ['A→B','B→A'] as const)test(`inventory reco
   try{
     await prepareDevice(firstPage,'Simulador A',true)
     const firstDeviceId=await firstPage.evaluate(()=>localStorage.getItem('nomos-sync-device-id'))
-    await firstPage.goto('/inventario');await firstPage.locator('#inventory-item').selectOption({label:'Harina · saldo 0 g'});await firstPage.getByLabel('Tipo de entrada').selectOption('manual_entry');await firstPage.getByLabel('Cantidad recibida').fill('100');await firstPage.getByLabel('Unidad',{exact:true}).selectOption('g');await firstPage.getByRole('button',{name:'Guardar entrada'}).click();await expect(firstPage.getByText('Ingrediente · 100 g')).toBeVisible()
+    await firstPage.goto('/inventario');await firstPage.locator('#inventory-item').selectOption({label:'Harina · saldo 0 g'});await firstPage.getByLabel('Tipo de entrada').selectOption('manual_entry');const receivedQuantity=firstPage.getByLabel('Cantidad recibida');await receivedQuantity.fill('100');await expect(receivedQuantity).toHaveValue('100');await receivedQuantity.press('Tab');await firstPage.getByLabel('Unidad',{exact:true}).selectOption('g');await firstPage.getByRole('button',{name:'Guardar entrada'}).click();await expect(firstPage.getByText('Ingrediente · 100 g')).toBeVisible()
     second=await browser.newContext({...device,storageState:await first.storageState()});await second.addInitScript((id)=>localStorage.setItem('nomos-sync-device-id',id),randomUUID());secondPage=await second.newPage()
     await prepareDevice(secondPage,'Simulador B')
     await expect.poll(()=>secondPage.evaluate(()=>localStorage.getItem('nomos-sync-device-id'))).not.toBe(firstDeviceId)

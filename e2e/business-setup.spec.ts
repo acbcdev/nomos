@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 test('configura módulos, identidad y un producto con precio consultable', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'La configuración conectada al backend se verifica una vez.')
+  test.setTimeout(120_000)
   await page.goto('/configuracion')
   const account = `nomos-setup-${randomUUID()}@example.test`
   await page.getByLabel('Correo').fill(account)
@@ -22,16 +22,24 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await page.getByRole('button', { name: 'Lavanda', exact: true }).click()
   const tables = page.getByRole('checkbox', { name: /^Mesas/ })
   const expenses = page.getByRole('checkbox', { name: /^Gastos/ })
+  const saveConfiguration = async () => {
+    const response = page.waitForResponse((candidate) => candidate.url().includes('/rpc/update_business_configuration'))
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    expect((await response).ok()).toBe(true)
+    await page.waitForResponse((candidate) => candidate.request().method() === 'GET' && new URL(candidate.url()).pathname.endsWith('/rest/v1/test_businesses'))
+  }
   await tables.check()
   await expenses.check()
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(expenses).toBeChecked()
+  await saveConfiguration()
   await expect(page.getByText('Configuración del negocio guardada. Los celulares deben sincronizar antes de operar con las reglas nuevas.')).toBeVisible()
   await expect(expenses).toBeChecked()
   await expenses.uncheck()
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await saveConfiguration()
   await expect(page.getByText('Configuración del negocio guardada.')).toBeVisible()
   await expenses.check()
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(expenses).toBeChecked()
+  await saveConfiguration()
   await expect(page.getByText('Configuración del negocio guardada.')).toBeVisible()
 
   await page.getByLabel('Producto').fill('Pan de masa madre')
@@ -55,11 +63,19 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await expect(expenses).not.toBeChecked()
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(page.getByRole('status')).toContainText(/Los cambios sensibles esperan sincronización\. Celular de mostrador\./)
-  await page.screenshot({path:'.scratch/mvp-implementacion/evidence/13/cambio-sensible-pendiente.png',fullPage:true})
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({path:'.scratch/mvp-implementacion/evidence/13/cambio-sensible-pendiente.png',fullPage:true})
+  }
   await page.goto('/turno')
-  await page.getByLabel(`PIN local de ${account}`).fill('042681')
+  const setupPin = page.getByLabel(`PIN local de ${account}`)
+  await setupPin.pressSequentially('042681')
+  await expect(setupPin).toHaveValue('042681')
+  await setupPin.press('Tab')
   await page.getByRole('button', { name: 'Guardar PIN' }).click()
-  await page.getByLabel('Entrar con PIN en este celular').fill('042681')
+  const loginPin = page.getByLabel('Entrar con PIN en este celular')
+  await loginPin.pressSequentially('042681')
+  await expect(loginPin).toHaveValue('042681')
+  await loginPin.press('Tab')
   await page.getByRole('button', { name: 'Iniciar sesión local' }).click()
   await expect(page.getByText(`Sesión local: ${account}`)).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('turno-preparado-pin-local.png'), fullPage: true })
@@ -137,7 +153,9 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await page.getByRole('button', { name: 'Cancelar producto cobrado' }).click()
   await expect(page.getByText('Producto cancelado con vínculo al reembolso.')).toBeVisible()
   await expect(page.getByText(/El cliente desistió del producto/)).toBeVisible()
-  await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/10/correccion-reembolso.png', fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/10/correccion-reembolso.png', fullPage: true })
+  }
 
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.context().setOffline(true)
@@ -150,13 +168,17 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await expect(page.getByText(/Recibido \$5\.00 · Cambio \$0\.00/)).toBeVisible()
   await expect(page.getByText('Cobrado · pendiente de sincronizar')).toBeVisible()
   await expect(page.getByText('3 operaciones pendientes de sincronizar')).toBeVisible()
-  await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/09/venta-offline-pendiente.png', fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/09/venta-offline-pendiente.png', fullPage: true })
+  }
   await page.context().setOffline(false)
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click()
   await expect(page.getByText('Sincronización manual terminada. Las operaciones enviadas conservan sus identificadores para reintentos seguros.')).toBeVisible()
   await expect(page.getByText('Cobrado · pendiente de sincronizar')).toHaveCount(0)
   await expect(page.getByText('Cobrado', { exact: true }).last()).toBeVisible()
-  await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/09/venta-sincronizada.png', fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/09/venta-sincronizada.png', fullPage: true })
+  }
   await page.context().setOffline(true)
   await page.getByLabel('Qué se devuelve').selectOption('')
   await page.getByLabel('Motivo del reembolso').fill('Cliente lo devolvió offline')
@@ -210,7 +232,9 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await reviewSection.getByRole('button',{name:'Confirmar hora recibida'}).click()
   await expect(page.getByText('Hora revisada y conservada en el historial.')).toBeVisible()
   await expect(reviewSection).toContainText('operations.review')
-  await page.screenshot({path:'.scratch/mvp-implementacion/evidence/13/hora-revisada.png',fullPage:true})
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({path:'.scratch/mvp-implementacion/evidence/13/hora-revisada.png',fullPage:true})
+  }
   await page.getByLabel('Dirección del movimiento').selectOption('out')
   await page.getByLabel('Importe (USD)').fill('1.00')
   await page.getByLabel('Concepto').fill('Retirar cambio')
@@ -233,5 +257,8 @@ test('configura módulos, identidad y un producto con precio consultable', async
   await expect(page.getByText('Pan de masa madre · Entregado')).toBeVisible()
   await page.getByRole('button', { name: 'Cobrar cuenta completa' }).click()
   await expect(page.getByRole('heading', { name: 'Esperado $3.00' })).toBeVisible()
-  await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/11/cierre-con-movimientos.png', fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await page.screenshot({ path: '.scratch/mvp-implementacion/evidence/11/cierre-con-movimientos.png', fullPage: true })
+  }
+  await page.screenshot({ path: `.scratch/mvp-implementacion/evidence/31/venta-reembolso-cierre-${testInfo.project.name}.png`, fullPage: true })
 })
