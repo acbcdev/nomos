@@ -96,7 +96,7 @@ export function Expenses(){
       const minor=parseMinorUnits(amount,currencyScale(business.currency,business.locale),separator)
       if(minor===null||minor<=0n)throw new Error('Escribe un importe válido mayor que cero.')
       if(payFromCash&&(!cashRegisterId||!authorization.authorizedUsers.find((person)=>person.id===actorId)?.permissions['cash.collect']))throw new Error('Caja cerrada o sin permiso para registrar la salida.')
-      const draft:ExpenseDraft={operationId:crypto.randomUUID(),businessId:business.id,deviceId:authorization.deviceId,actorId,amount:minor.toString(),description:description.trim(),recordedAt:new Date().toISOString(),receipt:file,cashRegisterId:payFromCash?cashRegisterId:null,cashOperationId:payFromCash?crypto.randomUUID():null,status:'pending'}
+      const draft:ExpenseDraft={operationId:crypto.randomUUID(),businessId:business.id,deviceId:authorization.deviceId,actorId,amount:minor.toString(),description:description.trim(),recordedAt:new Date().toISOString(),receipt:file?{name:file.name,type:file.type,size:file.size,data:await file.arrayBuffer()}:null,cashRegisterId:payFromCash?cashRegisterId:null,cashOperationId:payFromCash?crypto.randomUUID():null,status:'pending'}
       await expenseStorage.put(draft);setDrafts(await expenseStorage.list(business.id));setAmount('');setDescription('');setFile(null)
       if(online){await syncDraft(draft);setNotice('Gasto registrado.')}else setNotice('Gasto guardado en este celular. Pendiente de sincronizar.')
     }catch(cause){setError(errorText(cause))}finally{setWorking(false)}
@@ -104,8 +104,9 @@ export function Expenses(){
 
   async function syncDraft(draft:ExpenseDraft){
     if(!client)return
-    const path=draft.receipt?`${draft.businessId}/${draft.operationId}`:null
-    if(draft.receipt){const upload=await client.storage.from('business-files').upload(path!,draft.receipt,{upsert:true});if(upload.error)throw upload.error}
+    const receipt=draft.receipt instanceof Blob?draft.receipt:draft.receipt?new Blob([draft.receipt.data],{type:draft.receipt.type}):null
+    const path=receipt?`${draft.businessId}/${draft.operationId}`:null
+    if(receipt){const upload=await client.storage.from('business-files').upload(path!,receipt,{upsert:true});if(upload.error)throw upload.error}
     const result=await client.rpc('create_business_expense',{p_operation_id:draft.operationId,p_business_id:draft.businessId,p_device_id:draft.deviceId,p_actor_id:draft.actorId,p_amount:draft.amount,p_description:draft.description,p_receipt_path:path,p_recorded_at:draft.recordedAt,p_register_id:draft.cashRegisterId,p_cash_operation_id:draft.cashOperationId})
     if(result.error)throw result.error
     await expenseStorage.put({...draft,receipt:null,status:'sent'});if(business)setDrafts(await expenseStorage.list(business.id));await load()

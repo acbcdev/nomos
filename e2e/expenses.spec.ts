@@ -2,7 +2,6 @@ import { expect,test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 test('saves an expense and receipt offline, reopens it, then syncs once',async({page,context},testInfo)=>{
-  test.skip(testInfo.project.name!=='chromium','El flujo de archivos se comprueba una vez con Chromium.')
   const email=`nomos-expense-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
   await page.goto('/configuracion')
   await page.getByLabel('Correo').fill(email);await page.getByLabel('Contraseña').fill(password);await page.getByRole('button',{name:'Crear cuenta'}).click()
@@ -19,5 +18,5 @@ test('saves an expense and receipt offline, reopens it, then syncs once',async({
   await context.setOffline(false);await page.reload();await expect(page.getByText('Harina')).toBeVisible();await expect(page.getByText(/Comprobante guardado localmente/)).toBeVisible()
   await page.getByRole('button',{name:'Sincronizar ahora'}).click();await expect(page.getByText('Sincronización manual terminada.')).toBeVisible()
   await expect(page.getByRole('heading',{name:'Historial sincronizado'})).toBeVisible();await expect(page.getByText('Harina')).toBeVisible()
-  await page.screenshot({path:'.scratch/mvp-implementacion/evidence/17/gastos-sincronizados-simulador.png',fullPage:true})
+  if(testInfo.project.name==='chromium') await page.screenshot({path:'.scratch/mvp-implementacion/evidence/17/gastos-sincronizados-simulador.png',fullPage:true})
 })

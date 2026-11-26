@@ -2,7 +2,6 @@ import { expect,test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 test('records a purchase by explicit package content without enabling Pedidos',async({page,context},testInfo)=>{
-  test.skip(testInfo.project.name!=='chromium','La ruta de inventario conectada se comprueba una vez con Chromium.')
   const email=`nomos-inventory-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
   await page.goto('/configuracion');await page.getByLabel('Correo').fill(email);await page.getByLabel('Contraseña').fill(password);await page.getByRole('button',{name:'Crear cuenta'}).click()
   await page.getByLabel('Nombre del negocio').fill('Inventario modular');await page.getByRole('button',{name:'Crear negocio'}).click()
@@ -20,5 +19,5 @@ test('records a purchase by explicit package content without enabling Pedidos',a
   await page.goto('/inventario')
   await page.reload();await expect(page.getByText('2 paquete(s) · Pendiente de sincronizar')).toBeVisible();await page.getByRole('button',{name:'Sincronizar ahora'}).click();await expect(page.getByText('Sincronización manual terminada. Hay compras sin contenido conocido; no se inventó cantidad ni costo unitario.')).toBeVisible()
   await expect(page.getByText('Ingrediente · 2000 g')).toBeVisible()
-  await page.screenshot({path:'.scratch/mvp-implementacion/evidence/18/compra-con-contenido-explicito.png',fullPage:true})
+  if(testInfo.project.name==='chromium') await page.screenshot({path:'.scratch/mvp-implementacion/evidence/18/compra-con-contenido-explicito.png',fullPage:true})
 })

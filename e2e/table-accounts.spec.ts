@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 test('abre varias cuentas en una mesa y sincroniza una separación offline',async({page},testInfo)=>{
-  test.skip(testInfo.project.name!=='chromium','El backend conectado se recorre una vez con el simulador Chromium.')
   const email=`nomos-tables-${randomUUID()}@example.test`
   const password=`Local-${randomUUID()}!`
 
@@ -77,7 +76,7 @@ test('abre varias cuentas en una mesa y sincroniza una separación offline',asyn
   await page.getByRole('button',{name:'Sincronizar ahora'}).click()
   await expect(page.getByText('Sincronización manual terminada. Las operaciones enviadas conservan sus identificadores para reintentos seguros.')).toBeVisible()
   await expect(page.getByText(/Ana → Luis · \$6\.66 · Registrado/)).toBeVisible()
-  await page.screenshot({path:'.scratch/mvp-implementacion/evidence/14/separacion-de-cuentas-simulador.png',fullPage:true})
+  if(testInfo.project.name==='chromium') await page.screenshot({path:'.scratch/mvp-implementacion/evidence/14/separacion-de-cuentas-simulador.png',fullPage:true})
 
   await page.getByLabel('Nombre de la cuenta').fill('Ana')
   await page.getByRole('button',{name:/Ana · Mesa 1 · \$0\.00/}).click()

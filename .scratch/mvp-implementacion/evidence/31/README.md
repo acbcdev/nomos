@@ -15,7 +15,7 @@
 | Operación offline posterior a revocación, revisada y aceptada para sincronizar | Pasó | Pasó | Pasó |
 | Venta integral, recibo, reembolso, corrección, revisión de reloj y cierre | Pasó | Pasó | Pasó |
 
-La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 23 pruebas unitarias, build y E2E: 65 pasaron y 13 se omitieron por estar limitadas a Chromium de escritorio. La cobertura de mesa compartida, preparación parcial y consumo de receta se estabilizó comprobando los valores escritos y esperando confirmaciones antes de continuar. Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
+La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 25 pruebas unitarias, build y E2E: 77 pasaron y 1 se omitió por la matriz configurada. Se ampliaron seis recorridos de negocio —Gastos y adjuntos, Inventario, Notas, costos de receta, cuentas de mesa y vínculo gasto/compra— a Chromium de escritorio, Pixel 7 emulado (Chromium móvil) y iPhone 17 emulado (WebKit móvil). Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
 
 Evidencia de recorridos: [ticket 22](../22/README.md), [ticket 23](../23/README.md) y [ticket 24](../24/README.md).
 
@@ -26,6 +26,8 @@ La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en 
 La conciliación de dos cobros físicos, los reembolsos duplicados, la operación posterior a revocación y el cierre incompleto por celular perdido pasaron en los tres perfiles ([comandos y resultados](conflictos-pago-reembolso.txt)). Las capturas separan cada perfil para cobros, revocación, cierre pendiente y resolución del reembolso duplicado.
 
 El flujo integral de venta por controles también pasó en los tres perfiles: configuración, efectivo exacto, recibo, corrección, reembolso, venta offline, movimiento de caja con hora dudosa y revisión, cierre, cuenta que continúa al siguiente turno y cobro posterior ([comando y resultados](flujo-integral-venta-cierre.txt)). Las capturas finales separan los perfiles.
+
+El recorrido de Gastos con comprobante pendiente pasó en los tres perfiles. La ampliación encontró que WebKit fallaba al persistir este `Blob` en IndexedDB; los adjuntos ahora se guardan como metadatos y bytes `ArrayBuffer`, y se reconstruyen al sincronizar. La prueba verifica que sobreviven una recarga offline y la posterior carga privada. Los borradores `Blob` ya existentes conservan compatibilidad de sincronización.
 
 La cobertura de módulos incluye ejecución independiente de Inventario sin Pedidos (`e2e/inventory.spec.ts`) y de Notas sin Pedidos, Gastos o Inventario (`e2e/notes.spec.ts`); Pedidos sin Mesas ni Inventario (`sells takeout without a preparation queue`, en `e2e/service-movements.spec.ts`); Pedidos + Mesas sin Inventario (`e2e/table-accounts.spec.ts`); Pedidos + Inventario sin Mesas (`e2e/controlled-inventory.spec.ts`); y los cinco módulos juntos en la reconexión anterior. Ventas por importe, cobros, recibos, reembolsos y cierres están en `e2e/business-setup.spec.ts`, cuentas compartidas en `e2e/table-accounts.spec.ts` y entregas parciales en `e2e/service-movements.spec.ts`. La prueba integral de venta pasó en los tres perfiles. Esto completa el criterio de cobertura de módulos y modalidades; no completa la matriz de conflictos, rendimiento ni aceptación.
 
