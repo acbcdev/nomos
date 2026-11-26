@@ -1,13 +1,28 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
-test('reconciles two offline payments against one shared account',async({browser},testInfo)=>{
-  test.skip(testInfo.project.name!=='chromium','El flujo conectado se recorre una vez con el simulador Chromium.')
+async function enterLocalPin(page:Page,email:string){
+  const setup = page.getByLabel(`PIN local de ${email}`)
+  await setup.pressSequentially('042681')
+  await expect(setup).toHaveValue('042681')
+  await setup.press('Tab')
+  await page.getByRole('button', { name: 'Guardar PIN' }).click()
+  await expect(page.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
+  const login = page.getByLabel('Entrar con PIN en este celular')
+  await login.pressSequentially('042681')
+  await expect(login).toHaveValue('042681')
+  await login.press('Tab')
+  await page.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible()
+}
+
+test('reconciles two offline payments against one shared account', async ({ browser }, testInfo) => {
   test.setTimeout(60_000)
-  const first=await browser.newContext()
-  const firstPage=await first.newPage()
-  const email=`nomos-payment-conflict-${randomUUID()}@example.test`
-  const password=`Local-${randomUUID()}!`
+  const device = testInfo.project.name === 'chromium-mobile' ? devices['Pixel 7'] : testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : {}
+  const first = await browser.newContext(device)
+  const firstPage = await first.newPage()
+  const email = `nomos-payment-conflict-${randomUUID()}@example.test`
+  const password = `Local-${randomUUID()}!`
   await firstPage.goto('/configuracion')
   await firstPage.getByLabel('Correo').fill(email)
   await firstPage.getByLabel('Contraseña').fill(password)
@@ -18,7 +33,7 @@ test('reconciles two offline payments against one shared account',async({browser
   await firstPage.getByLabel('Moneda de operación').selectOption('USD')
   await firstPage.getByLabel('Formato regional').selectOption('en-US')
   await firstPage.getByLabel('Forma de registrar el efectivo').selectOption('exact')
-  await firstPage.getByRole('button',{name:'Guardar cambios'}).click()
+  await firstPage.getByRole('button', { name: 'Guardar cambios' }).click()
   await firstPage.getByLabel('Producto').fill('Café')
   await firstPage.getByLabel('Precio de venta (USD)').fill('1.00')
   await firstPage.getByLabel('Cómo se vende').selectOption('quantity')
@@ -26,13 +41,10 @@ test('reconciles two offline payments against one shared account',async({browser
   await firstPage.goto('/turno')
   await firstPage.getByLabel('Nombre de este celular').fill('Simulador A')
   await firstPage.getByRole('button',{name:'Preparar turno en este celular'}).click()
-  await firstPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await firstPage.getByRole('button',{name:'Guardar PIN'}).click()
-  await expect(firstPage.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
-  await firstPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await firstPage.getByRole('button',{name:'Iniciar sesión local'}).click()
+  await expect(firstPage.getByText('Turno preparado. Se guardó la configuración recibida para este celular.')).toBeVisible()
+  await enterLocalPin(firstPage,email)
 
-  const second=await browser.newContext()
+  const second=await browser.newContext(device)
   const secondPage=await second.newPage()
   await secondPage.goto('/turno')
   await secondPage.getByLabel('Correo').fill(email)
@@ -40,11 +52,8 @@ test('reconciles two offline payments against one shared account',async({browser
   await secondPage.getByRole('button',{name:'Iniciar sesión'}).click()
   await secondPage.getByLabel('Nombre de este celular').fill('Simulador B')
   await secondPage.getByRole('button',{name:'Preparar turno en este celular'}).click()
-  await secondPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await secondPage.getByRole('button',{name:'Guardar PIN'}).click()
-  await expect(secondPage.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
-  await secondPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await secondPage.getByRole('button',{name:'Iniciar sesión local'}).click()
+  await expect(secondPage.getByText('Turno preparado. Se guardó la configuración recibida para este celular.')).toBeVisible()
+  await enterLocalPin(secondPage,email)
 
   await firstPage.goto('/ventas')
   await firstPage.getByLabel('Fondo inicial (USD)').fill('0.00')
@@ -74,7 +83,7 @@ test('reconciles two offline payments against one shared account',async({browser
   await secondPage.getByRole('button',{name:'Se recibió dos veces'}).click()
   await expect(secondPage.getByText('El segundo cobro físico quedó registrado como entrada de caja.')).toBeVisible()
   await expect(secondPage.getByRole('heading',{name:'Esperado $2.00'})).toBeVisible()
-  await secondPage.screenshot({path:'.scratch/mvp-implementacion/evidence/16/conciliacion-de-dos-cobros-simuladores.png',fullPage:true})
+  await secondPage.screenshot({path:`.scratch/mvp-implementacion/evidence/31/dos-cobros-fisicos-${testInfo.project.name}.png`,fullPage:true})
   await first.close()
   await second.close()
 })

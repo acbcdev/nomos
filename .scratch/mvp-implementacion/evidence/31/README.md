@@ -10,6 +10,9 @@
 | Permiso, compra vinculada, sobrante contado, merma y devolución física | Pasó | Pasó | Pasó |
 | Flujo integrado iniciado tras reconectar A→B | Pasó | Pasó | Pasó |
 | Flujo integrado iniciado tras reconectar B→A | Pasó | Pasó | Pasó |
+| Dos cobros offline contra cuenta compartida y conciliación como dos movimientos físicos | Pasó | Pasó | Pasó |
+| Reembolsos offline duplicados, revisión y cierre incompleto por celular perdido | Pasó | Pasó | Pasó |
+| Operación offline posterior a revocación, revisada y aceptada para sincronizar | Pasó | Pasó | Pasó |
 
 Ejecución completa más reciente: `pnpm check` pasó lint (con advertencias), typecheck, 23 pruebas unitarias, build y E2E con un worker — 52 pasaron y 23 se omitieron según la matriz de proyectos. `pnpm test:backend` pasó 19/19. La matriz focalizada de reconexión ejecutó seis escenarios, ambos órdenes en cada perfil: `pnpm exec playwright test e2e/inventory-reconnection-orders.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1` — 6/6 pasaron.
 
@@ -19,6 +22,8 @@ Cobertura complementaria de modalidades: cobro antes/después y preparación act
 
 La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en ambos órdenes de reconexión y los tres perfiles ([resultado](reconexion-mesas-inventario.txt)). Las seis capturas separan cada orden y perfil.
 
+La conciliación de dos cobros físicos, los reembolsos duplicados, la operación posterior a revocación y el cierre incompleto por celular perdido pasaron en los tres perfiles ([comandos y resultados](conflictos-pago-reembolso.txt)). Las capturas separan cada perfil para cobros, revocación, cierre pendiente y resolución del reembolso duplicado.
+
 La cobertura de módulos incluye ejecución independiente de Inventario sin Pedidos (`e2e/inventory.spec.ts`) y de Notas sin Pedidos, Gastos o Inventario (`e2e/notes.spec.ts`); Pedidos sin Mesas ni Inventario (`sells takeout without a preparation queue`, en `e2e/service-movements.spec.ts`); Pedidos + Mesas sin Inventario (`e2e/table-accounts.spec.ts`); Pedidos + Inventario sin Mesas (`e2e/controlled-inventory.spec.ts`); y los cinco módulos juntos en la reconexión anterior. Ventas por importe están en `e2e/business-setup.spec.ts`, cuentas compartidas en `e2e/table-accounts.spec.ts` y entregas parciales en `e2e/service-movements.spec.ts`. La suite completa más reciente registrada arriba cubrió los recorridos previos; los dos recorridos nuevos de este ticket pasaron en los tres perfiles. Esto completa el criterio de cobertura de módulos y modalidades; no completa la matriz de conflictos, rendimiento ni aceptación.
 
 ## Límites y pendientes
@@ -27,7 +32,7 @@ La cobertura de módulos incluye ejecución independiente de Inventario sin Pedi
 - Hay cobertura automatizada complementaria de tickets anteriores, pero no equivale a la matriz integrada completa de este ticket:
   - [Sincronización](../../issues/05-construir-el-recorrido-minimo-de-sincronizacion.md) cubre fallos de envío y recepción, pérdida simulada de respuesta tras guardar, reintento manual, archivos pendientes y autorización vencida. Véase `e2e/sync.spec.ts`.
   - [Persistencia local](../../evidence/03/README.md) cubre reapertura, reinicio de Chromium, actualización de la PWA, un error de escritura de IndexedDB y recuperación posterior. Véanse `e2e/local.spec.ts`, `e2e/local-update.spec.ts` y `src/local/storage.test.ts`.
-  - `e2e/account-payment-conflicts.spec.ts`, `e2e/refund-review.spec.ts` y `backend/isolation.test.ts` cubren conflictos de pagos/reembolsos, revisión de dos movimientos físicos y cierre incompleto por celular perdido. No prueban todas las combinaciones ni todas las simultaneidades del criterio.
+  - `e2e/account-payment-conflicts.spec.ts`, `e2e/refund-review.spec.ts` y `e2e/unverified-operations.spec.ts` cubren en Chromium escritorio, Pixel 7 emulado y iPhone 17/WebKit emulado dos cobros físicos en aislamiento, reembolsos duplicados, operaciones posteriores a revocación, revisión de dos movimientos físicos y cierre incompleto por celular perdido ([resultado](conflictos-pago-reembolso.txt)). `backend/isolation.test.ts` agrega cobertura de aislamiento del backend. No prueban todas las combinaciones ni todos los puntos del criterio de conflictos.
   - Los tickets [09](../../evidence/09/README.md), [22](../22/README.md), [23](../23/README.md) y [24](../24/README.md) aportan recorridos de venta, cuentas, entregas parciales, inventario y recetas, algunos con módulos desactivados. No cubren la matriz completa de combinaciones independientes y combinadas.
   - `e2e/service-movements.spec.ts` prueba ambas modalidades de cobro y la preparación con seguimiento activado y desactivado en los tres perfiles ([resultado](cobro-configurado.txt)).
   - `e2e/inventory-reconnection-orders.spec.ts` combina los cinco módulos y ejercita ambos órdenes de reconexión en los tres perfiles ([resultado](reconexion-mesas-inventario.txt)).

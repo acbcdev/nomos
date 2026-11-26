@@ -1,9 +1,25 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
+async function enterLocalPin(page: Page, email: string) {
+  const setup = page.getByLabel(`PIN local de ${email}`)
+  await setup.pressSequentially('042681')
+  await expect(setup).toHaveValue('042681')
+  await setup.press('Tab')
+  await page.getByRole('button', { name: 'Guardar PIN' }).click()
+  await expect(page.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
+  const login = page.getByLabel('Entrar con PIN en este celular')
+  await login.pressSequentially('042681')
+  await expect(login).toHaveValue('042681')
+  await login.press('Tab')
+  await page.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible()
+}
+
 test('concilia reembolsos offline y deja incompleto el cierre por celular perdido', async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'El flujo conectado con backend se verifica en Chromium.')
-  const first = await browser.newContext()
+  test.setTimeout(120_000)
+  const device = testInfo.project.name === 'chromium-mobile' ? devices['Pixel 7'] : testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : {}
+  const first = await browser.newContext(device)
   const firstPage = await first.newPage()
   const email = `nomos-refund-review-${randomUUID()}@example.test`
   const password = `Local-${randomUUID()}!`
@@ -25,12 +41,9 @@ test('concilia reembolsos offline y deja incompleto el cierre por celular perdid
   await firstPage.getByLabel('Nombre de este celular').fill('Mostrador A')
   await firstPage.getByRole('button', { name: 'Preparar turno en este celular' }).click()
   await expect(firstPage.getByText('Turno preparado.')).toBeVisible()
-  await firstPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await firstPage.getByRole('button', { name: 'Guardar PIN' }).click()
-  await firstPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await firstPage.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await enterLocalPin(firstPage, email)
 
-  const second = await browser.newContext()
+  const second = await browser.newContext(device)
   const secondPage = await second.newPage()
   await secondPage.goto('/turno')
   await secondPage.getByLabel('Correo').fill(email)
@@ -39,10 +52,7 @@ test('concilia reembolsos offline y deja incompleto el cierre por celular perdid
   await secondPage.getByLabel('Nombre de este celular').fill('Mostrador B')
   await secondPage.getByRole('button', { name: 'Preparar turno en este celular' }).click()
   await expect(secondPage.getByText('Turno preparado.')).toBeVisible()
-  await secondPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await secondPage.getByRole('button', { name: 'Guardar PIN' }).click()
-  await secondPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await secondPage.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await enterLocalPin(secondPage, email)
 
   await firstPage.goto('/ventas')
   await firstPage.getByLabel('Fondo inicial (COP)').fill('10000')
@@ -106,11 +116,17 @@ test('concilia reembolsos offline y deja incompleto el cierre por celular perdid
   await firstPage.getByLabel('Efectivo contado (COP)').fill('19999')
   await firstPage.getByRole('button', { name: 'Cerrar caja' }).click()
   await expect(firstPage.getByRole('heading', { name: 'Cierres incompletos por celular perdido' })).toBeVisible()
-  await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/cierre-pendiente-celular-perdido.png', fullPage: true })
+  await firstPage.screenshot({ path: `.scratch/mvp-implementacion/evidence/31/cierre-pendiente-celular-perdido-${testInfo.project.name}.png`, fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/cierre-pendiente-celular-perdido.png', fullPage: true })
+  }
   await firstPage.getByRole('textbox', { name: 'Motivo de declarar irrecuperables las operaciones' }).fill('No se recuperó el celular y el archivo permanece fuera del negocio.')
   await firstPage.getByRole('button', { name: 'Declarar operaciones irrecuperables' }).click()
   await expect(firstPage.getByText('El cierre quedó resuelto como irrecuperable con motivo e historial. No se reconstruyeron operaciones ausentes.')).toBeVisible()
-  await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/revision-reembolso-duplicado.png', fullPage: true })
+  await firstPage.screenshot({ path: `.scratch/mvp-implementacion/evidence/31/reembolso-duplicado-resuelto-${testInfo.project.name}.png`, fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/revision-reembolso-duplicado.png', fullPage: true })
+  }
   await first.close()
   await second.close()
 })

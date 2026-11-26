@@ -1,10 +1,25 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
+async function enterLocalPin(page: Page, email: string) {
+  const setup = page.getByLabel(`PIN local de ${email}`)
+  await setup.pressSequentially('042681')
+  await expect(setup).toHaveValue('042681')
+  await setup.press('Tab')
+  await page.getByRole('button', { name: 'Guardar PIN' }).click()
+  await expect(page.getByText('PIN guardado solo en este celular. Se almacenó un verificador, no el PIN.')).toBeVisible()
+  const login = page.getByLabel('Entrar con PIN en este celular')
+  await login.pressSequentially('042681')
+  await expect(login).toHaveValue('042681')
+  await login.press('Tab')
+  await page.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible()
+}
+
 test('pone una cuenta posterior a la revocación en Por revisar', async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'El flujo conectado con backend se verifica una vez.')
-  test.setTimeout(60_000)
-  const first = await browser.newContext()
+  test.setTimeout(120_000)
+  const deviceProfile = testInfo.project.name === 'chromium-mobile' ? devices['Pixel 7'] : testInfo.project.name === 'webkit-mobile' ? devices['iPhone 17'] : {}
+  const first = await browser.newContext(deviceProfile)
   const firstPage = await first.newPage()
   const email = `nomos-unverified-${randomUUID()}@example.test`
   const password = `Local-${randomUUID()}!`
@@ -23,12 +38,9 @@ test('pone una cuenta posterior a la revocación en Por revisar', async ({ brows
   await firstPage.getByLabel('Nombre de este celular').fill('Caja principal')
   await firstPage.getByRole('button', { name: 'Preparar turno en este celular' }).click()
   await expect(firstPage.getByText('Turno preparado.')).toBeVisible()
-  await firstPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await firstPage.getByRole('button', { name: 'Guardar PIN' }).click()
-  await firstPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await firstPage.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await enterLocalPin(firstPage, email)
 
-  const second = await browser.newContext()
+  const second = await browser.newContext(deviceProfile)
   const secondPage = await second.newPage()
   await secondPage.goto('/turno')
   await secondPage.getByLabel('Correo').fill(email)
@@ -37,10 +49,7 @@ test('pone una cuenta posterior a la revocación en Por revisar', async ({ brows
   await secondPage.getByLabel('Nombre de este celular').fill('Caja auxiliar')
   await secondPage.getByRole('button', { name: 'Preparar turno en este celular' }).click()
   await expect(secondPage.getByText('Turno preparado.')).toBeVisible()
-  await secondPage.getByLabel(`PIN local de ${email}`).fill('042681')
-  await secondPage.getByRole('button', { name: 'Guardar PIN' }).click()
-  await secondPage.getByLabel('Entrar con PIN en este celular').fill('042681')
-  await secondPage.getByRole('button', { name: 'Iniciar sesión local' }).click()
+  await enterLocalPin(secondPage, email)
 
   await firstPage.goto('/ventas')
   await firstPage.getByLabel('Fondo inicial (COP)').fill('5000')
@@ -73,7 +82,10 @@ test('pone una cuenta posterior a la revocación en Por revisar', async ({ brows
   await operation.getByLabel('Motivo').fill('La persona confirmó que creó la cuenta después de la revocación')
   await operation.getByRole('button', { name: 'Aceptar para sincronizar' }).click()
   await expect(firstPage.getByText('Operación aceptada; el celular original debe sincronizarla para aplicarla.')).toBeVisible()
-  await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/operacion-revocada-aceptada.png', fullPage: true })
+  await firstPage.screenshot({ path: `.scratch/mvp-implementacion/evidence/31/operacion-revocada-aceptada-${testInfo.project.name}.png`, fullPage: true })
+  if (testInfo.project.name === 'chromium') {
+    await firstPage.screenshot({ path: '.scratch/mvp-implementacion/evidence/12/operacion-revocada-aceptada.png', fullPage: true })
+  }
 
   await first.close()
   await second.close()

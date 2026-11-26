@@ -1,0 +1,24 @@
+Fecha: 2026-11-26
+
+Escenarios ampliados a la matriz de navegadores autorizada:
+- Dos cobros offline contra una cuenta compartida, conciliados como dos movimientos físicos y reflejados en caja.
+- Dos reembolsos offline para la misma venta, revisión y exclusión del duplicado.
+- Movimiento pendiente en celular perdido, cierre incompleto y resolución explícita como irrecuperable.
+
+Comando 1:
+pnpm exec playwright test e2e/account-payment-conflicts.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Resultado: 3 passed (22.1s)
+
+Comando 2:
+pnpm exec playwright test e2e/refund-review.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Resultado: 3 passed (29.3s)
+
+Perfiles: Chromium escritorio, Pixel 7 emulado (Chromium) e iPhone 17 emulado (WebKit). Las capturas del ticket 31 distinguen cada perfil. No representan pruebas en dispositivos físicos.
+
+Alcance limitado: esto agrega evidencia UI en tres perfiles para pagos, reembolsos y pérdida de celular. No cubre todos los elementos del criterio de conflictos del ticket 31, ni mediciones físicas de almacenamiento/rendimiento, IA o aceptación.
+
+Comando 3:
+pnpm exec playwright test e2e/unverified-operations.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Resultado: 3 passed (21.4s)
+
+Escenario adicional: un celular autorizado continúa offline después de revocarse; al sincronizar, su operación queda en Por revisar y una persona autorizada puede aceptarla con motivo.
