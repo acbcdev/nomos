@@ -3,6 +3,7 @@ import Dexie, { type Table } from 'dexie'
 export type LocalDeviceAuthorization = {
   businessId: string
   deviceId: string
+  authorizationId?: string
   name: string
   expiresAt: number
   configurationRevision?: number

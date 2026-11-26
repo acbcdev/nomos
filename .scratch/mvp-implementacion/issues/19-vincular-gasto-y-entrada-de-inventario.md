@@ -4,7 +4,7 @@
 
 **Blocked by:** [17: Registrar gastos con comprobantes manuales](17-registrar-gastos-con-comprobantes-manuales.md); [18: Registrar compras y existencias independientes](18-registrar-compras-y-existencias-independientes.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 4. Existencias y costos.
 
@@ -27,3 +27,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Módulos y dependencias](../../mvp/issues/01-modulos-y-dependencias.md).
 - [Cobros, recibos y cierre](../../mvp/issues/04-cobros-recibos-y-cierre.md).
 - [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
+
+## Answer
+
+Gastos e Inventario pueden vincular registros ya existentes desde cualquiera de sus interfaces. El backend exige ambos permisos y módulos, conserva vínculo uno a uno, rechaza mezclar registros de otro negocio y trata un reintento como el mismo enlace. El vínculo no crea gastos, existencias ni salidas de caja. Pruebas backend y simulador: [evidencia del ticket 19](../evidence/19/README.md).

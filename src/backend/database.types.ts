@@ -17,9 +17,9 @@ export type Database = {
         }]
       }
       test_businesses: {
-        Row: { accent: string; cash_entry_mode: 'exact' | 'received'; configuration_revision: number; counter_payment_timing: 'before_service' | 'after_service'; takeout_payment_timing: 'before_service' | 'after_service'; refund_mode:'disabled'|'total_only'|'total_and_items'; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
-        Insert: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
-        Update: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service'; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Row: { accent: string; cash_entry_mode: 'exact' | 'received'; configuration_revision: number; counter_payment_timing: 'before_service' | 'after_service'; takeout_payment_timing: 'before_service' | 'after_service'; counter_service_tracking:boolean;takeout_service_tracking:boolean;refund_mode:'disabled'|'total_only'|'total_and_items'; created_by: string; currency: string; enabled_modules: string[]; first_amount_at: string | null; id: string; locale: string; name: string; offline_hard_limit_hours: number; offline_margin_hours: number; operational_day_start: string; time_zone: string }
+        Insert: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service';counter_service_tracking?:boolean;takeout_service_tracking?:boolean; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
+        Update: { accent?: string; cash_entry_mode?: 'exact' | 'received'; configuration_revision?: number; counter_payment_timing?: 'before_service' | 'after_service'; takeout_payment_timing?: 'before_service' | 'after_service';counter_service_tracking?:boolean;takeout_service_tracking?:boolean; refund_mode?:'disabled'|'total_only'|'total_and_items'; created_by?: string; currency?: string; enabled_modules?: string[]; first_amount_at?: string | null; id?: string; locale?: string; name?: string; offline_hard_limit_hours?: number; offline_margin_hours?: number; operational_day_start?: string; time_zone?: string }
         Relationships: []
       }
       test_operations: {
@@ -64,6 +64,18 @@ export type Database = {
         Update: { acknowledged_at?: string | null; authorization_snapshot?: Json; authorized_user_ids?: string[]; business_id?: string; device_id?: string; expires_at?: string; id?: string; lost_reason?: string | null; name?: string; prepared_at?: string; prepared_by?: string; revoked_at?: string | null; status?: string; synced_revision?: number; turn_ends_at?: string }
         Relationships: []
       }
+      business_unverified_operations: {
+        Row: { business_id: string; operation_id: string; device_id: string; actor_id: string; source: string; payload: Json; recorded_at: string; received_at: string; status: string; reviewed_by: string | null; reviewed_at: string | null; review_reason: string | null }
+        Insert: { business_id: string; operation_id: string; device_id: string; actor_id: string; source: string; payload: Json; recorded_at: string; received_at?: string; status?: string; reviewed_by?: string | null; reviewed_at?: string | null; review_reason?: string | null }
+        Update: { business_id?: string; operation_id?: string; device_id?: string; actor_id?: string; source?: string; payload?: Json; recorded_at?: string; received_at?: string; status?: string; reviewed_by?: string | null; reviewed_at?: string | null; review_reason?: string | null }
+        Relationships: []
+      }
+      business_unverified_operation_history: {
+        Row: { id: string; business_id: string; operation_id: string; source: string; decision: string; reason: string; reviewed_by: string; permission: string; reviewed_at: string }
+        Insert: { id?: string; business_id: string; operation_id: string; source: string; decision: string; reason: string; reviewed_by: string; permission: string; reviewed_at?: string }
+        Update: { id?: string; business_id?: string; operation_id?: string; source?: string; decision?: string; reason?: string; reviewed_by?: string; permission?: string; reviewed_at?: string }
+        Relationships: []
+      }
       business_cash_registers: {
         Row: { business_id: string; closed_at: string | null; closed_by:string|null; closing_operation_id:string|null; expected_amount_minor_units:string|null; counted_amount_minor_units:string|null; difference_minor_units:string|null; review_status:string; unresolved_device_ids:string[]; closure_review_reason:string|null; id: string; opened_at: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status: string }
         Insert: { business_id: string; closed_at?: string | null; closed_by?:string|null; closing_operation_id?:string|null; expected_amount_minor_units?:string|null; counted_amount_minor_units?:string|null; difference_minor_units?:string|null; review_status?:string; unresolved_device_ids?:string[]; closure_review_reason?:string|null; id?: string; opened_at?: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status?: string }
@@ -71,16 +83,34 @@ export type Database = {
         Relationships: []
       }
       business_accounts: {
-        Row: { business_id: string; cancellation_operation_id: string | null; cancellation_reason: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open: 'before_service' | 'after_service'; created_at: string; created_by: string; id: string; linked_from: string | null; name: string; opening_operation_id: string; paid_at: string | null; register_id: string; service_mode: string; service_status: string; status: string }
-        Insert: { business_id: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service'; created_at?: string; created_by: string; id?: string; linked_from?: string | null; name: string; opening_operation_id: string; paid_at?: string | null; register_id: string; service_mode: string; service_status?: string; status?: string }
-        Update: { business_id?: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open?: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service'; created_at?: string; created_by?: string; id?: string; linked_from?: string | null; name?: string; opening_operation_id?: string; paid_at?: string | null; register_id?: string; service_mode?: string; service_status?: string; status?: string }
+        Row: { business_id: string; cancellation_operation_id: string | null; cancellation_reason: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open: 'before_service' | 'after_service';service_tracking_at_open:boolean; created_at: string; created_by: string; id: string; linked_from: string | null; table_id:string|null; name: string; opening_operation_id: string; paid_at: string | null; register_id: string; service_mode: string; service_status: string; status: string }
+        Insert: { business_id: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service';service_tracking_at_open?:boolean; created_at?: string; created_by: string; id?: string; linked_from?: string | null;table_id?:string|null; name: string; opening_operation_id: string; paid_at?: string | null; register_id: string; service_mode: string; service_status?: string; status?: string }
+        Update: { business_id?: string; cancellation_operation_id?: string | null; cancellation_reason?: string | null; cash_entry_mode_at_open?: 'exact' | 'received'; payment_timing_at_open?: 'before_service' | 'after_service';service_tracking_at_open?:boolean; created_at?: string; created_by?: string; id?: string; linked_from?: string | null;table_id?:string|null; name?: string; opening_operation_id?: string; paid_at?: string | null; register_id: string; service_mode?: string; service_status?: string; status?: string }
         Relationships: []
       }
       business_account_items: {
-        Row: { account_id: string; business_id: string; created_at: string; created_by: string; delivered_at: string | null; delivery_operation_id: string | null; id: string; line_total_minor_units: string; operation_id: string; product_id: string; product_name: string; quantity: number | null; sale_mode: string; service_status: string; unit_price_minor_units: string }
-        Insert: { account_id: string; business_id: string; created_at?: string; created_by: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units: string; operation_id: string; product_id: string; product_name: string; quantity?: number | null; sale_mode: string; service_status: string; unit_price_minor_units: string }
-        Update: { account_id?: string; business_id?: string; created_at?: string; created_by?: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units?: string; operation_id?: string; product_id?: string; product_name?: string; quantity?: number | null; sale_mode?: string; service_status?: string; unit_price_minor_units?: string }
+        Row: { account_id: string; business_id: string; created_at: string; created_by: string; delivered_at: string | null; delivery_operation_id: string | null; id: string; line_total_minor_units: string; operation_id: string;transfer_operation_id:string|null; product_id: string; product_name: string; quantity: number | null;ready_quantity:number;delivered_quantity:number; sale_mode: string; service_status: string; unit_price_minor_units: string }
+        Insert: { account_id: string; business_id: string; created_at?: string; created_by: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units: string; operation_id: string;transfer_operation_id?:string|null; product_id: string; product_name: string; quantity?: number | null;ready_quantity?:number;delivered_quantity?:number; sale_mode: string; service_status: string; unit_price_minor_units: string }
+        Update: { account_id?: string; business_id?: string; created_at?: string; created_by?: string; delivered_at?: string | null; delivery_operation_id?: string | null; id?: string; line_total_minor_units?: string; operation_id?: string;transfer_operation_id?:string|null; product_id?: string; product_name?: string; quantity?: number | null;ready_quantity?:number;delivered_quantity?:number; sale_mode?: string; service_status?: string; unit_price_minor_units?: string }
         Relationships: []
+      }
+      business_tables: {
+        Row:{id:string;business_id:string;name:string;status:string;created_by:string;created_at:string;released_by:string|null;released_at:string|null}
+        Insert:{id?:string;business_id:string;name:string;status?:string;created_by:string;created_at?:string;released_by?:string|null;released_at?:string|null}
+        Update:{id?:string;business_id?:string;name?:string;status?:string;created_by?:string;created_at?:string;released_by?:string|null;released_at?:string|null}
+        Relationships:[]
+      }
+      business_account_item_transfers: {
+        Row:{operation_id:string;business_id:string;source_account_id:string;destination_account_id:string;source_item_id:string;destination_item_id:string;quantity:number|null;amount_minor_units:string;created_by:string;created_at:string}
+        Insert:{operation_id:string;business_id:string;source_account_id:string;destination_account_id:string;source_item_id:string;destination_item_id:string;quantity?:number|null;amount_minor_units:string;created_by:string;created_at?:string}
+        Update:{operation_id?:string;business_id?:string;source_account_id?:string;destination_account_id?:string;source_item_id?:string;destination_item_id?:string;quantity?:number|null;amount_minor_units?:string;created_by?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_account_item_service_movements: {
+        Row:{operation_id:string;business_id:string;item_id:string;movement:'prepared'|'delivered';quantity:number|null;created_by:string;device_id:string;recorded_at:string;created_at:string;time_zone_at_operation:string;day_start_at_operation:string;operational_day:string;time_reviewed_at:string|null}
+        Insert:{operation_id:string;business_id:string;item_id:string;movement:'prepared'|'delivered';quantity?:number|null;created_by:string;device_id:string;recorded_at:string;created_at?:string;time_zone_at_operation:string;day_start_at_operation:string;operational_day:string;time_reviewed_at?:string|null}
+        Update:{operation_id?:string;business_id?:string;item_id?:string;movement?:'prepared'|'delivered';quantity?:number|null;created_by?:string;device_id?:string;recorded_at?:string;created_at?:string;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string;time_reviewed_at?:string|null}
+        Relationships:[]
       }
       business_account_payments: {
         Row: { account_id: string; business_id: string; change_minor_units: string; created_at: string; created_by: string; device_id:string; recorded_at:string; time_reviewed_at:string|null; time_zone_at_operation:string;day_start_at_operation:string;operational_day:string; id: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
@@ -124,6 +154,54 @@ export type Database = {
         Update:{id?:string;business_id?:string;register_id?:string;operation_id?:string;direction?:string;amount_minor_units?:string;reason?:string;created_by?:string;device_id?:string;permission?:string;recorded_at?:string;created_at?:string;time_reviewed_at?:string|null;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string}
         Relationships:[]
       }
+      business_expenses: {
+        Row:{operation_id:string;business_id:string;amount_minor_units:string;description:string;receipt_path:string|null;cash_register_id:string|null;cash_operation_id:string|null;created_by:string;device_id:string;recorded_at:string;time_zone_at_operation:string;day_start_at_operation:string;operational_day:string;created_at:string}
+        Insert:{operation_id:string;business_id:string;amount_minor_units:string;description:string;receipt_path?:string|null;cash_register_id?:string|null;cash_operation_id?:string|null;created_by:string;device_id:string;recorded_at:string;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string;created_at?:string}
+        Update:{operation_id?:string;business_id?:string;amount_minor_units?:string;description?:string;receipt_path?:string|null;cash_register_id?:string|null;cash_operation_id?:string|null;created_by?:string;device_id?:string;recorded_at?:string;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_inventory_items:{
+        Row:{id:string;business_id:string;name:string;item_kind:string;base_unit:string;product_id:string|null;quantity_on_hand:number;active:boolean;created_by:string;created_at:string}
+        Insert:{id?:string;business_id:string;name:string;item_kind:string;base_unit:string;product_id?:string|null;quantity_on_hand?:number;active?:boolean;created_by:string;created_at?:string}
+        Update:{id?:string;business_id?:string;name?:string;item_kind?:string;base_unit?:string;product_id?:string|null;quantity_on_hand?:number;active?:boolean;created_by?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_inventory_movements:{
+        Row:{operation_id:string;business_id:string;item_id:string;movement_kind:string;entered_quantity:number|null;entered_unit:string|null;package_count:number|null;package_content:number|null;package_unit:string|null;quantity_base:number|null;purchase_amount_minor_units:string|null;created_by:string;device_id:string;recorded_at:string;time_zone_at_operation:string;day_start_at_operation:string;operational_day:string;created_at:string}
+        Insert:{operation_id:string;business_id:string;item_id:string;movement_kind:string;entered_quantity?:number|null;entered_unit?:string|null;package_count?:number|null;package_content?:number|null;package_unit?:string|null;quantity_base?:number|null;purchase_amount_minor_units?:string|null;created_by:string;device_id:string;recorded_at:string;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string;created_at?:string}
+        Update:{operation_id?:string;business_id?:string;item_id?:string;movement_kind?:string;entered_quantity?:number|null;entered_unit?:string|null;package_count?:number|null;package_content?:number|null;package_unit?:string|null;quantity_base?:number|null;purchase_amount_minor_units?:string|null;created_by?:string;device_id?:string;recorded_at?:string;time_zone_at_operation?:string;day_start_at_operation?:string;operational_day?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_inventory_presentations:{
+        Row:{id:string;business_id:string;item_id:string;name:string;package_content:number;package_unit:string;created_by:string;created_at:string}
+        Insert:{id?:string;business_id:string;item_id:string;name:string;package_content:number;package_unit:string;created_by:string;created_at?:string}
+        Update:{id?:string;business_id?:string;item_id?:string;name?:string;package_content?:number;package_unit?:string;created_by?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_expense_inventory_links:{
+        Row:{business_id:string;expense_operation_id:string;inventory_operation_id:string;linked_by:string;linked_at:string}
+        Insert:{business_id:string;expense_operation_id:string;inventory_operation_id:string;linked_by:string;linked_at?:string}
+        Update:{business_id?:string;expense_operation_id?:string;inventory_operation_id?:string;linked_by?:string;linked_at?:string}
+        Relationships:[]
+      }
+      business_notes:{
+        Row:{id:string;operation_id:string;business_id:string;title:string;body:string;created_by:string;created_at:string}
+        Insert:{id?:string;operation_id:string;business_id:string;title:string;body:string;created_by:string;created_at?:string}
+        Update:{id?:string;operation_id?:string;business_id?:string;title?:string;body?:string;created_by?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_recipes:{
+        Row:{id:string;version:number;operation_id:string;business_id:string;name:string;description:string;yield_quantity:number|null;yield_unit:string|null;current:boolean;created_by:string;created_at:string}
+        Insert:{id:string;version:number;operation_id:string;business_id:string;name:string;description?:string;yield_quantity?:number|null;yield_unit?:string|null;current?:boolean;created_by:string;created_at?:string}
+        Update:{id?:string;version?:number;operation_id?:string;business_id?:string;name?:string;description?:string;yield_quantity?:number|null;yield_unit?:string|null;current?:boolean;created_by?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_recipe_ingredients:{
+        Row:{recipe_id:string;recipe_version:number;position:number;ingredient_name:string;quantity:number;unit:string;inventory_item_id:string|null}
+        Insert:{recipe_id:string;recipe_version:number;position:number;ingredient_name:string;quantity:number;unit:string;inventory_item_id?:string|null}
+        Update:{recipe_id?:string;recipe_version?:number;position?:number;ingredient_name?:string;quantity?:number;unit?:string;inventory_item_id?:string|null}
+        Relationships:[]
+      }
       business_operation_time_review_history: {
         Row:{id:string;business_id:string;source:string;operation_id:string;previous_recorded_at:string;corrected_recorded_at:string|null;decision:string;reason:string;permission:string;reviewed_by:string;reviewed_at:string}
         Insert:{id?:string;business_id:string;source:string;operation_id:string;previous_recorded_at:string;corrected_recorded_at?:string|null;decision:string;reason:string;permission?:string;reviewed_by:string;reviewed_at?:string}
@@ -163,7 +241,7 @@ export type Database = {
         }
       }
       update_business_setup: { Args: { p_accent: string; p_business_id: string; p_currency: string; p_day_start: string; p_enabled_modules: string[]; p_locale: string; p_name: string; p_time_zone: string }; Returns: undefined }
-      update_business_configuration:{Args:{p_business_id:string;p_name:string;p_accent:string;p_currency:string;p_locale:string;p_time_zone:string;p_day_start:string;p_enabled_modules:string[];p_margin_hours:number;p_hard_limit_hours:number;p_cash_mode:string;p_counter_timing:string;p_takeout_timing:string;p_refund_mode:string};Returns:undefined}
+      update_business_configuration:{Args:{p_business_id:string;p_name:string;p_accent:string;p_currency:string;p_locale:string;p_time_zone:string;p_day_start:string;p_enabled_modules:string[];p_margin_hours:number;p_hard_limit_hours:number;p_cash_mode:string;p_counter_timing:string;p_takeout_timing:string;p_refund_mode:string;p_counter_service_tracking:boolean;p_takeout_service_tracking:boolean};Returns:undefined}
       add_business_member_by_email: { Args: { p_business_id: string; p_email: string }; Returns: string }
       list_business_members: { Args: { p_business_id: string }; Returns: { email: string; permissions: Json; user_id: string }[] }
       set_business_member_permissions: { Args: { p_business_id: string; p_permissions: Json; p_user_id: string }; Returns: undefined }
@@ -181,13 +259,42 @@ export type Database = {
       get_business_cash_summary:{Args:{p_business_id:string;p_device_id:string;p_actor_id:string};Returns:Json}
       finish_business_cash_participation:{Args:{p_register_id:string;p_device_id:string;p_actor_id:string};Returns:Database['public']['Tables']['business_cash_participants']['Row']}
       create_business_cash_movement:{Args:{p_operation_id:string;p_business_id:string;p_register_id:string;p_device_id:string;p_actor_id:string;p_direction:string;p_amount:string;p_reason:string;p_recorded_at?:string};Returns:Database['public']['Tables']['business_cash_movements']['Row']}
+      create_business_expense:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_amount:string;p_description:string;p_receipt_path:string|null;p_recorded_at:string;p_register_id:string|null;p_cash_operation_id:string|null};Returns:Database['public']['Tables']['business_expenses']['Row']}
+      list_business_expenses:{Args:{p_business_id:string};Returns:Database['public']['Tables']['business_expenses']['Row'][]}
+      create_business_inventory_item:{Args:{p_business_id:string;p_name:string;p_item_kind:string;p_base_unit:string;p_product_id?:string|null};Returns:Database['public']['Tables']['business_inventory_items']['Row']}
+      record_business_inventory_entry:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_item_id:string;p_movement_kind:string;p_quantity:number|null;p_unit:string|null;p_package_count:number|null;p_package_content:number|null;p_package_unit:string|null;p_amount:string|null;p_recorded_at:string};Returns:Database['public']['Tables']['business_inventory_movements']['Row']}
+      list_business_inventory_items:{Args:{p_business_id:string};Returns:Database['public']['Tables']['business_inventory_items']['Row'][]}
+      save_business_inventory_presentation:{Args:{p_business_id:string;p_item_id:string;p_name:string;p_package_content:number;p_package_unit:string};Returns:Database['public']['Tables']['business_inventory_presentations']['Row']}
+      list_business_inventory_presentations:{Args:{p_business_id:string;p_item_id:string};Returns:Database['public']['Tables']['business_inventory_presentations']['Row'][]}
+      link_business_expense_inventory:{Args:{p_business_id:string;p_expense_operation_id:string;p_inventory_operation_id:string};Returns:Database['public']['Tables']['business_expense_inventory_links']['Row']}
+      list_business_expense_inventory_links:{Args:{p_business_id:string};Returns:{expense_operation_id:string;expense_description:string;amount_minor_units:string;inventory_operation_id:string;item_name:string;quantity_base:number|null;linked_at:string}[]}
+      list_business_inventory_movements:{Args:{p_business_id:string};Returns:{operation_id:string;item_id:string;item_name:string;movement_kind:string;quantity_base:number|null;purchase_amount_minor_units:string|null;operational_day:string;created_at:string}[]}
+      create_business_note:{Args:{p_operation_id:string;p_business_id:string;p_title:string;p_body:string};Returns:Database['public']['Tables']['business_notes']['Row']}
+      save_business_recipe:{Args:{p_operation_id:string;p_business_id:string;p_recipe_id:string|null;p_name:string;p_description:string;p_yield_quantity:number|null;p_yield_unit:string|null;p_ingredients:Json};Returns:Database['public']['Tables']['business_recipes']['Row']}
+      list_business_notes:{Args:{p_business_id:string};Returns:Database['public']['Tables']['business_notes']['Row'][]}
+      list_business_recipes:{Args:{p_business_id:string};Returns:{id:string;version:number;name:string;description:string;yield_quantity:number|null;yield_unit:string|null;ingredients:Json;created_at:string}[]}
+      list_business_recipe_cost_inputs:{Args:{p_business_id:string};Returns:{item_id:string;item_name:string;base_unit:string;purchase_amount_minor_units:string;quantity_base:string;created_at:string}[]}
       list_business_device_sync_status:{Args:{p_business_id:string};Returns:{device_id:string;name:string;status:string;synced_revision:number;required_revision:number}[]}
       list_business_time_review_queue:{Args:{p_business_id:string};Returns:{source:string;operation_id:string;recorded_at:string;received_at:string;operational_day:string;actor:string;device_id:string}[]}
       review_business_operation_time:{Args:{p_business_id:string;p_source:string;p_operation_id:string;p_decision:string;p_corrected_at:string|null;p_reason:string};Returns:undefined}
       list_business_operation_time_review_history:{Args:{p_business_id:string};Returns:{source:string;operation_id:string;previous_recorded_at:string;corrected_recorded_at:string|null;decision:string;reason:string;permission:string;reviewed_by:string;reviewed_at:string}[]}
       list_business_refund_review_queue:{Args:{p_business_id:string};Returns:{payment_id:string;account_name:string;refunds:Json;outcome:string|null;reason:string|null}[]}
       review_business_refund_conflict:{Args:{p_business_id:string;p_payment_id:string;p_outcome:string;p_duplicate_operation_id:string|null;p_reason:string};Returns:undefined}
+      record_business_account_payment_conflict:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_account_id:string;p_received:string};Returns:{operation_id:string;business_id:string;account_id:string;payment_id:string;device_id:string;actor_id:string;received_minor_units:string;status:string;outcome:string|null;reason:string|null;reviewed_by:string|null;reviewed_at:string|null;created_at:string}}
+      list_business_account_payment_conflicts:{Args:{p_business_id:string};Returns:{operation_id:string;account_id:string;account_name:string;table_id:string|null;payment_id:string;account_total_minor_units:string;received_minor_units:string;device_id:string;actor:string;created_at:string;status:string;outcome:string|null;reason:string|null}[]}
+      review_business_account_payment_conflict:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_outcome:string;p_reason:string};Returns:undefined}
       list_business_refund_review_history:{Args:{p_business_id:string};Returns:{payment_id:string;outcome:string;duplicate_refund_id:string|null;reason:string;reviewed_by:string;permission:string;reviewed_at:string}[]}
+      get_business_device_authorization_id:{Args:{p_business_id:string;p_device_id:string};Returns:string}
+      submit_business_operation_for_review:{Args:{p_business_id:string;p_operation_id:string;p_device_id:string;p_actor_id:string;p_source:string;p_payload:Json;p_recorded_at:string;p_authorization_id?:string|null};Returns:{review_required:boolean;status:string|null;approved_payload:Json|null}[]}
+      list_business_unverified_operations:{Args:{p_business_id:string};Returns:{operation_id:string;device_id:string;device_name:string|null;actor:string;source:string;payload:Json;recorded_at:string;received_at:string;status:string;review_reason:string|null}[]}
+      review_business_unverified_operation:{Args:{p_business_id:string;p_operation_id:string;p_decision:string;p_corrected_payload:Json|null;p_reason:string};Returns:undefined}
+      list_business_unverified_operation_history:{Args:{p_business_id:string};Returns:{operation_id:string;source:string;decision:string;reason:string;reviewed_by:string;permission:string;reviewed_at:string}[]}
+      complete_business_unverified_operation:{Args:{p_business_id:string;p_operation_id:string;p_reason:string};Returns:undefined}
+      create_business_table:{Args:{p_business_id:string;p_name:string};Returns:Database['public']['Tables']['business_tables']['Row']}
+      list_business_tables:{Args:{p_business_id:string};Returns:Database['public']['Tables']['business_tables']['Row'][]}
+      release_business_table:{Args:{p_business_id:string;p_table_id:string};Returns:Database['public']['Tables']['business_tables']['Row']}
+      move_business_account_item:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_source_item_id:string;p_destination_account_id:string;p_quantity?:number|null};Returns:Database['public']['Tables']['business_account_item_transfers']['Row']}
+      list_business_account_item_transfers:{Args:{p_business_id:string};Returns:{operation_id:string;source_account_id:string;source_account_name:string;destination_account_id:string;destination_account_name:string;source_item_id:string;destination_item_id:string;quantity:number|null;amount_minor_units:string;created_by:string;created_at:string}[]}
       close_business_cash:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_counted_amount:string;p_lost_device_reason?:string|null};Returns:Database['public']['Tables']['business_cash_registers']['Row']}
       list_business_pending_cash_reviews:{Args:{p_business_id:string};Returns:{register_id:string;closed_at:string;expected_amount_minor_units:string;counted_amount_minor_units:string;difference_minor_units:string;unresolved_device_ids:string[];reason:string}[]}
       resolve_business_cash_review:{Args:{p_business_id:string;p_register_id:string;p_outcome:string;p_reason:string};Returns:undefined}
@@ -200,14 +307,15 @@ export type Database = {
       create_business_refund: { Args: { p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_payment_id:string;p_item_id:string|null;p_quantity:number|null;p_reason:string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_refunds']['Row'] }
       correct_business_payment: { Args: { p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_payment_id:string;p_received:string;p_reason:string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_payment_corrections']['Row'] }
       cancel_paid_business_item:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_item_id:string;p_reason:string;p_recorded_at?:string};Returns:Database['public']['Tables']['business_account_item_cancellations']['Row']}
-      create_business_account: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_linked_from?: string | null; p_name: string; p_operation_id: string; p_service_mode: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
+      create_business_account: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_linked_from?: string | null; p_table_id?:string|null; p_name: string; p_operation_id: string; p_service_mode: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
       add_business_account_item: { Args: { p_account_id: string; p_actor_id: string; p_amount: string | null; p_business_id: string; p_delivered?: boolean; p_device_id: string; p_operation_id: string; p_product_id: string; p_quantity: number | null }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
       pay_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_received: string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_payments']['Row'] }
       cancel_empty_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_reason: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
       list_business_accounts: { Args: { p_business_id: string }; Returns: Database['public']['Tables']['business_accounts']['Row'][] }
       list_business_account_items: { Args: { p_account_id: string }; Returns: Database['public']['Tables']['business_account_items']['Row'][] }
-      mark_business_item_delivered: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_item_id: string; p_operation_id: string }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
-      list_business_paid_accounts: { Args: { p_business_id: string }; Returns: { id: string; name: string; paid_at: string }[] }
+      mark_business_item_prepared: { Args: { p_actor_id:string;p_business_id:string;p_device_id:string;p_item_id:string;p_operation_id:string;p_quantity?:number|null;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
+      mark_business_item_delivered: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_item_id: string; p_operation_id: string;p_quantity?:number|null;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
+      list_business_paid_accounts: { Args: { p_business_id: string }; Returns: { id: string; name: string; paid_at: string;table_id:string|null }[] }
       get_business_receipt: { Args: { p_account_id: string }; Returns: Json }
       update_offline_authorization_limits: { Args: { p_business_id: string; p_hard_limit_hours: number; p_margin_hours: number }; Returns: undefined }
     }

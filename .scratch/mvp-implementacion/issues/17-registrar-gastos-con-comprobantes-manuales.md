@@ -4,7 +4,7 @@
 
 **Blocked by:** [16: Conciliar cuentas compartidas entre celulares](16-conciliar-cuentas-compartidas-entre-celulares.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 4. Existencias y costos.
 
@@ -27,3 +27,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Módulos y dependencias](../../mvp/issues/01-modulos-y-dependencias.md).
 - [Cobros, recibos y cierre](../../mvp/issues/04-cobros-recibos-y-cierre.md).
 - [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
+
+## Answer
+
+Gastos tiene alta manual, historial por jornada del negocio, adjuntos privados, borradores offline persistentes y sincronización manual idempotente. Cuando se elige pago con caja, el backend vincula gasto y salida en una sola transacción y exige los permisos y la caja abierta. La interfaz funciona con Gastos habilitado aunque Pedidos e Inventario estén apagados. Pruebas backend y recorrido simulado documentados en [evidencia del ticket 17](../evidence/17/README.md).

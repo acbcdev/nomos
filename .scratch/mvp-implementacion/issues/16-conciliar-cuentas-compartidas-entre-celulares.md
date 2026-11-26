@@ -4,7 +4,7 @@
 
 **Blocked by:** [14: Atender mesas con cuentas separadas](14-atender-mesas-con-cuentas-separadas.md); [15: Preparar y entregar cantidades parcialmente](15-preparar-y-entregar-cantidades-parcialmente.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 3. Atención compartida.
 
@@ -29,3 +29,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Colaboración y cupos offline](../../mvp/issues/05-autoridad-y-cupos-offline.md).
 - [Vigencia, permisos y recuperación](../../mvp/issues/06-vigencia-permisos-y-recuperacion.md).
 - [Validación y piloto](../../mvp/issues/09-validacion-y-salida-del-piloto.md).
+
+## Answer
+
+Implementada la conciliación revisable de un segundo cobro, con bloqueo de reembolso mientras hay diferencia, deduplicación por operación y resolución que conserva una segunda entrada física sin crear reembolsos. Las cantidades y estados de atención continúan vinculados a sus movimientos. Evidencia de backend y simuladores: [ticket 16](../evidence/16/README.md). La prueba física sigue pendiente.

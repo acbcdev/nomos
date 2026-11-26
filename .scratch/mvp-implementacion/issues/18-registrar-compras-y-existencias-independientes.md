@@ -4,7 +4,7 @@
 
 **Blocked by:** [16: Conciliar cuentas compartidas entre celulares](16-conciliar-cuentas-compartidas-entre-celulares.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 4. Existencias y costos.
 
@@ -28,3 +28,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Módulos y dependencias](../../mvp/issues/01-modulos-y-dependencias.md).
 - [Productos, recetas y producción](../../mvp/issues/03-productos-recetas-y-produccion.md).
 - [Cantidades, unidades y recetas](../../mvp/issues/12-cantidades-unidades-y-recetas.md).
+
+## Answer
+
+Inventario controla de forma explícita ingredientes y productos terminados, registra compras y entradas manuales, conserva presentaciones, cantidades y precios originales, convierte unidades compatibles y persiste entradas offline para sincronización manual. Un paquete sin contenido conocido queda incompleto sin cambiar saldo ni inventar costo unitario. La prueba usa Inventario sin Pedidos ni Gastos; evidencia y reproducción: [ticket 18](../evidence/18/README.md).

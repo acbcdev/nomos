@@ -146,7 +146,7 @@ export function DeviceTurn() {
     else {
       const selected = members.filter((member) => selectedUsers.includes(member.user_id))
       const cache: LocalDeviceAuthorization = {
-        businessId: business.id, deviceId: device, name: name.trim(), expiresAt: new Date(result.data.expires_at).getTime(),
+        businessId: business.id, deviceId: device, authorizationId: result.data.id, name: name.trim(), expiresAt: new Date(result.data.expires_at).getTime(),
         status: 'authorized',
         authorizedUsers: selected.map(({user_id,email,permissions: grants}) => ({id:user_id,email,permissions:grants})),
         snapshot: result.data.authorization_snapshot as Record<string,unknown>,

@@ -4,7 +4,7 @@
 
 **Blocked by:** [18: Registrar compras y existencias independientes](18-registrar-compras-y-existencias-independientes.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 4. Existencias y costos.
 
@@ -29,3 +29,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Módulos y dependencias](../../mvp/issues/01-modulos-y-dependencias.md).
 - [Productos, recetas y producción](../../mvp/issues/03-productos-recetas-y-produccion.md).
 - [Cantidades, unidades y recetas](../../mvp/issues/12-cantidades-unidades-y-recetas.md).
+
+## Answer
+
+Notas permite guardar apuntes con autor y fecha y recetas con ingredientes explícitos, cantidades, unidades y versiones históricas. La ruta funciona con Pedidos, Gastos e Inventario desactivados; las recetas son referencia y no crean producción ni movimientos. Backend y E2E en Chromium: [evidencia del ticket 20](../evidence/20/README.md). La simulación no acredita dispositivos físicos.

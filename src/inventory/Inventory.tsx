@@ -1,0 +1,102 @@
+import { useEffect,useState } from 'react'
+import type { FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { createBackendClient } from '@/backend/client'
+import { Button } from '@/components/ui/button'
+import { Field,FieldGroup,FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { getLocalActiveUser,readLocalAuthorizations } from '@/devices/local-auth'
+import type { LocalDeviceAuthorization } from '@/devices/local-auth'
+import { inventoryStorage,type InventoryDraft,type InventoryItemSnapshot } from './storage'
+import '../business/business.css'
+
+const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const client=url&&key?createBackendClient(url,key):null
+const units=['mg','g','kg','ml','l','unit'] as const
+type Unit=typeof units[number]
+type InventoryItem=InventoryItemSnapshot
+type Product={id:string;name:string}
+type Business={id:string;name:string;enabled_modules:string[]}
+type Presentation={id:string;name:string;package_content:number;package_unit:Unit}
+type InventoryMovement={operation_id:string;item_id:string;item_name:string;movement_kind:string;quantity_base:number|null;purchase_amount_minor_units:string|null;operational_day:string;created_at:string}
+type ExpenseOption={operation_id:string;description:string;amount_minor_units:string}
+type ExpenseInventoryLink={expense_operation_id:string;expense_description:string;amount_minor_units:string;inventory_operation_id:string;item_name:string;quantity_base:number|null;linked_at:string}
+function deviceId(){let id=localStorage.getItem('nomos-sync-device-id');if(!id){id=crypto.randomUUID();localStorage.setItem('nomos-sync-device-id',id)}return id}
+function errorText(error:unknown){return error instanceof Error?error.message:'No se pudo completar la operación.'}
+
+export function Inventory(){
+  const [session,setSession]=useState<Session|null>(null),[business,setBusiness]=useState<Business|null>(null),[authorization,setAuthorization]=useState<LocalDeviceAuthorization|null>(null),[actor,setActor]=useState<string|null>(null)
+  const [items,setItems]=useState<InventoryItem[]>([]),[products,setProducts]=useState<Product[]>([]),[itemKind,setItemKind]=useState<'ingredient'|'product'>('ingredient'),[name,setName]=useState(''),[baseUnit,setBaseUnit]=useState<Unit>('g')
+  const [presentations,setPresentations]=useState<Presentation[]>([]),[presentationId,setPresentationId]=useState(''),[presentationName,setPresentationName]=useState('')
+  const [movements,setMovements]=useState<InventoryMovement[]>([]),[expenses,setExpenses]=useState<ExpenseOption[]>([]),[links,setLinks]=useState<ExpenseInventoryLink[]>([]),[expenseToLink,setExpenseToLink]=useState(''),[movementToLink,setMovementToLink]=useState('')
+  const [drafts,setDrafts]=useState<InventoryDraft[]>([]),[online,setOnline]=useState(navigator.onLine)
+  const [itemId,setItemId]=useState(''),[entryKind,setEntryKind]=useState<'purchase'|'manual_entry'>('purchase'),[packageCount,setPackageCount]=useState('1'),[packageContent,setPackageContent]=useState(''),[packageUnit,setPackageUnit]=useState<Unit>('kg'),[quantity,setQuantity]=useState(''),[entryUnit,setEntryUnit]=useState<Unit>('unit'),[amount,setAmount]=useState('')
+  const [working,setWorking]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  async function load(){
+    if(!client)return
+    const auth=await client.auth.getSession();setSession(auth.data.session);if(!auth.data.session)return
+    const authorizations=await readLocalAuthorizations()
+    if(!navigator.onLine){
+      const local=authorizations.find((entry)=>entry.authorizedUsers.some((person)=>person.id===auth.data.session!.user.id)&&entry.status==='authorized')
+      if(!local)return
+      const actorId=getLocalActiveUser(local.businessId)
+      setAuthorization(local);setActor(actorId);setBusiness(local.snapshot.business as Business)
+      setItems((await inventoryStorage.read(local.businessId))?.items??[]);setDrafts(await inventoryStorage.list(local.businessId));return
+    }
+    const membership=await client.from('business_members').select('business_id,permissions').eq('user_id',auth.data.session.user.id).limit(1).single();if(membership.error)throw membership.error
+    const local=authorizations.find((entry)=>entry.businessId===membership.data.business_id&&entry.deviceId===deviceId())??null
+    setAuthorization(local);setActor(getLocalActiveUser(membership.data.business_id))
+    const profile=await client.from('test_businesses').select('id,name,enabled_modules').eq('id',membership.data.business_id).single();if(profile.error)throw profile.error;setBusiness(profile.data)
+    if((membership.data.permissions as Record<string,boolean>)['inventory.write']&&profile.data.enabled_modules.includes('inventario')){
+      const [inventory,catalog,movementRows]=await Promise.all([client.rpc('list_business_inventory_items',{p_business_id:profile.data.id}),client.from('business_products').select('id,name').eq('business_id',profile.data.id).eq('active',true).order('name'),client.rpc('list_business_inventory_movements',{p_business_id:profile.data.id})])
+      if(inventory.error)throw inventory.error;if(catalog.error)throw catalog.error;if(movementRows.error)throw movementRows.error
+      const currentItems=inventory.data as InventoryItem[];setItems(currentItems);setProducts(catalog.data);setMovements(movementRows.data as InventoryMovement[]);await inventoryStorage.save({businessId:profile.data.id,items:currentItems});setDrafts(await inventoryStorage.list(profile.data.id))
+      if(profile.data.enabled_modules.includes('gastos')&&(membership.data.permissions as Record<string,boolean>)['expenses.write']){
+        const [expenseRows,linkRows]=await Promise.all([client.rpc('list_business_expenses',{p_business_id:profile.data.id}),client.rpc('list_business_expense_inventory_links',{p_business_id:profile.data.id})])
+        if(expenseRows.error)throw expenseRows.error;if(linkRows.error)throw linkRows.error
+        setExpenses(expenseRows.data as ExpenseOption[]);setLinks(linkRows.data as ExpenseInventoryLink[])
+      }else{setExpenses([]);setLinks([])}
+    }else{setItems([]);setProducts([])}
+  }
+  useEffect(()=>{void load().catch((cause)=>setError(errorText(cause)));const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}},[])
+  async function createItem(event:FormEvent){
+    event.preventDefault();if(!client||!business)return
+    setWorking(true);setError('');setNotice('')
+    try{
+      const product=products.find((entry)=>entry.id===name)
+      const result=await client.rpc('create_business_inventory_item',{p_business_id:business.id,p_name:itemKind==='product'?product?.name??'':name.trim(),p_item_kind:itemKind,p_base_unit:baseUnit,p_product_id:product?.id??null})
+      if(result.error)throw result.error
+      setName('');setNotice('Artículo incorporado a Inventario. Su catálogo sigue sin control de existencias hasta configurarlo aquí.');await load()
+    }catch(cause){setError(errorText(cause))}finally{setWorking(false)}
+  }
+  async function recordEntry(event:FormEvent){
+    event.preventDefault();if(!client||!business?.enabled_modules.includes('inventario')||!authorization||!actor||authorization.status!=='authorized'||authorization.expiresAt<=Date.now()||!authorization.authorizedUsers.find((person)=>person.id===actor)?.permissions['inventory.write']){setError('Este celular no tiene permiso vigente para registrar entradas.');return}
+    setWorking(true);setError('');setNotice('')
+    try{
+      const product=items.find((item)=>item.id===itemId);if(!product)throw new Error('Selecciona un artículo.')
+      const draft:InventoryDraft={operationId:crypto.randomUUID(),businessId:business.id,deviceId:authorization.deviceId,actorId:actor,itemId,movementKind:entryKind,quantity:entryKind==='manual_entry'?Number(quantity):null,unit:entryKind==='manual_entry'?entryUnit:null,packageCount:entryKind==='purchase'?Number(packageCount):null,packageContent:entryKind==='purchase'&&packageContent?Number(packageContent):null,packageUnit:entryKind==='purchase'&&packageContent?packageUnit:null,amount:amount||null,recordedAt:new Date().toISOString(),status:'pending'}
+      await inventoryStorage.put(draft);setDrafts(await inventoryStorage.list(business.id));setPackageCount('1');setPackageContent('');setQuantity('');setAmount('')
+      if(online){const result=await syncDraft(draft);setNotice(result?.quantity_base===null?'Compra guardada sin cantidad física conocida. Completa la presentación cuando tengas el dato.':'Entrada registrada; la cantidad se convirtió a la unidad base del artículo.')}else setNotice('Entrada guardada en este celular. Pendiente de sincronizar.')
+    }catch(cause){setError(errorText(cause))}finally{setWorking(false)}
+  }
+  async function syncDraft(draft:InventoryDraft){
+    if(!client)throw new Error('Backend no configurado.')
+    const result=await client.rpc('record_business_inventory_entry',{p_operation_id:draft.operationId,p_business_id:draft.businessId,p_device_id:draft.deviceId,p_actor_id:draft.actorId,p_item_id:draft.itemId,p_movement_kind:draft.movementKind,p_quantity:draft.quantity,p_unit:draft.unit,p_package_count:draft.packageCount,p_package_content:draft.packageContent,p_package_unit:draft.packageUnit,p_amount:draft.amount,p_recorded_at:draft.recordedAt})
+    if(result.error)throw result.error
+    await inventoryStorage.put({...draft,status:'sent'});if(business)setDrafts(await inventoryStorage.list(business.id));await load();return result.data
+  }
+  async function syncPending(){if(!business)return;setWorking(true);setError('');setNotice('');try{let incomplete=false;for(const draft of await inventoryStorage.pending(business.id)){const result=await syncDraft(draft);incomplete=incomplete||(draft.movementKind==='purchase'&&result?.quantity_base===null)}setNotice(incomplete?'Sincronización manual terminada. Hay compras sin contenido conocido; no se inventó cantidad ni costo unitario.':'Sincronización manual terminada.')}catch(cause){setError(errorText(cause))}finally{setWorking(false)}}
+  async function selectInventoryItem(id:string){setItemId(id);setPresentationId('');setPresentations([]);if(!client||!business||!id||!online)return;const result=await client.rpc('list_business_inventory_presentations',{p_business_id:business.id,p_item_id:id});if(result.error){setError(errorText(result.error));return}setPresentations(result.data as Presentation[])}
+  async function savePresentation(){if(!client||!business||!itemId||!packageContent||!presentationName.trim())return;setWorking(true);setError('');try{const result=await client.rpc('save_business_inventory_presentation',{p_business_id:business.id,p_item_id:itemId,p_name:presentationName.trim(),p_package_content:Number(packageContent),p_package_unit:packageUnit});if(result.error)throw result.error;setNotice('Presentación guardada para reutilizar.');setPresentationName('');await selectInventoryItem(itemId)}catch(cause){setError(errorText(cause))}finally{setWorking(false)}}
+  async function linkExpenseAndInventory(){if(!client||!business||!expenseToLink||!movementToLink)return;setWorking(true);setError('');setNotice('');try{const result=await client.rpc('link_business_expense_inventory',{p_business_id:business.id,p_expense_operation_id:expenseToLink,p_inventory_operation_id:movementToLink});if(result.error)throw result.error;setNotice('Gasto y entrada vinculados; ningún registro ni movimiento de caja se duplicó.');setMovementToLink('');setExpenseToLink('');await load()}catch(cause){setError(errorText(cause))}finally{setWorking(false)}}
+  if(!client)return <main className="business-page"><h1>Inventario</h1><p>Configura el backend local para continuar.</p></main>
+  return <main className="business-page"><header className="business-header"><div><p className="eyebrow">EXISTENCIAS Y COMPRAS</p><h1>{business?.name??'Inventario'}</h1><p>Las unidades compatibles se convierten sin inferir contenido de paquetes. · {online?'Conectado':'Sin conexión · cambios locales'}</p></div><nav><a href="/ventas">Ventas</a> · <a href="/gastos">Gastos</a> · <a href="/configuracion">Configuración</a></nav></header>
+    {!session?<p>Inicia sesión en <a href="/configuracion">Configuración</a>.</p>:!business?.enabled_modules.includes('inventario')?<p>Inventario está desactivado. Su historial se conserva.</p>:<>
+      {drafts.some((draft)=>draft.status==='pending')&&<section className="business-card"><h2>Entradas pendientes</h2>{drafts.filter((draft)=>draft.status==='pending').map((draft)=><article className="member-card" key={draft.operationId}><strong>{items.find((item)=>item.id===draft.itemId)?.name??'Artículo guardado'}</strong><p>{draft.movementKind==='purchase'?`${draft.packageCount} paquete(s)${draft.packageContent?` · ${draft.packageContent} ${draft.packageUnit} cada uno`:''}`:`${draft.quantity} ${draft.unit}`} · Pendiente de sincronizar</p></article>)}<Button type="button" disabled={working||!online} onClick={()=>void syncPending()}>Sincronizar ahora</Button></section>}
+      <section className="business-card"><h2>Catálogo con control de existencias</h2><p>El catálogo de ventas no pasa a ser controlado por crear un producto. Selecciona qué artículos quieres controlar.</p><form onSubmit={(event)=>void createItem(event)}><FieldGroup><Field><FieldLabel htmlFor="inventory-kind">Tipo</FieldLabel><select id="inventory-kind" value={itemKind} onChange={(event)=>{setItemKind(event.target.value as 'ingredient'|'product');setName('')}}><option value="ingredient">Ingrediente</option><option value="product">Producto terminado existente</option></select></Field>{itemKind==='ingredient'?<Field><FieldLabel htmlFor="inventory-name">Nombre del ingrediente</FieldLabel><Input id="inventory-name" value={name} onChange={(event)=>setName(event.target.value)} maxLength={120} required/></Field>:<Field><FieldLabel htmlFor="inventory-name">Producto terminado</FieldLabel><select id="inventory-name" value={name} onChange={(event)=>setName(event.target.value)} required><option value="">Selecciona del catálogo</option>{products.map((product)=><option key={product.id} value={product.id}>{product.name}</option>)}</select></Field>}<Field><FieldLabel htmlFor="inventory-base-unit">Unidad base</FieldLabel><select id="inventory-base-unit" value={baseUnit} onChange={(event)=>setBaseUnit(event.target.value as Unit)}>{units.map((unit)=><option key={unit}>{unit}</option>)}</select></Field><Button type="submit" disabled={working}>Añadir a Inventario</Button></FieldGroup></form></section>
+      <section className="business-card"><h2>Registrar compra o entrada manual</h2><form onSubmit={(event)=>void recordEntry(event)}><FieldGroup><Field><FieldLabel htmlFor="inventory-item">Artículo</FieldLabel><select id="inventory-item" value={itemId} onChange={(event)=>void selectInventoryItem(event.target.value)} required><option value="">Selecciona un artículo</option>{items.map((item)=><option key={item.id} value={item.id}>{item.name} · saldo {item.quantity_on_hand} {item.base_unit}</option>)}</select></Field><Field><FieldLabel htmlFor="entry-kind">Tipo de entrada</FieldLabel><select id="entry-kind" value={entryKind} onChange={(event)=>setEntryKind(event.target.value as 'purchase'|'manual_entry')}><option value="purchase">Compra</option><option value="manual_entry">Entrada manual</option></select></Field>{entryKind==='purchase'?<><Field><FieldLabel htmlFor="saved-presentation">Presentación guardada</FieldLabel><select id="saved-presentation" value={presentationId} onChange={(event)=>{const id=event.target.value;setPresentationId(id);const selected=presentations.find((row)=>row.id===id);if(selected){setPackageContent(String(selected.package_content));setPackageUnit(selected.package_unit)}}}><option value="">Usar datos nuevos</option>{presentations.map((row)=><option key={row.id} value={row.id}>{row.name} · {row.package_content} {row.package_unit}</option>)}</select></Field><Field><FieldLabel htmlFor="package-count">Cantidad de paquetes</FieldLabel><Input id="package-count" type="number" min="1" step="1" value={packageCount} onChange={(event)=>setPackageCount(event.target.value)} required/></Field><Field><FieldLabel htmlFor="package-content">Contenido de cada paquete (opcional)</FieldLabel><Input id="package-content" type="number" min="0" step="any" value={packageContent} onChange={(event)=>setPackageContent(event.target.value)} placeholder="Vacío si no se conoce"/></Field>{packageContent&&<Field><FieldLabel htmlFor="package-unit">Unidad del contenido</FieldLabel><select id="package-unit" value={packageUnit} onChange={(event)=>setPackageUnit(event.target.value as Unit)}>{units.map((unit)=><option key={unit}>{unit}</option>)}</select></Field>}<Field><FieldLabel htmlFor="presentation-name">Guardar presentación frecuente</FieldLabel><Input id="presentation-name" value={presentationName} onChange={(event)=>setPresentationName(event.target.value)} maxLength={80} placeholder="Ej. Bolsa de 1 kg"/><Button type="button" variant="outline" disabled={!online||working||!itemId||!packageContent||!presentationName.trim()} onClick={()=>void savePresentation()}>Guardar presentación</Button></Field></>:<><Field><FieldLabel htmlFor="manual-quantity">Cantidad recibida</FieldLabel><Input id="manual-quantity" type="number" min="0.000001" step="any" value={quantity} onChange={(event)=>setQuantity(event.target.value)} required/></Field><Field><FieldLabel htmlFor="entry-unit">Unidad</FieldLabel><select id="entry-unit" value={entryUnit} onChange={(event)=>setEntryUnit(event.target.value as Unit)}>{units.map((unit)=><option key={unit}>{unit}</option>)}</select></Field></>}<Field><FieldLabel htmlFor="purchase-amount">Precio total de compra en unidades menores (opcional)</FieldLabel><Input id="purchase-amount" inputMode="numeric" value={amount} onChange={(event)=>setAmount(event.target.value)} placeholder="Ej. 3500"/></Field><Button type="submit" disabled={working||!authorization||!actor}>Guardar entrada</Button></FieldGroup></form>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}</section>
+      {business.enabled_modules.includes('gastos')&&expenses.length>0&&<section className="business-card"><h2>Vincular compra y gasto</h2><p>Vincula registros existentes. El enlace no vuelve a registrar gasto, existencias ni salida de caja.</p><FieldGroup><Field><FieldLabel htmlFor="link-expense">Gasto</FieldLabel><select id="link-expense" value={expenseToLink} onChange={(event)=>setExpenseToLink(event.target.value)}><option value="">Selecciona un gasto sin vínculo</option>{expenses.filter((expense)=>!links.some((link)=>link.expense_operation_id===expense.operation_id)).map((expense)=><option key={expense.operation_id} value={expense.operation_id}>{expense.description} · {expense.amount_minor_units}</option>)}</select></Field><Field><FieldLabel htmlFor="link-inventory">Entrada de Inventario</FieldLabel><select id="link-inventory" value={movementToLink} onChange={(event)=>setMovementToLink(event.target.value)}><option value="">Selecciona una entrada sin vínculo</option>{movements.filter((movement)=>!links.some((link)=>link.inventory_operation_id===movement.operation_id)).map((movement)=><option key={movement.operation_id} value={movement.operation_id}>{movement.item_name} · {movement.quantity_base??'cantidad desconocida'} · {movement.operational_day}</option>)}</select></Field><Button type="button" disabled={working||!expenseToLink||!movementToLink} onClick={()=>void linkExpenseAndInventory()}>Vincular registros existentes</Button></FieldGroup>{links.map((link)=><article className="member-card" key={link.expense_operation_id}><strong>{link.expense_description} ↔ {link.item_name}</strong><p>{link.amount_minor_units} · {link.quantity_base??'cantidad desconocida'} · vínculo idempotente</p></article>)}</section>}
+      <section className="business-card"><h2>Existencias</h2>{items.length?items.map((item)=><article className="member-card" key={item.id}><strong>{item.name}</strong><p>{item.item_kind==='ingredient'?'Ingrediente':'Producto terminado'} · {item.quantity_on_hand} {item.base_unit}</p></article>):<p>Aún no hay artículos controlados.</p>}</section>
+    </>}
+  </main>
+}

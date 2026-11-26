@@ -4,7 +4,7 @@
 
 **Blocked by:** [20: Crear notas y recetas estructuradas](20-crear-notas-y-recetas-estructuradas.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 4. Existencias y costos.
 
@@ -28,3 +28,7 @@ Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-
 - [Productos, recetas y producción](../../mvp/issues/03-productos-recetas-y-produccion.md).
 - [Configuración internacional](../../mvp/issues/07-configuracion-internacional.md).
 - [Cantidades, unidades y recetas](../../mvp/issues/12-cantidades-unidades-y-recetas.md).
+
+## Answer
+
+Notas calcula costos estimados desde compras con precio y cantidad conocidos, equivalencias compatibles, o precio manual identificado. «Consultar costos» es un permiso separado. Se acumulan líneas y adicionales opcionales, y el resultado se redondea al final; la estimación incompleta identifica lo que falta. Pruebas de reglas, backend y simulador: [evidencia del ticket 21](../evidence/21/README.md).

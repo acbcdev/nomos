@@ -35,6 +35,8 @@ Dejar el MVP de Nomos listo para planificar su implementación: alcance, configu
 
 - [Validación técnica y condiciones de salida del piloto](issues/09-validacion-y-salida-del-piloto.md): pruebas físicas Android/iPhone, matriz de fallos, tres turnos satisfactorios y doble aceptación técnica y del negocio, con evaluación de ambos modos de escritura.
 - [Secuencia de implementación por cortes funcionales](issues/13-secuencia-de-implementacion.md): siete pasos desde viabilidad técnica hasta piloto, con flujos completos, IA evaluada por capacidad y evidencia obligatoria antes de avanzar.
+- [Crear notas y recetas estructuradas](../mvp-implementacion/issues/20-crear-notas-y-recetas-estructuradas.md): apuntes y recetas versionadas disponibles sin activar otros módulos.
+- [Calcular costos estimados de recetas](../mvp-implementacion/issues/21-calcular-costos-estimados-de-recetas.md): costos estimados usan compras conocidas y permiso específico.
 
 ## Not yet specified
 

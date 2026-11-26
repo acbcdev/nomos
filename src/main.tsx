@@ -7,6 +7,9 @@ import { SyncViability } from './sync/SyncViability'
 import { BusinessSetup } from './business/BusinessSetup'
 import { DeviceTurn } from './devices/DeviceTurn'
 import { Sales } from './sales/Sales'
+import { Expenses } from './expenses/Expenses'
+import { Inventory } from './inventory/Inventory'
+import { Notes } from './notes/Notes'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -14,6 +17,12 @@ createRoot(document.getElementById('root')!).render(
       ? <DeviceTurn />
       : window.location.pathname === '/ventas'
       ? <Sales />
+      : window.location.pathname === '/gastos'
+      ? <Expenses />
+      : window.location.pathname === '/inventario'
+      ? <Inventory />
+      : window.location.pathname === '/notas'
+      ? <Notes />
       : window.location.pathname === '/configuracion'
       ? <BusinessSetup />
       : window.location.pathname === '/viabilidad/local'
