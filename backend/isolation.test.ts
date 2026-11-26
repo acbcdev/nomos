@@ -59,7 +59,10 @@ test('an authenticated person creates and reads a synthetic operation for their 
       p_business_id: businessId, p_device_id: deviceId, p_name: 'Mostrador Android',
       p_user_ids: [login.data.user!.id], p_turn_ends_at: turnEnd,
     })
+    const secondDeviceId=randomUUID()
+    const secondDeviceAuthorization=await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:secondDeviceId,p_name:'Segundo mostrador',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd})
     assert.equal(authorization.error, null)
+    assert.equal(secondDeviceAuthorization.error,null)
     assert.ok(authorization.data)
     assert.deepEqual(authorization.data.authorized_user_ids, [login.data.user!.id])
     assert.equal(authorization.data.status, 'authorized')
@@ -68,7 +71,7 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.ok(Date.parse(authorization.data.expires_at) > Date.parse(turnEnd), 'the 12-hour margin extends the shift')
     const cash = await person.rpc('open_business_cash',{
       p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
-      p_opening_amount:'5000',p_participating_device_ids:[deviceId],
+      p_opening_amount:'5000',p_participating_device_ids:[deviceId,secondDeviceId],
     })
     assert.equal(cash.error,null)
     assert.equal((await person.rpc('get_open_business_cash',{p_business_id:businessId})).data?.[0].id,cash.data?.id)
@@ -105,15 +108,16 @@ test('an authenticated person creates and reads a synthetic operation for their 
     })
     assert.ok(insufficient.error,'insufficient cash cannot confirm a payment')
     const paymentOperationId=randomUUID()
+    const paymentRecordedAt=new Date().toISOString()
     const payment=await person.rpc('pay_business_account',{
       p_operation_id:paymentOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
-      p_account_id:account.data!.id,p_received:'2000',
+      p_account_id:account.data!.id,p_received:'2000',p_recorded_at:paymentRecordedAt,
     })
     assert.equal(payment.error,null)
     assert.deepEqual({total:payment.data?.total_minor_units,received:payment.data?.received_minor_units,change:payment.data?.change_minor_units},{total:'2000',received:'2000',change:'0'})
     assert.equal((await person.rpc('pay_business_account',{
       p_operation_id:paymentOperationId,p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
-      p_account_id:account.data!.id,p_received:'2000',
+      p_account_id:account.data!.id,p_received:'2000',p_recorded_at:paymentRecordedAt,
     })).error,null,'retry does not create a second payment')
     const receipt=await person.rpc('get_business_receipt',{p_account_id:account.data!.id})
     assert.equal(receipt.error,null)
@@ -131,10 +135,16 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal((await person.rpc('acknowledge_business_device_sync',{
       p_business_id:businessId,p_device_id:deviceId,p_revision:latest.revision,p_snapshot:latest.snapshot,
     })).error,null)
+    const secondLatestSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    const secondLatest=secondLatestSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondLatest.revision,p_snapshot:secondLatest.snapshot})).error,null)
     assert.equal((await person.rpc('update_business_cash_entry_mode',{p_business_id:businessId,p_mode:'received'})).error,null)
     const cashModeSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
     const cashModeLatest=cashModeSnapshot.data as {revision:number;snapshot:Json}
     assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:cashModeLatest.revision,p_snapshot:cashModeLatest.snapshot})).error,null)
+    const secondCashModeSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    const secondCashModeLatest=secondCashModeSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondCashModeLatest.revision,p_snapshot:secondCashModeLatest.snapshot})).error,null)
     assert.equal((await person.rpc('update_business_payment_timing',{p_business_id:businessId,p_service_mode:'counter',p_timing:'before_service'})).error,null)
     const beforeServiceAccount=await person.rpc('create_business_account',{
       p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,
@@ -175,6 +185,9 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const refundSetupSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
     const refundSetupLatest=refundSetupSnapshot.data as {revision:number;snapshot:Json}
     assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:refundSetupLatest.revision,p_snapshot:refundSetupLatest.snapshot})).error,null)
+    const secondRefundSetupSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    const secondRefundSetupLatest=secondRefundSetupSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondRefundSetupLatest.revision,p_snapshot:secondRefundSetupLatest.snapshot})).error,null)
     const disabledCancellation=await person.rpc('cancel_paid_business_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_item_id:receivedItem.data!.id,p_reason:'Cancelar sin permiso de devolución'})
     assert.match(disabledCancellation.error?.message??'',/deshabilita reembolsos/,'disabled refunds explain why a paid product cannot be cancelled')
     assert.equal((await person.rpc('update_business_refund_mode',{p_business_id:businessId,p_mode:'total_only'})).error,null)
@@ -213,13 +226,10 @@ test('an authenticated person creates and reads a synthetic operation for their 
     const afterRefundSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:deviceId})
     const afterRefundLatest=afterRefundSnapshot.data as {revision:number;snapshot:Json}
     assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:deviceId,p_revision:afterRefundLatest.revision,p_snapshot:afterRefundLatest.snapshot})).error,null)
+    const secondAfterRefundSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
+    const secondAfterRefundLatest=secondAfterRefundSnapshot.data as {revision:number;snapshot:Json}
+    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondAfterRefundLatest.revision,p_snapshot:secondAfterRefundLatest.snapshot})).error,null)
     assert.equal((await person.rpc('update_business_refund_mode',{p_business_id:businessId,p_mode:'total_and_items'})).error,null)
-    const secondDeviceId=randomUUID()
-    const secondDeviceAuthorization=await person.rpc('prepare_business_device',{p_business_id:businessId,p_device_id:secondDeviceId,p_name:'Segundo mostrador',p_user_ids:[login.data.user!.id],p_turn_ends_at:turnEnd})
-    assert.equal(secondDeviceAuthorization.error,null)
-    const secondDeviceSnapshot=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:secondDeviceId})
-    const secondDeviceLatest=secondDeviceSnapshot.data as {revision:number;snapshot:Json}
-    assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:secondDeviceId,p_revision:secondDeviceLatest.revision,p_snapshot:secondDeviceLatest.snapshot})).error,null)
     const quantityProduct=await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Café por unidad',p_price_minor_units:'500',p_sale_mode:'quantity',p_active:true})
     assert.equal(quantityProduct.error,null)
     const quantityAccount=await person.rpc('create_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_name:'Devolución parcial',p_service_mode:'takeout'})
@@ -252,6 +262,43 @@ test('an authenticated person creates and reads a synthetic operation for their 
     assert.equal(cancelled.error,null)
     assert.equal(cancelled.data?.status,'cancelled','an empty account can close without creating a payment')
     assert.equal(cancelled.data?.cancellation_reason,'El cliente se retiró antes de pedir')
+    const stillOpenItem=await person.rpc('add_business_account_item',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_account_id:linkedAccount.data!.id,p_product_id:product.data!,p_quantity:null,p_amount:'2000',p_delivered:true})
+    assert.equal(stillOpenItem.error,null)
+    const entryOperationId=randomUUID()
+    const entryRecordedAt=new Date().toISOString()
+    const cashEntry=await person.rpc('create_business_cash_movement',{p_operation_id:entryOperationId,p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1000',p_reason:'Añadir cambio',p_recorded_at:entryRecordedAt})
+    assert.equal(cashEntry.error,null)
+    assert.equal((await person.rpc('create_business_cash_movement',{p_operation_id:entryOperationId,p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'in',p_amount:'1000',p_reason:'Añadir cambio',p_recorded_at:entryRecordedAt})).data?.id,cashEntry.data?.id,'retry does not count a movement twice')
+    assert.equal((await person.rpc('create_business_cash_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_direction:'out',p_amount:'500',p_reason:'Retirar cambio'})).error,null)
+    const cashSummary=await person.rpc('get_business_cash_summary',{p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id})
+    assert.equal((cashSummary.data as {expected_amount_minor_units:string}).expected_amount_minor_units,'10000','expected net cash includes opening, net sales, refunds and one copy of each movement')
+    const movement=((cashSummary.data as {movements:Array<{created_by:string;device_id:string;actor:string;permission:string}>}).movements)[0]
+    assert.equal(movement.created_by,login.data.user!.id,'cash history identifies its responsible person')
+    assert.equal(movement.actor,login.data.user!.email,'cash history exposes the responsible person in the UI')
+    assert.equal(movement.device_id,deviceId,'cash history identifies the participating device')
+    assert.equal(movement.permission,'cash.collect','cash history preserves the permission used')
+    assert.ok((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_counted_amount:'10000'})).error,'partial close is blocked while participants can still operate')
+    assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id})).error,null)
+    assert.ok((await person.rpc('close_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_counted_amount:'10000'})).error,'one finished device does not close a shared register')
+    assert.equal((await person.rpc('finish_business_cash_participation',{p_register_id:cash.data!.id,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id})).error,null)
+    assert.match((await person.rpc('create_business_cash_movement',{p_operation_id:randomUUID(),p_business_id:businessId,p_register_id:cash.data!.id,p_device_id:deviceId,p_actor_id:login.data.user!.id,p_direction:'out',p_amount:'1',p_reason:'Movimiento después de terminar'})).error?.message??'',/no puede registrar más movimientos/)
+    const closeOperationId=randomUUID()
+    const closedCash=await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9500'})
+    assert.equal(closedCash.error,null,'a different participating device with close permission can close')
+    assert.equal(closedCash.data?.expected_amount_minor_units,'10000')
+    assert.equal(closedCash.data?.difference_minor_units,'-500')
+    assert.equal((await person.rpc('close_business_cash',{p_operation_id:closeOperationId,p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_counted_amount:'9500'})).data?.id,cash.data!.id,'retry preserves one close and its difference')
+    assert.ok((await person.rpc('list_business_accounts',{p_business_id:businessId})).data?.some((row)=>row.id===linkedAccount.data!.id),'closing cash leaves the unpaid account open')
+    for(const participantDeviceId of [deviceId,secondDeviceId]){
+      const fresh=await person.rpc('get_business_device_snapshot',{p_business_id:businessId,p_device_id:participantDeviceId})
+      const latest=fresh.data as {revision:number;snapshot:Json}
+      assert.equal((await person.rpc('acknowledge_business_device_sync',{p_business_id:businessId,p_device_id:participantDeviceId,p_revision:latest.revision,p_snapshot:latest.snapshot})).error,null)
+    }
+    const nextRegister=await person.rpc('open_business_cash',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_opening_amount:'1000',p_participating_device_ids:[deviceId,secondDeviceId]})
+    assert.equal(nextRegister.error,null)
+    const nextTurnPayment=await person.rpc('pay_business_account',{p_operation_id:randomUUID(),p_business_id:businessId,p_device_id:secondDeviceId,p_actor_id:login.data.user!.id,p_account_id:linkedAccount.data!.id,p_received:'2000'})
+    assert.equal(nextTurnPayment.error,null,'an unpaid account can be paid from the next open register')
+    assert.equal(nextTurnPayment.data?.register_id,nextRegister.data?.id)
     const offlineId = randomUUID()
     const offlineBody = {
       label: 'Creada con PIN local', originUserId: login.data.user!.id, originDeviceId: deviceId,

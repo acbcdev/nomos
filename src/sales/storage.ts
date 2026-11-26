@@ -11,7 +11,7 @@ export type SalesOperation = {
   businessId: string
   deviceId: string
   actorId: string
-  kind: 'account'|'item'|'payment'|'delivery'|'cancel'|'refund'|'correction'|'cancel_item'
+  kind: 'account'|'item'|'payment'|'delivery'|'cancel'|'refund'|'correction'|'cancel_item'|'cash_movement'
   payload: Record<string, string|number|boolean|null>
   createdAt: string
   status: 'pending'|'sent'|'failed'

@@ -4,19 +4,25 @@
 
 **Blocked by:** [09: Completar una venta sin Mesas ni Inventario](09-completar-una-venta-sin-mesas-ni-inventario.md).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Etapa:** 2. Venta completa por controles.
 
 ## Criterios de aceptación
 
-- [ ] Registrar ingresos y retiros ajenos a ventas con concepto, responsable y permiso, requiriendo caja abierta.
-- [ ] Calcular esperado desde fondo inicial, entradas netas y salidas efectivas; contar cada movimiento una vez y no inventar ventas para cuadrar diferencias.
-- [ ] Cada celular participante termina el registro de movimientos del turno y sincroniza antes del cierre completo; haber sincronizado una vez no basta si puede seguir operando en ese turno.
-- [ ] Mostrar totales parciales como tales y bloquear cierre completo si falta información o hay revisión temporal pendiente.
-- [ ] Una persona autorizada puede cerrar aunque no sea quien abrió; registrar efectivo contado y diferencia, sin desglose por denominaciones.
-- [ ] Cerrar caja no termina cuentas, libera mesas ni equivale a cambiar día operativo; los movimientos posteriores corresponden al nuevo turno.
-- [ ] Conservar el cierre anterior y la trazabilidad de correcciones; los casos de celular perdido se completan en el ticket 12.
+- [x] Registrar ingresos y retiros ajenos a ventas con concepto, responsable y permiso, requiriendo caja abierta.
+- [x] Calcular esperado desde fondo inicial, entradas netas y salidas efectivas; contar cada movimiento una vez y no inventar ventas para cuadrar diferencias.
+- [x] Cada celular participante termina el registro de movimientos del turno y sincroniza antes del cierre completo; haber sincronizado una vez no basta si puede seguir operando en ese turno.
+- [x] Mostrar totales parciales como tales y bloquear cierre completo si falta información o hay revisión temporal pendiente.
+- [x] Una persona autorizada puede cerrar aunque no sea quien abrió; registrar efectivo contado y diferencia, sin desglose por denominaciones.
+- [x] Cerrar caja no termina cuentas, libera mesas ni equivale a cambiar día operativo; los movimientos posteriores corresponden al nuevo turno.
+- [x] Conservar el cierre anterior y la trazabilidad de correcciones; los casos de celular perdido se completan en el ticket 12.
+
+## Resultado
+
+Validación en Chromium como simulador: `pnpm backend:reset`, `pnpm test:backend` (9/9), E2E dirigida aprobada y `pnpm check` (lint, typecheck, 13 Vitest, build y 27 E2E; 3 omitidas por configuración). El recorrido registra entrada offline y salida online, sincroniza, identifica responsable, celular y permiso, bloquea movimientos posteriores a terminar, cierra con efectivo contado/diferencia y cobra una cuenta abierta en la caja siguiente. La revisión temporal bloquea el cierre; el umbral implementado es cinco minutos. No se usaron dispositivos físicos.
+
+Evidencia reproducible en [evidence/11](../evidence/11/README.md), con captura del cierre y la cuenta pendiente.
 
 ## Acuerdos aplicables
 

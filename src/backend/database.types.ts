@@ -65,9 +65,9 @@ export type Database = {
         Relationships: []
       }
       business_cash_registers: {
-        Row: { business_id: string; closed_at: string | null; id: string; opened_at: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status: string }
-        Insert: { business_id: string; closed_at?: string | null; id?: string; opened_at?: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status?: string }
-        Update: { business_id?: string; closed_at?: string | null; id?: string; opened_at?: string; opened_by?: string; opening_amount_minor_units?: string; opening_operation_id?: string; participating_device_ids?: string[]; status?: string }
+        Row: { business_id: string; closed_at: string | null; closed_by:string|null; closing_operation_id:string|null; expected_amount_minor_units:string|null; counted_amount_minor_units:string|null; difference_minor_units:string|null; id: string; opened_at: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status: string }
+        Insert: { business_id: string; closed_at?: string | null; closed_by?:string|null; closing_operation_id?:string|null; expected_amount_minor_units?:string|null; counted_amount_minor_units?:string|null; difference_minor_units?:string|null; id?: string; opened_at?: string; opened_by: string; opening_amount_minor_units: string; opening_operation_id: string; participating_device_ids: string[]; status?: string }
+        Update: { business_id?: string; closed_at?: string | null; closed_by?:string|null; closing_operation_id?:string|null; expected_amount_minor_units?:string|null; counted_amount_minor_units?:string|null; difference_minor_units?:string|null; id?: string; opened_at?: string; opened_by?: string; opening_amount_minor_units?: string; opening_operation_id?: string; participating_device_ids?: string[]; status?: string }
         Relationships: []
       }
       business_accounts: {
@@ -83,9 +83,9 @@ export type Database = {
         Relationships: []
       }
       business_account_payments: {
-        Row: { account_id: string; business_id: string; change_minor_units: string; created_at: string; created_by: string; id: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
-        Insert: { account_id: string; business_id: string; change_minor_units: string; created_at?: string; created_by: string; id?: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
-        Update: { account_id?: string; business_id?: string; change_minor_units?: string; created_at?: string; created_by?: string; id?: string; operation_id?: string; received_minor_units?: string; register_id?: string; total_minor_units?: string }
+        Row: { account_id: string; business_id: string; change_minor_units: string; created_at: string; created_by: string; device_id:string; recorded_at:string; time_reviewed_at:string|null; id: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
+        Insert: { account_id: string; business_id: string; change_minor_units: string; created_at?: string; created_by: string; device_id:string; recorded_at?:string; time_reviewed_at?:string|null; id?: string; operation_id: string; received_minor_units: string; register_id: string; total_minor_units: string }
+        Update: { account_id?: string; business_id?: string; change_minor_units?: string; created_at?: string; created_by?: string; device_id?:string; recorded_at?:string; time_reviewed_at?:string|null; id?: string; operation_id?: string; received_minor_units?: string; register_id?: string; total_minor_units?: string }
         Relationships: []
       }
       business_account_refunds: {
@@ -110,6 +110,18 @@ export type Database = {
         Row:{id:string;business_id:string;item_id:string;refund_id:string;operation_id:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at:string}
         Insert:{id?:string;business_id:string;item_id:string;refund_id:string;operation_id:string;reason:string;created_by:string;device_id:string;recorded_at:string;created_at?:string}
         Update:{id?:string;business_id?:string;item_id?:string;refund_id?:string;operation_id?:string;reason?:string;created_by?:string;device_id?:string;recorded_at?:string;created_at?:string}
+        Relationships:[]
+      }
+      business_cash_participants: {
+        Row:{register_id:string;device_id:string;finished_at:string|null;finished_by:string|null}
+        Insert:{register_id:string;device_id:string;finished_at?:string|null;finished_by?:string|null}
+        Update:{register_id?:string;device_id?:string;finished_at?:string|null;finished_by?:string|null}
+        Relationships:[]
+      }
+      business_cash_movements: {
+        Row:{id:string;business_id:string;register_id:string;operation_id:string;direction:string;amount_minor_units:string;reason:string;created_by:string;device_id:string;permission:string;recorded_at:string;created_at:string;time_reviewed_at:string|null}
+        Insert:{id?:string;business_id:string;register_id:string;operation_id:string;direction:string;amount_minor_units:string;reason:string;created_by:string;device_id:string;permission?:string;recorded_at:string;created_at?:string;time_reviewed_at?:string|null}
+        Update:{id?:string;business_id?:string;register_id?:string;operation_id?:string;direction?:string;amount_minor_units?:string;reason?:string;created_by?:string;device_id?:string;permission?:string;recorded_at?:string;created_at?:string;time_reviewed_at?:string|null}
         Relationships:[]
       }
     }
@@ -141,6 +153,10 @@ export type Database = {
       get_business_device_snapshot: { Args: { p_business_id: string; p_device_id: string }; Returns: Json }
       open_business_cash: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_opening_amount: string; p_operation_id: string; p_participating_device_ids: string[] }; Returns: Database['public']['Tables']['business_cash_registers']['Row'] }
       get_open_business_cash: { Args: { p_business_id: string }; Returns: Database['public']['Tables']['business_cash_registers']['Row'][] }
+      get_business_cash_summary:{Args:{p_business_id:string;p_device_id:string;p_actor_id:string};Returns:Json}
+      finish_business_cash_participation:{Args:{p_register_id:string;p_device_id:string;p_actor_id:string};Returns:Database['public']['Tables']['business_cash_participants']['Row']}
+      create_business_cash_movement:{Args:{p_operation_id:string;p_business_id:string;p_register_id:string;p_device_id:string;p_actor_id:string;p_direction:string;p_amount:string;p_reason:string;p_recorded_at?:string};Returns:Database['public']['Tables']['business_cash_movements']['Row']}
+      close_business_cash:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_counted_amount:string};Returns:Database['public']['Tables']['business_cash_registers']['Row']}
       list_cash_participant_devices: { Args: { p_business_id: string }; Returns: { device_id: string; expires_at: string; name: string }[] }
       update_business_cash_entry_mode: { Args: { p_business_id: string; p_mode: 'exact' | 'received' }; Returns: undefined }
       update_business_payment_timing: { Args: { p_business_id: string; p_service_mode: string; p_timing: 'before_service' | 'after_service' }; Returns: undefined }
@@ -151,7 +167,7 @@ export type Database = {
       cancel_paid_business_item:{Args:{p_operation_id:string;p_business_id:string;p_device_id:string;p_actor_id:string;p_item_id:string;p_reason:string;p_recorded_at?:string};Returns:Database['public']['Tables']['business_account_item_cancellations']['Row']}
       create_business_account: { Args: { p_actor_id: string; p_business_id: string; p_device_id: string; p_linked_from?: string | null; p_name: string; p_operation_id: string; p_service_mode: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
       add_business_account_item: { Args: { p_account_id: string; p_actor_id: string; p_amount: string | null; p_business_id: string; p_delivered?: boolean; p_device_id: string; p_operation_id: string; p_product_id: string; p_quantity: number | null }; Returns: Database['public']['Tables']['business_account_items']['Row'] }
-      pay_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_received: string }; Returns: Database['public']['Tables']['business_account_payments']['Row'] }
+      pay_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_received: string;p_recorded_at?:string }; Returns: Database['public']['Tables']['business_account_payments']['Row'] }
       cancel_empty_business_account: { Args: { p_account_id: string; p_actor_id: string; p_business_id: string; p_device_id: string; p_operation_id: string; p_reason: string }; Returns: Database['public']['Tables']['business_accounts']['Row'] }
       list_business_accounts: { Args: { p_business_id: string }; Returns: Database['public']['Tables']['business_accounts']['Row'][] }
       list_business_account_items: { Args: { p_account_id: string }; Returns: Database['public']['Tables']['business_account_items']['Row'][] }
