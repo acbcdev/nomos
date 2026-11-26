@@ -1,0 +1,11 @@
+$ pnpm exec playwright test e2e/service-movements.spec.ts --project=chromium --project=chromium-mobile --project=webkit-mobile --workers=1
+Running 6 tests using 1 worker
+  ✓ [chromium] prepares and delivers partial quantities online and offline
+  ✓ [chromium] sells takeout without a preparation queue when tracking is disabled
+  ✓ [chromium-mobile] prepares and delivers partial quantities online and offline
+  ✓ [chromium-mobile] sells takeout without a preparation queue when tracking is disabled
+  ✓ [webkit-mobile] prepares and delivers partial quantities online and offline
+  ✓ [webkit-mobile] sells takeout without a preparation queue when tracking is disabled
+6 passed (26.8s)
+
+El recorrido fija mostrador con cobro después y seguimiento activado; para llevar con cobro antes y seguimiento activado. Confirma que la entrega queda bloqueada antes del cobro y que la preparación parcial debe registrarse antes de entregar. El segundo caso configura para llevar con cobro después y seguimiento desactivado; confirma que el producto se agrega como entregado y no presenta cola de preparación. Ambos pasaron en Chromium de escritorio, Pixel 7 emulado y perfil iPhone 17/WebKit.
