@@ -14,4 +14,4 @@ Revalidación tras corregir una carrera del test en WebKit: `pnpm exec playwrigh
 
 Revalidación final:
 $ pnpm check
-Resultado: ambos órdenes pasaron en Chromium, Pixel 7/Chromium emulado e iPhone 17/WebKit emulado. La prueba cierra el segundo contexto antes del primero; ambos cierres terminaron sin error. El comando completo terminó con 65 pruebas E2E pasadas y 13 omitidas.
+Resultado de esa corrida histórica: ambos órdenes pasaron en Chromium, Pixel 7/Chromium emulado e iPhone 17/WebKit emulado. La prueba cierra el segundo contexto antes del primero; ambos cierres terminaron sin error. La última corrida completa de `pnpm check` terminó con 84 pruebas E2E pasadas y 0 omitidas.

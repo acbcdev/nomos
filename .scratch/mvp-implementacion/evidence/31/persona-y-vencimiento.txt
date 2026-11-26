@@ -12,6 +12,6 @@ Resultado observado: 3 passed en los mismos perfiles.
 
 `device-person-switch.spec.ts` prepara un celular con dos personas autorizadas y dos PIN. Cada persona guarda una operación sin conexión. El test verifica que ambas pendientes sobreviven al cambio y que cada registro conserva el identificador de la persona que lo creó.
 
-`device-expiration.spec.ts` avanza el reloj de la sonda sintética de sincronización 31 minutos: se conserva la pendiente y ya no aparece el control de nuevas escrituras. Esta sonda usa una autorización sintética de 30 minutos; no sustituye la medición de vigencia real del turno de 12 horas de margen y 72 horas de límite.
+`device-expiration.spec.ts` avanza el reloj de la sonda sintética de sincronización 31 minutos: se conserva una pendiente y desaparecen el formulario y el botón de escritura. Esto comprueba el bloqueo de la interfaz, no un rechazo del servidor. La sonda usa una autorización sintética de 30 minutos; no sustituye la medición de vigencia real del turno de 12 horas de margen y 72 horas de límite.
 
 Ambos recorridos usan datos de prueba y perfiles de navegador emulados; no representan validación en hardware físico ni aceptación del negocio.

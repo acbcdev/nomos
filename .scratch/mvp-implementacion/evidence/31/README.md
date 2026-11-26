@@ -16,7 +16,7 @@
 | Venta integral, recibo, reembolso, corrección, revisión de reloj y cierre | Pasó | Pasó | Pasó |
 | Reinicio del navegador y actualización de PWA con operaciones pendientes | Pasó | Pasó | Pasó |
 | Cambio entre dos personas con pendientes atribuidos a cada PIN | Pasó | Pasó | Pasó |
-| Vencimiento de autorización sintética conserva consulta y bloquea nuevas escrituras | Pasó | Pasó | Pasó |
+| Vencimiento sintético conserva pendientes y oculta el formulario de escritura | Pasó | Pasó | Pasó |
 
 La corrida final de `pnpm check` pasó lint (con advertencias), typecheck, 25 pruebas unitarias, build y E2E: 84 pasaron y 0 se omitieron. El reinicio/actualización de la PWA con operaciones pendientes ahora corre en Chromium escritorio, Pixel 7 emulado (Chromium móvil) y iPhone 17 emulado (WebKit móvil). Se ampliaron seis recorridos de negocio —Gastos y adjuntos, Inventario, Notas, costos de receta, cuentas de mesa y vínculo gasto/compra— a los tres perfiles. El cambio entre dos personas y la sonda sintética de vencimiento también pasaron en los tres perfiles. Ambos órdenes de reconexión pasaron en los tres perfiles, incluido el cierre de ambos contextos WebKit. `pnpm test:backend` pasó 19/19.
 
@@ -28,7 +28,7 @@ La integración con Pedidos, Mesas, Inventario, Gastos y Notas activos pasó en 
 
 La conciliación de dos cobros físicos, los reembolsos duplicados, la operación posterior a revocación y el cierre incompleto por celular perdido pasaron en los tres perfiles ([comandos y resultados](conflictos-pago-reembolso.txt)). Las capturas separan cada perfil para cobros, revocación, cierre pendiente y resolución del reembolso duplicado.
 
-El cambio entre dos personas conserva las operaciones locales atribuidas a cada PIN; la sonda sintética de 30 minutos conserva pendientes y bloquea nuevas escrituras al vencer ([comandos, resultados y límite de la sonda](persona-y-vencimiento.txt)). No demuestra el margen real de 12 horas ni el límite máximo de 72 horas del turno.
+El cambio entre dos personas conserva las operaciones locales atribuidas a cada PIN; la sonda sintética de 30 minutos conserva pendientes y oculta los controles de escritura al vencer ([comandos, resultados y límite de la sonda](persona-y-vencimiento.txt)). No prueba un rechazo del servidor ni demuestra el margen real de 12 horas o el límite máximo de 72 horas del turno.
 
 El flujo integral de venta por controles también pasó en los tres perfiles: configuración, efectivo exacto, recibo, corrección, reembolso, venta offline, movimiento de caja con hora dudosa y revisión, cierre, cuenta que continúa al siguiente turno y cobro posterior ([comando y resultados](flujo-integral-venta-cierre.txt)). Las capturas finales separan los perfiles.
 
