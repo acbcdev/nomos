@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 for (const scenario of [
-  { name: 'turn margin', turnEndsHours: 1, expectedExpiryHours: 13 },
-  { name: 'hard limit', turnEndsHours: 65, expectedExpiryHours: 72 },
+  { name: 'turn margin', turnEndsHours: 1 },
+  { name: 'hard limit', turnEndsHours: 65 },
 ]) {
   test(`real device authorization expires at the configured ${scenario.name}`, async ({ page }) => {
     await page.clock.install({ time: new Date() })
