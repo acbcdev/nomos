@@ -1,22 +1,22 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from "@playwright/test";
 
-const port = process.env.PLAYWRIGHT_PORT ?? '4173'
-const baseURL = `http://127.0.0.1:${port}`
+const port = process.env.PLAYWRIGHT_PORT ?? "4173";
+const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: "./e2e",
   workers: 1,
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    trace: "retain-on-failure",
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'chromium-mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'webkit-mobile', use: { ...devices['iPhone 17'], browserName: 'webkit' } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium-mobile", use: { ...devices["Pixel 7"] } },
+    { name: "webkit-mobile", use: { ...devices["iPhone 17"], browserName: "webkit" } },
   ],
   webServer: {
     command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: baseURL,
   },
-})
+});
