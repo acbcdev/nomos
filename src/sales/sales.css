@@ -21,4 +21,10 @@
 .sales-participants label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px}
 .sales-participants label small{grid-column:2;color:var(--muted-foreground)}
 .receipt{border-color:var(--accent)}
+.manual-assistant .assistant-proposal{display:grid;gap:14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:16px}
+.manual-assistant .assistant-proposal dl{display:grid;gap:8px;margin:0}
+.manual-assistant .assistant-proposal dl div{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr);gap:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.manual-assistant .assistant-proposal dt{font-weight:600}
+.manual-assistant .assistant-proposal dd{margin:0;overflow-wrap:anywhere}
+.manual-assistant .assistant-proposal h3{margin:0}
 @media(max-width:600px){.sales-main{padding:20px 16px 48px}.sales-products{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-sync{align-items:flex-start;flex-direction:column}}

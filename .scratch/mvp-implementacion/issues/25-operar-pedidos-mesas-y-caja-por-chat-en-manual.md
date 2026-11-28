@@ -4,7 +4,7 @@
 
 **Blocked by:** [24: Completar pérdidas, devoluciones y reactivación de Inventario](24-completar-perdidas-devoluciones-y-reactivacion-de-inventario.md).
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 **Etapa:** 5. Capacidades de IA.
 
@@ -22,6 +22,10 @@
 ## Acuerdos aplicables
 
 Leer los [acuerdos de ejecución y cierre](../README.md#acuerdos-de-ejecucion-y-cierre), incluida la identidad visual aprobada. Este ticket incluye el recorrido completo aplicable y su evidencia; no se cierra solo por instalar dependencias o dejar código sin verificar.
+
+## Evidencia de implementación
+
+La interfaz BYOK, las reglas y la migración local están implementadas. Sigue pendiente ejecutar la evaluación sintética desde la pantalla con la clave y el modelo elegidos por el negocio y completar la demostración del recorrido. Ver [evidencia del ticket 25](../evidence/25/README.md).
 
 ## Fuentes
 

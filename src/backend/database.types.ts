@@ -330,6 +330,12 @@ export type Database = {
       list_business_paid_accounts: { Args: { p_business_id: string }; Returns: { id: string; name: string; paid_at: string;table_id:string|null }[] }
       get_business_receipt: { Args: { p_account_id: string }; Returns: Json }
       update_offline_authorization_limits: { Args: { p_business_id: string; p_hard_limit_hours: number; p_margin_hours: number }; Returns: undefined }
+      get_business_manual_chat_settings: { Args: { p_business_id: string }; Returns: { enabled:boolean;model:string;evaluation_version:string;configuration_hash:string;exact_proposal_rate:number;clarification_rate:number;invariant_violations:number;daily_limit_usd:number;input_usd_per_million:number;output_usd_per_million:number;evaluated_at:string;daily_cost_usd:number }[] }
+      save_business_manual_chat_evaluation: { Args: { p_business_id:string;p_model:string;p_evaluation_version:string;p_configuration_hash:string;p_exact_proposal_rate:number;p_clarification_rate:number;p_invariant_violations:number;p_daily_limit_usd:number;p_input_usd_per_million:number;p_output_usd_per_million:number }; Returns: undefined }
+      set_business_manual_chat_enabled: { Args: { p_business_id:string;p_enabled:boolean;p_evaluation_version:string;p_configuration_hash:string }; Returns: undefined }
+      record_business_manual_chat_usage: { Args: { p_business_id:string;p_model:string;p_evaluation_version:string;p_configuration_hash:string;p_input_tokens:number;p_output_tokens:number }; Returns: number }
+      record_business_manual_chat_evaluation_usage: { Args: { p_business_id:string;p_model:string;p_configuration_hash:string;p_daily_limit_usd:number;p_input_usd_per_million:number;p_output_usd_per_million:number;p_input_tokens:number;p_output_tokens:number }; Returns: boolean }
+      report_business_manual_chat_incident: { Args: { p_business_id:string;p_reason:string }; Returns: undefined }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

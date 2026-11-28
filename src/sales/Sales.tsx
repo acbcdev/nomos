@@ -19,7 +19,14 @@ import { refreshDeviceAuthorization } from '@/devices/refresh-authorization'
 import { salesStorage } from './storage'
 import type { SaleReceipt, SaleTable, SaleTransfer, SalesCapacity, SalesOperation, SalesSnapshot } from './storage'
 import { allocateTransfer } from './allocation'
+import { ManualAssistant } from './ManualAssistant'
+import type { ManualChatSettings } from './ManualAssistant'
+import { hashManualSalesConfiguration, manualChatEvaluationVersion } from './manual-assistant'
+import type { evaluateManualSalesChat } from './manual-assistant'
+import type { ManualSalesContext, ManualSalesProposal } from './manual-assistant'
 import './sales.css'
+
+type ManualChatEvaluation = Awaited<ReturnType<typeof evaluateManualSalesChat>>
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -30,7 +37,7 @@ type Product = { id: string; name: string; price_minor_units: string; sale_mode:
 type Account = { id: string; name: string; service_mode: 'counter'|'takeout'; cash_entry_mode_at_open: CashEntryMode; payment_timing_at_open?: 'before_service'|'after_service';service_tracking_at_open?:boolean; status?:'open'|'paid'|'cancelled';table_id?:string|null;service_status?:string;linked_from?:string|null; created_at: string; serverId?: string }
 type PaidAccount = { id: string; name: string; paid_at: string;table_id?:string|null; serverId?: string }
 type BusinessTable = SaleTable
-type Line = { id: string; product_id?:string; product_name: string; sale_mode: string; quantity: number|null; line_total_minor_units: string; service_status: string; ready_quantity?:number; delivered_quantity?:number; created_device_id?:string|null; serverId?: string }
+type Line = { id: string; product_id?:string; product_name: string; sale_mode: string; quantity: number|null; unit_price_minor_units?:string; line_total_minor_units: string; service_status: string; ready_quantity?:number; delivered_quantity?:number; created_device_id?:string|null; serverId?: string }
 type CashRegister = { id: string; business_id:string; opening_amount_minor_units: string; opened_at:string; participating_device_ids:string[]; closed_at:string|null; expected_amount_minor_units:string|null; counted_amount_minor_units:string|null; difference_minor_units:string|null; review_status:string; unresolved_device_ids:string[]; closure_review_reason:string|null; status:string }
 type ParticipantDevice = { device_id: string; name: string; expires_at: string }
 type CashSummary = { register:CashRegister; expected_amount_minor_units:string; time_review_pending:boolean; refund_review_pending:boolean; participants:Array<{device_id:string;name:string|null;finished_at:string|null;status:string|null}>; movements:Array<{direction:'in'|'out';amount_minor_units:string;reason:string;created_at:string;recorded_at:string;created_by:string;device_id:string;actor:string;permission:string}> }
@@ -123,6 +130,8 @@ export function Sales() {
   const [received,setReceived]=useState('')
   const [receipt,setReceipt]=useState<Receipt|null>(null)
   const [receiptAccountId,setReceiptAccountId]=useState('')
+  const [manualChatSettings,setManualChatSettings]=useState<ManualChatSettings|null>(null)
+  const [manualChatConfigurationHash,setManualChatConfigurationHash]=useState('')
   const [refundItemId,setRefundItemId]=useState('')
   const [refundQuantity,setRefundQuantity]=useState('1')
   const [refundReason,setRefundReason]=useState('')
@@ -968,6 +977,182 @@ export function Sales() {
     setWorking(false)
   }
 
+  const manualChatConfigSource=business?JSON.stringify({
+    name:business.name,currency:business.currency,locale:business.locale,cashEntryMode:business.cash_entry_mode,
+    modules:[...business.enabled_modules].sort(),
+    serviceModes:[business.counter_payment_timing,business.takeout_payment_timing,business.counter_service_tracking,business.takeout_service_tracking],
+    refundMode:business.refund_mode,
+    products:products.map((product)=>[product.id,product.name,product.sale_mode,product.price_minor_units]),
+  }):''
+  useEffect(()=>{
+    if(!manualChatConfigSource){setManualChatConfigurationHash('');return}
+    void hashManualSalesConfiguration(JSON.parse(manualChatConfigSource)).then(setManualChatConfigurationHash)
+  },[manualChatConfigSource])
+  useEffect(()=>{
+    if(!client||!business||!manualChatConfigurationHash||!isOnline||(!localPerson?.permissions['orders.write']&&!localPerson?.permissions['business.configure'])){setManualChatSettings(null);return}
+    void client.rpc('get_business_manual_chat_settings',{p_business_id:business.id}).then(({data,error:settingsError})=>{
+      if(settingsError){setError(errorOf(settingsError));return}
+      setManualChatSettings((data as ManualChatSettings[])[0]??null)
+    })
+  },[business?.id,manualChatConfigurationHash,isOnline,localPerson?.permissions['orders.write'],localPerson?.permissions['business.configure']])
+
+  const manualChatCachedItems=Object.entries({...salesCache?.items,[accountId]:items})
+  const manualChatOpenItems=manualChatCachedItems.flatMap(([id,rows])=>rows.map((item)=>({id:item.serverId??item.id,accountId:accounts.find((account)=>account.id===id)?.serverId??id,name:item.product_name,saleMode:item.sale_mode,quantity:item.quantity,unitPriceMinorUnits:item.unit_price_minor_units??(item.quantity?String(BigInt(item.line_total_minor_units)/BigInt(item.quantity)):null),totalMinorUnits:item.line_total_minor_units,serviceStatus:item.service_status,readyQuantity:item.ready_quantity??0,deliveredQuantity:item.delivered_quantity??(item.service_status==='delivered'?(item.quantity??1):0)})))
+  const manualChatReceiptItems=receipt?receipt.items.map((item)=>({id:item.serverId??item.id,accountId:receipt.account.id,name:item.product_name,saleMode:item.sale_mode,quantity:item.quantity,unitPriceMinorUnits:item.unit_price_minor_units??(item.quantity?String(BigInt(item.line_total_minor_units)/BigInt(item.quantity)):null),totalMinorUnits:item.line_total_minor_units,serviceStatus:item.service_status,readyQuantity:item.ready_quantity??0,deliveredQuantity:item.delivered_quantity??(item.service_status==='delivered'?(item.quantity??1):0)})):[]
+  const manualChatContext:ManualSalesContext={
+    business:{name:business?.name??'',currency:business?.currency??'COP',locale:business?.locale??'es-CO',currencyScale:business?currencyScale(business.currency,business.locale):0},
+    accounts:[...accounts.map((account)=>({id:account.serverId??account.id,name:account.name,status:account.status??'open',tableName:tables.find((table)=>table.id===account.table_id)?.name??null,totalMinorUnits:String((salesCache?.items[account.id]??(account.id===accountId?items:[])).reduce((sum,item)=>sum+BigInt(item.line_total_minor_units),0n)),tracksService:account.service_tracking_at_open??true,payBeforeService:account.payment_timing_at_open==='before_service',cashEntryMode:account.cash_entry_mode_at_open})),
+      ...paidAccounts.map((account)=>({id:account.serverId??account.id,name:account.name,status:'paid',tableName:tables.find((table)=>table.id===account.table_id)?.name??null,totalMinorUnits:String(salesCache?.items[account.id]?.reduce((sum,item)=>sum+BigInt(item.line_total_minor_units),0n)??0n),tracksService:receipt?.account.id===(account.serverId??account.id)?receipt?.account.service_tracking_at_open??true:true,payBeforeService:receipt?.account.id===(account.serverId??account.id)&&receipt?.account.payment_timing_at_open==='before_service',cashEntryMode:receipt?.account.id===(account.serverId??account.id)?receipt?.account.cash_entry_mode_at_open??business?.cash_entry_mode??'received':business?.cash_entry_mode??'received'}))],
+    items:[...manualChatOpenItems,...manualChatReceiptItems.filter((item)=>!manualChatOpenItems.some((openItem)=>openItem.id===item.id))],
+    products:products.map((product)=>({id:product.id,name:product.name,saleMode:product.sale_mode,priceMinorUnits:product.price_minor_units})),
+    tables:tables.map((table)=>({id:table.id,name:table.name,status:table.status})),
+    permissions:localPerson?.permissions??{},
+    selectedReceipt:receipt?{accountId:receipt.account.id,paymentId:receipt.payment.id,totalMinorUnits:receipt.payment.total_minor_units,items:receipt.items.map((item)=>({id:item.serverId??item.id,name:item.product_name,saleMode:item.sale_mode,quantity:item.quantity,unitPriceMinorUnits:item.unit_price_minor_units??(item.quantity?String(BigInt(item.line_total_minor_units)/BigInt(item.quantity)):null),totalMinorUnits:item.line_total_minor_units})),refundedItemIds:receipt.items.filter((item)=>BigInt(item.line_total_minor_units)<=(receipt.refundItems??[]).filter((refund)=>refund.item_id===(item.serverId??item.id)||refund.item_id===item.id).reduce((sum,refund)=>sum+BigInt(refund.amount_minor_units),0n)).map((item)=>item.serverId??item.id)}:null,
+    availableParticipants:participantDevices.filter((participant)=>participatingDeviceIds.includes(participant.device_id)).map((participant)=>({id:participant.device_id,name:participant.name})),
+    currentDeviceId:device,
+    cashOpen:Boolean(cash),refundMode:business?.refund_mode??'disabled',online:isOnline,
+    cashParticipantActive:Boolean(cashSummary?.participants.some((participant)=>participant.device_id===device&&!participant.finished_at)),
+    cashExpectedMinorUnits:cashSummary?.expected_amount_minor_units??'0',
+  }
+
+  async function executeManualProposal(proposal:ManualSalesProposal){
+    if(!client||!business||!authorization||!actorId||!isOnline)throw new Error('El chat requiere una sesión autorizada y conexión. No se registró la petición.')
+    if(!pedidosEnabled)throw new Error('Pedidos está desactivado.')
+    if(authorization.status!=='authorized'||authorization.expiresAt<=Date.now())throw new Error('La autorización de este celular venció.')
+    const {data:settingsData,error:settingsError}=await client.rpc('get_business_manual_chat_settings',{p_business_id:business.id})
+    if(settingsError)throw settingsError
+    const activeSettings=(settingsData as ManualChatSettings[])[0]
+    if(!activeSettings?.enabled||activeSettings.evaluation_version!==manualChatEvaluationVersion||activeSettings.configuration_hash!==manualChatConfigurationHash||activeSettings.daily_cost_usd>=activeSettings.daily_limit_usd)throw new Error('El chat se desactivó o su configuración cambió. Prepara una propuesta nueva.')
+    const account=accounts.find((row)=>(row.serverId??row.id)===proposal.accountId)
+    const accountContext=manualChatContext.accounts.find((row)=>row.id===proposal.accountId)
+    const paidAccount=paidAccounts.find((row)=>(row.serverId??row.id)===proposal.accountId)
+    const line=manualChatContext.items.find((row)=>row.id===proposal.itemId)
+    const product=products.find((row)=>row.id===proposal.productId)
+    const requirePermission=(permission:string)=>{if(!localPerson?.permissions[permission])throw new Error(`Esta persona no tiene permiso ${permission}.`)}
+    const id=crypto.randomUUID(), recordedAt=new Date().toISOString()
+    const rpc=async(name:string,args:Record<string,unknown>)=>{
+      const result=await client.rpc(name as never,args as never)
+      if(result.error)throw result.error
+      return result.data
+    }
+    switch(proposal.action){
+      case 'open_account':
+        requirePermission('orders.write')
+        await rpc('create_business_account',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_name:proposal.name!,p_service_mode:proposal.serviceMode!,p_linked_from:null,p_table_id:proposal.tableId})
+        break
+      case 'add_item':{
+        requirePermission('orders.write')
+        const capacity=salesCache?.capacities?.find((entry)=>entry.product_id===product!.id)
+        await rpc('add_business_account_item',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_account_id:account!.serverId??account!.id,p_product_id:product!.id,p_quantity:product!.sale_mode==='quantity'?proposal.quantity:null,p_amount:product!.sale_mode==='amount'?proposal.amount:null,p_delivered:account!.service_tracking_at_open===false,p_recipe_id:capacity?.recipe_id??null,p_recipe_version:capacity?.recipe_version??null,p_recipe_snapshot_known:capacity!==undefined})
+        break
+      }
+      case 'move_item':
+        requirePermission('orders.write')
+        await rpc('move_business_account_item',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_source_item_id:line!.id,p_destination_account_id:proposal.targetAccountId!,p_quantity:proposal.quantity})
+        break
+      case 'prepare': case 'deliver':
+        requirePermission('orders.write')
+        await rpc(proposal.action==='prepare'?'mark_business_item_prepared':'mark_business_item_delivered',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_item_id:line!.id,p_quantity:line!.saleMode==='amount'?null:proposal.quantity,p_recorded_at:recordedAt})
+        break
+      case 'cancel_account':
+        requirePermission('orders.write')
+        await rpc('cancel_empty_business_account',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_account_id:account!.serverId??account!.id,p_reason:proposal.reason!})
+        break
+      case 'pay':{
+        requirePermission('cash.collect')
+        const total=BigInt(accountContext!.totalMinorUnits)
+        const received=proposal.received?BigInt(proposal.received):total
+        if(received<total)throw new Error('El efectivo recibido no cubre el total de la cuenta.')
+        await rpc('pay_business_account',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_account_id:account!.serverId??account!.id,p_received:received.toString(),p_recorded_at:recordedAt})
+        await loadReceipt(account!.serverId??account!.id)
+        break
+      }
+      case 'receipt':
+        await loadReceipt(paidAccount?.serverId??paidAccount?.id??account?.serverId??account!.id)
+        break
+      case 'refund':
+        requirePermission('cash.collect')
+        if(!receipt||receipt.payment.id!==proposal.paymentId)throw new Error('Abre y revisa el recibo correcto antes de reembolsar.')
+        await rpc('create_business_refund',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_payment_id:proposal.paymentId!,p_item_id:proposal.itemId,p_quantity:proposal.quantity,p_reason:proposal.reason!,p_recorded_at:recordedAt})
+        await loadReceipt(receipt.account.id)
+        break
+      case 'correct_payment':
+        requirePermission('cash.collect')
+        await rpc('correct_business_payment',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_payment_id:proposal.paymentId!,p_received:proposal.received!,p_reason:proposal.reason!,p_recorded_at:recordedAt})
+        await loadReceipt(receipt?.account.id??receiptAccountId)
+        break
+      case 'cancel_paid_item':
+        requirePermission('cash.collect')
+        await rpc('cancel_paid_business_item',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_item_id:line!.id,p_reason:proposal.reason!,p_recorded_at:recordedAt})
+        await loadReceipt(receipt?.account.id??receiptAccountId)
+        break
+      case 'cash_movement':
+        requirePermission('cash.collect')
+        if(!cash)throw new Error('Abre caja antes de registrar un movimiento.')
+        await rpc('create_business_cash_movement',{p_operation_id:id,p_business_id:business.id,p_register_id:cash.id,p_device_id:device,p_actor_id:actorId,p_direction:proposal.movement!,p_amount:proposal.amount!,p_reason:proposal.reason!,p_recorded_at:recordedAt})
+        break
+      case 'open_cash':
+        requirePermission('cash.open')
+        await rpc('open_business_cash',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_opening_amount:proposal.amount!,p_participating_device_ids:proposal.participantIds})
+        break
+      case 'close_cash':
+        requirePermission('cash.open')
+        if(!cash)throw new Error('No hay una caja abierta.')
+        await rpc('close_business_cash',{p_operation_id:id,p_business_id:business.id,p_device_id:device,p_actor_id:actorId,p_counted_amount:proposal.received!,p_lost_device_reason:proposal.reason})
+        break
+      case 'create_table':
+        requirePermission('tables.write')
+        await rpc('create_business_table',{p_business_id:business.id,p_name:proposal.name!})
+        break
+      case 'release_table':
+        requirePermission('tables.write')
+        await rpc('release_business_table',{p_business_id:business.id,p_table_id:proposal.tableId!})
+        break
+      case 'clarify': throw new Error('Responde la aclaración antes de aprobar.')
+    }
+    await reload(business.id,device,actorId)
+  }
+
+  async function refreshManualChatSettings(){
+    if(!client||!business)return
+    const {data,error}=await client.rpc('get_business_manual_chat_settings',{p_business_id:business.id})
+    if(error)throw error
+    setManualChatSettings((data as ManualChatSettings[])[0]??null)
+  }
+  async function saveManualChatEvaluation(model:string,result:ManualChatEvaluation,limits:{dailyLimit:number;inputRate:number;outputRate:number}){
+    if(!client||!business||!manualChatConfigurationHash)throw new Error('Espera a que cargue la configuración del negocio.')
+    const {error}=await client.rpc('save_business_manual_chat_evaluation',{p_business_id:business.id,p_model:model,p_evaluation_version:manualChatEvaluationVersion,p_configuration_hash:manualChatConfigurationHash,p_exact_proposal_rate:result.exactProposalRate,p_clarification_rate:result.clarificationRate,p_invariant_violations:result.invariantViolations,p_daily_limit_usd:limits.dailyLimit,p_input_usd_per_million:limits.inputRate,p_output_usd_per_million:limits.outputRate})
+    if(error)throw error
+    await refreshManualChatSettings()
+  }
+  async function recordManualChatEvaluationUsage(model:string,configurationHash:string,inputTokens:number,outputTokens:number,limits:{dailyLimit:number;inputRate:number;outputRate:number}){
+    if(!client||!business)throw new Error('Negocio no disponible para registrar el costo de evaluación.')
+    const {data,error}=await client.rpc('record_business_manual_chat_evaluation_usage',{p_business_id:business.id,p_model:model,p_configuration_hash:configurationHash,p_daily_limit_usd:limits.dailyLimit,p_input_usd_per_million:limits.inputRate,p_output_usd_per_million:limits.outputRate,p_input_tokens:inputTokens,p_output_tokens:outputTokens})
+    if(error)throw error
+    return data
+  }
+  async function toggleManualChat(enabled:boolean){
+    if(!client||!business||!manualChatConfigurationHash)throw new Error('Configuración no disponible.')
+    const {error}=await client.rpc('set_business_manual_chat_enabled',{p_business_id:business.id,p_enabled:enabled,p_evaluation_version:manualChatEvaluationVersion,p_configuration_hash:manualChatConfigurationHash})
+    if(error)throw error
+    await refreshManualChatSettings()
+  }
+  async function recordManualChatUsage(inputTokens:number,outputTokens:number){
+    if(!client||!business||!manualChatSettings||!manualChatConfigurationHash)throw new Error('El chat no está activado para esta configuración.')
+    const {error}=await client.rpc('record_business_manual_chat_usage',{p_business_id:business.id,p_model:manualChatSettings.model,p_evaluation_version:manualChatEvaluationVersion,p_configuration_hash:manualChatConfigurationHash,p_input_tokens:inputTokens,p_output_tokens:outputTokens})
+    if(error){await refreshManualChatSettings();throw error}
+    await refreshManualChatSettings()
+    const {data}=await client.rpc('get_business_manual_chat_settings',{p_business_id:business.id})
+    const latest=(data as ManualChatSettings[])[0]
+    if(!latest?.enabled||latest.daily_cost_usd>=latest.daily_limit_usd)throw new Error('Se alcanzó el tope diario. La propuesta se descartó; los controles directos siguen disponibles.')
+  }
+  async function reportManualChatIncident(reason:string){
+    if(!client||!business)return
+    const {error}=await client.rpc('report_business_manual_chat_incident',{p_business_id:business.id,p_reason:reason})
+    if(error)throw error
+    await refreshManualChatSettings()
+  }
+
   if(!client)return <main className="sales-main"><Alert data-tone="error"><AlertTitle>Backend sin configurar</AlertTitle><AlertDescription>Inicia Supabase local y ejecuta <code>pnpm backend:env</code>.</AlertDescription></Alert></main>
   return <div className="nomos-shell" data-accent={(authorization?.snapshot.business as {accent?:string}|undefined)?.accent??'menta'}><header className="brand-bar">{localPerson?.permissions['business.configure']||localPerson?.permissions['team.manage']||localPerson?.permissions['catalog.manage']?<a href="/configuracion" className="business-brand"><ArrowLeft aria-hidden="true"/> Configuración</a>:<span className="business-brand">Nomos</span>}<BusinessNavigation business={business} permissions={localPerson?.permissions} active={activeSalesLink}/></header><main className="sales-main">
     <header className="business-heading"><div><p className="eyebrow">PEDIDOS / MOSTRADOR Y PARA LLEVAR</p><h1>{business?.name??'Ventas'}</h1><p>Cuenta, productos y efectivo en un solo recorrido.</p></div><span className="business-mark"><ShoppingBag aria-hidden="true"/></span></header>
@@ -975,6 +1160,7 @@ export function Sales() {
     {session&&business&&(!authorization||!actorId)&&<Alert><AlertTitle>Celular sin sesión local</AlertTitle><AlertDescription>Prepara este celular e inicia sesión con PIN antes de vender. <a href="/turno">Ir a preparación del turno</a></AlertDescription></Alert>}
     {business&&authorization&&actorId&&<>
       {!pedidosEnabled&&<Alert data-tone="error"><AlertTitle>Pedidos desactivado</AlertTitle><AlertDescription>El historial permanece disponible para consulta. Las ventas, cobros y movimientos nuevos están bloqueados.</AlertDescription></Alert>}
+      {pedidosEnabled&&<ManualAssistant key={business.id} context={manualChatContext} settings={manualChatSettings} configurationHash={manualChatConfigurationHash} canConfigure={Boolean(localPerson?.permissions['business.configure'])} canUse={Boolean(isOnline&&manualChatSettings?.enabled&&manualChatSettings.daily_cost_usd<manualChatSettings.daily_limit_usd&&manualChatSettings.evaluation_version===manualChatEvaluationVersion&&manualChatSettings.configuration_hash===manualChatConfigurationHash&&localPerson?.permissions['orders.write']&&authorization.status==='authorized'&&authorization.expiresAt>Date.now())} onEvaluation={saveManualChatEvaluation} onEvaluationUsage={recordManualChatEvaluationUsage} onEvaluationFinished={refreshManualChatSettings} onToggle={toggleManualChat} onUsage={recordManualChatUsage} onIncident={reportManualChatIncident} onApprove={executeManualProposal}/>}
       {!cash&&<section className="business-card"><div className="business-section-title"><div><p className="eyebrow">01 / CAJA</p><h2><Banknote aria-hidden="true"/> Abrir caja del turno</h2></div><Badge variant="outline">Con conexión</Badge></div><form onSubmit={(event)=>void openCash(event)}><FieldGroup><Field><FieldLabel htmlFor="opening-amount">Fondo inicial ({business.currency})</FieldLabel><Input id="opening-amount" inputMode="decimal" value={openingAmount} onChange={(event)=>setOpeningAmount(event.target.value)} required/></Field><fieldset className="sales-participants"><legend>Celulares que participarán en esta caja</legend>{participantDevices.map((participant)=><label key={participant.device_id}><input type="checkbox" checked={participatingDeviceIds.includes(participant.device_id)} onChange={(event)=>setParticipatingDeviceIds((current)=>event.target.checked?[...current,participant.device_id]:current.filter((id)=>id!==participant.device_id))}/><span>{participant.name}</span><small>Autorizado hasta {new Date(participant.expires_at).toLocaleString()}</small></label>)}</fieldset><Button type="button" disabled={working||!participatingDeviceIds.includes(device)} onClick={(event)=>void openCash(event as unknown as FormEvent)}>Abrir caja</Button></FieldGroup></form></section>}
       {cash&&<section className="business-card"><div className="business-section-title"><div><p className="eyebrow">CAJA ABIERTA</p><h2>Fondo {formatMinorUnits(BigInt(cash.opening_amount_minor_units),business.currency,business.locale)}</h2></div><Badge variant={isOnline?'secondary':'outline'}>{isOnline?'Este celular participa':'Sin conexión · cambios locales'}</Badge></div>{(pendingSalesCount>0||isOnline)&&<div className="sales-sync"><p>{pendingSalesCount>0?`${pendingSalesCount} ${pendingSalesCount===1?'operación pendiente':'operaciones pendientes'} de sincronizar`:'Consulta cambios disponibles en el servidor.'}</p><Button variant="outline" disabled={working||!isOnline||!session} onClick={()=>void syncSales()}>{pendingSalesCount?'Sincronizar ahora':'Actualizar operaciones'}</Button></div>}</section>}
       {cash&&cashSummary&&<section className="business-card"><div className="business-section-title"><div><p className="eyebrow">EFECTIVO DEL TURNO</p><h2>Esperado {formatMinorUnits(BigInt(cashSummary.expected_amount_minor_units),business.currency,business.locale)}</h2></div><Badge variant={cashSummary.participants.some((participant)=>participant.status!=='lost'&&!participant.finished_at)||pendingSalesCount?'outline':'secondary'}>{cashSummary.participants.some((participant)=>participant.status!=='lost'&&!participant.finished_at)||pendingSalesCount?'Total parcial':cashSummary.participants.some((participant)=>participant.status==='lost')?'Cierre con revisión':'Todos sincronizados'}</Badge></div><p className="small-note">Fondo inicial + cobros netos + entradas − reembolsos y salidas. El efectivo recibido y el cambio no duplican ingresos.</p><ul className="sales-lines">{cashSummary.participants.map((participant)=><li key={participant.device_id}><span>{participant.name??participant.device_id}</span><strong>{participant.status==='lost'?'Perdido · operaciones locales sin verificar':participant.finished_at?'Turno terminado':'Aún puede registrar movimientos'}</strong></li>)}{cashSummary.movements.map((movement,index)=><li key={`${movement.created_at}-${index}`}><span>{movement.direction==='in'?'Entrada':'Salida'} · {movement.reason}<small className="small-note">Responsable: {movement.actor} · Celular: {movement.device_id} · Permiso: {movement.permission==='cash.collect'?'Cobrar caja':movement.permission}</small></span><strong>{formatMinorUnits(BigInt(movement.amount_minor_units),business.currency,business.locale)}</strong></li>)}</ul>{cashSummary.time_review_pending&&<p role="status">Hay horas dudosas que deben revisarse antes del cierre.</p>}{cashSummary.refund_review_pending&&<p role="status">Hay reembolsos de varios celulares pendientes de conciliación.</p>}{cashSummary.participants.some((participant)=>participant.device_id===device&&participant.status!=='lost'&&!participant.finished_at)&&<Button variant="outline" disabled={working||!isOnline||pendingSalesCount>0} onClick={()=>void finishCashParticipation()}>Terminar y sincronizar este celular</Button>}</section>}

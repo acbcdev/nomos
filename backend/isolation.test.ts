@@ -1256,3 +1256,39 @@ test('inventory loss, physical returns and reactivation counts preserve stock wi
   const counted=await person.rpc('list_business_inventory_items',{p_business_id:reactivationId})
   assert.equal(counted.data?.find((item)=>item.id===flour.id)?.quantity_on_hand,275,'reactivation sets the physical count and does not replay old sales')
 })
+
+test('manual sales chat requires a fresh passing evaluation and stops at its daily budget',async()=>{
+  const person=client(),email=`nomos-manual-chat-${randomUUID()}@example.test`,password=`Local-${randomUUID()}!`
+  assert.equal((await person.auth.signUp({email,password})).error,null)
+  assert.equal((await person.auth.signInWithPassword({email,password})).error,null)
+  const businessId=(await person.rpc('create_test_business',{p_name:'Chat Manual'})).data!
+  const setup=await person.rpc('update_business_setup',{p_business_id:businessId,p_name:'Chat Manual',p_accent:'menta',p_currency:'COP',p_locale:'es-CO',p_time_zone:'America/Bogota',p_day_start:'04:00:00',p_enabled_modules:['pedidos']})
+  assert.equal(setup.error,null)
+  const saveEvaluation=(dailyLimit=1.5)=>person.rpc('save_business_manual_chat_evaluation',{
+    p_business_id:businessId,p_model:'test-model',p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64),
+    p_exact_proposal_rate:0.9,p_clarification_rate:0.95,p_invariant_violations:0,p_daily_limit_usd:dailyLimit,
+    p_input_usd_per_million:10,p_output_usd_per_million:10,
+  })
+  assert.equal((await person.rpc('set_business_manual_chat_enabled',{p_business_id:businessId,p_enabled:true,p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64)})).error?.message,'Evalúa el chat antes de activarlo')
+  assert.equal((await person.rpc('save_business_manual_chat_evaluation',{
+    p_business_id:businessId,p_model:'test-model',p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64),
+    p_exact_proposal_rate:0.89,p_clarification_rate:0.95,p_invariant_violations:0,p_daily_limit_usd:1,
+    p_input_usd_per_million:10,p_output_usd_per_million:10,
+  })).error?.message,'La evaluación o el límite de uso no cumplen los criterios acordados')
+  assert.equal((await saveEvaluation()).error,null)
+  assert.equal((await person.rpc('record_business_manual_chat_evaluation_usage',{p_business_id:businessId,p_model:'test-model',p_configuration_hash:'a'.repeat(64),p_daily_limit_usd:1.5,p_input_usd_per_million:10,p_output_usd_per_million:10,p_input_tokens:10_000,p_output_tokens:0})).data,false)
+  assert.equal((await person.rpc('set_business_manual_chat_enabled',{p_business_id:businessId,p_enabled:true,p_evaluation_version:'manual-chat-v1',p_configuration_hash:'b'.repeat(64)})).error?.message,'Se requiere una evaluación vigente y aprobada')
+  assert.equal((await person.rpc('set_business_manual_chat_enabled',{p_business_id:businessId,p_enabled:true,p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64)})).error,null)
+  assert.equal((await person.rpc('record_business_manual_chat_usage',{p_business_id:businessId,p_model:'test-model',p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64),p_input_tokens:100_000,p_output_tokens:0})).data,1)
+  assert.equal((await person.rpc('record_business_manual_chat_usage',{p_business_id:businessId,p_model:'test-model',p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64),p_input_tokens:40_000,p_output_tokens:0})).data,0.4)
+  const settings=await person.rpc('get_business_manual_chat_settings',{p_business_id:businessId})
+  assert.equal(settings.data?.[0]?.enabled,false,'reaching the cap disables the capability')
+  assert.equal(settings.data?.[0]?.daily_cost_usd,1.5)
+  assert.equal((await person.rpc('record_business_manual_chat_usage',{p_business_id:businessId,p_model:'test-model',p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64),p_input_tokens:1,p_output_tokens:0})).error?.message,'Chat desactivado')
+  assert.equal((await saveEvaluation()).error,null)
+  assert.equal((await person.rpc('set_business_manual_chat_enabled',{p_business_id:businessId,p_enabled:true,p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64)})).error?.message,'Se alcanzó el tope diario del chat')
+  assert.equal((await saveEvaluation(3)).error,null)
+  assert.equal((await person.rpc('set_business_manual_chat_enabled',{p_business_id:businessId,p_enabled:true,p_evaluation_version:'manual-chat-v1',p_configuration_hash:'a'.repeat(64)})).error,null)
+  assert.equal((await person.rpc('save_business_product',{p_business_id:businessId,p_product_id:null,p_name:'Cambio de catálogo',p_price_minor_units:'100',p_sale_mode:'quantity',p_active:true})).error,null)
+  assert.equal((await person.rpc('get_business_manual_chat_settings',{p_business_id:businessId})).data?.[0]?.enabled,false,'catalog changes disable the prior evaluation')
+})
