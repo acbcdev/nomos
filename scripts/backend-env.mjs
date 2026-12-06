@@ -8,7 +8,7 @@ const local = JSON.parse(result.stdout);
 if (local.API_URL !== "http://127.0.0.1:55321") throw new Error("Unexpected local project");
 writeFileSync(
   ".env.local",
-  `VITE_SUPABASE_URL=${local.API_URL}\nVITE_SUPABASE_PUBLISHABLE_KEY=${local.ANON_KEY}\n`,
+  `VITE_SUPABASE_URL=${local.API_URL}\nVITE_SUPABASE_PUBLISHABLE_KEY=${local.ANON_KEY}\nVITE_ANONYMOUS_TEST_MODE=true\n`,
   { mode: 0o600 },
 );
 console.log("Wrote only browser-safe URL and public key to ignored .env.local.");

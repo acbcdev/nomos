@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { formatMinorUnits, parseMinorUnits, currencyScale } from "@/business/money";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -84,14 +84,14 @@ export function Expenses() {
 
   async function load() {
     if (!client) return;
-    const { data } = await client.auth.getSession();
-    setSession(data.session);
-    if (!data.session) return;
+    const session = await getSessionOrCreateAnonymous(client);
+    setSession(session);
+    if (!session) return;
     const localAuthorizations = await readLocalAuthorizations();
     if (!navigator.onLine) {
       const local = localAuthorizations.find(
         (item) =>
-          item.authorizedUsers.some((person) => person.id === data.session!.user.id) &&
+          item.authorizedUsers.some((person) => person.id === session.user.id) &&
           item.status === "authorized",
       );
       if (!local) return;
@@ -106,7 +106,7 @@ export function Expenses() {
     const membership = await client
       .from("business_members")
       .select("business_id,permissions")
-      .eq("user_id", data.session.user.id)
+      .eq("user_id", session.user.id)
       .limit(1)
       .single();
     if (membership.error) throw membership.error;

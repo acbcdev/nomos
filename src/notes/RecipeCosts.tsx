@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { formatMinorUnits, parseMinorUnits, currencyScale } from "@/business/money";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import {
   displayIngredientCost,
   estimateIngredientCosts,
@@ -44,12 +44,16 @@ export function RecipeCosts({
   useEffect(() => {
     if (!canReadCosts || !url || !key) return;
     let active = true;
-    void createBackendClient(url, key)
-      .rpc("list_business_recipe_cost_inputs", { p_business_id: businessId })
+    const client = createBackendClient(url, key);
+    void getSessionOrCreateAnonymous(client)
+      .then(() => client.rpc("list_business_recipe_cost_inputs", { p_business_id: businessId }))
       .then((result) => {
         if (!active) return;
         if (result.error) setError(result.error.message);
         else setInputs(result.data as CostInput[]);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "No se pudo cargar costos.");
       });
     return () => {
       active = false;

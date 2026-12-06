@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import "../business/business.css";
 import {
   getLocalActiveUser,
@@ -32,7 +32,7 @@ type DeviceBusiness = {
   offline_margin_hours: number;
   offline_hard_limit_hours: number;
 };
-type DeviceMember = { user_id: string; email: string; permissions: Record<string, boolean> };
+type DeviceMember = { user_id: string; email: string | null; permissions: Record<string, boolean> };
 type DeviceRow = {
   id: string;
   name: string;
@@ -101,9 +101,13 @@ export function DeviceTurn() {
   useEffect(() => {
     if (!client) return;
     let alive = true;
-    void client.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
-    });
+    void getSessionOrCreateAnonymous(client)
+      .then((next) => {
+        if (alive) setSession(next);
+      })
+      .catch((cause: unknown) => {
+        if (alive) setError(errorText(cause));
+      });
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, next) => {
@@ -256,7 +260,7 @@ export function DeviceTurn() {
         status: "authorized",
         authorizedUsers: selected.map(({ user_id, email, permissions: grants }) => ({
           id: user_id,
-          email,
+          email: email ?? "Invitado",
           permissions: grants,
         })),
         snapshot: result.data.authorization_snapshot as Record<string, unknown>,
@@ -461,7 +465,7 @@ export function DeviceTurn() {
                               )
                             }
                           />
-                          <span>{member.email}</span>
+                          <span>{member.email || "Invitado"}</span>
                           <small>
                             {Object.entries(member.permissions)
                               .filter(([, allowed]) => allowed)

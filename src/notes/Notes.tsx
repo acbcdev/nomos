@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -69,13 +69,13 @@ export function Notes() {
     [notice, setNotice] = useState("");
   async function load() {
     if (!client) return;
-    const auth = await client.auth.getSession();
-    setSession(auth.data.session);
-    if (!auth.data.session) return;
+    const session = await getSessionOrCreateAnonymous(client);
+    setSession(session);
+    if (!session) return;
     const membership = await client
       .from("business_members")
       .select("business_id,permissions")
-      .eq("user_id", auth.data.session.user.id)
+      .eq("user_id", session.user.id)
       .limit(1)
       .single();
     if (membership.error) throw membership.error;

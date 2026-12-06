@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { inventoryStorage } from "@/inventory/storage";
 import { BusinessNavigation } from "./BusinessNavigation";
 import { currencyScale, formatMinorUnits, parseMinorUnits } from "./money";
@@ -79,7 +79,7 @@ type Business = {
 };
 type Member = {
   user_id: string;
-  email: string;
+  email: string | null;
   permissions: Partial<Record<Permission, boolean>>;
 };
 type Product = {
@@ -145,9 +145,13 @@ export function BusinessSetup() {
   useEffect(() => {
     if (!client) return;
     let alive = true;
-    void client.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
-    });
+    void getSessionOrCreateAnonymous(client)
+      .then((next) => {
+        if (alive) setSession(next);
+      })
+      .catch((cause: unknown) => {
+        if (alive) setError(messageOf(cause));
+      });
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, next) => {
@@ -852,7 +856,7 @@ export function BusinessSetup() {
                   {members.map((member) => (
                     <article className="member-card" key={member.user_id}>
                       <div className="member-heading">
-                        <strong>{member.email}</strong>
+                        <strong>{member.email || "Invitado"}</strong>
                         {member.user_id === session?.user.id && <Badge variant="outline">Tú</Badge>}
                       </div>
                       <div className="permission-grid">

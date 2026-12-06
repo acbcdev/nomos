@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { createBackendClient } from "@/backend/client";
+import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { currencyScale, formatMinorUnits, parseMinorUnits } from "@/business/money";
 import { BusinessNavigation } from "@/business/BusinessNavigation";
 import type { BusinessNavigationKey } from "@/business/business-navigation-links";
@@ -711,19 +711,18 @@ export function Sales() {
   useEffect(() => {
     if (!client) return;
     let alive = true;
-    void client.auth
-      .getSession()
-      .then(async ({ data }) => {
+    void getSessionOrCreateAnonymous(client)
+      .then(async (session) => {
         if (!alive) return;
-        setSession(data.session);
-        if (!data.session) {
+        setSession(session);
+        if (!session) {
           await loadOfflineSales();
           return;
         }
         const membership = await client
           .from("business_members")
           .select("business_id")
-          .eq("user_id", data.session.user.id)
+          .eq("user_id", session.user.id)
           .limit(1)
           .maybeSingle();
         if (membership.error) throw membership.error;

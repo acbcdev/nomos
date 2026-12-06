@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { createBackendClient, readTestOperations, saveTestOperation } from "@/backend/client";
+import {
+  createBackendClient,
+  getSessionOrCreateAnonymous,
+  readTestOperations,
+  saveTestOperation,
+} from "@/backend/client";
 import type { Database } from "@/backend/database.types";
 import { createLocalStore, type LocalRecord } from "@/local/storage";
 import { canDeviceWrite, hasDeviceQuotaRemaining } from "./authorization";
@@ -108,7 +113,9 @@ export function SyncViability() {
           : null,
       );
     };
-    void client.auth.getSession().then(({ data }) => applySession(data.session));
+    void getSessionOrCreateAnonymous(client)
+      .then(applySession)
+      .catch((cause: unknown) => setError(errorMessage(cause, "No se pudo iniciar la sesión.")));
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, next) => applySession(next));
