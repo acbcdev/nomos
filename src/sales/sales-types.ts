@@ -1,5 +1,7 @@
 import type { evaluateManualSalesChat } from "./manual-assistant";
-import type { SaleReceipt, SaleTable } from "./storage";
+import type { BackendClient } from "@/business/business-types";
+import type { LocalDeviceAuthorization } from "@/devices/local-auth";
+import type { SaleReceipt, SaleTable, SalesSnapshot } from "./storage";
 // React Compiler cannot lower BigInt literals inside components.
 export const ZERO = 0n;
 
@@ -303,3 +305,34 @@ export function minorUnitsInput(value: bigint, scale: number, decimal: string) {
   const digits = value.toString().padStart(scale + 1, "0");
   return scale ? `${digits.slice(0, -scale)}${decimal}${digits.slice(-scale)}` : digits;
 }
+
+export function cachedReceiptKey(snapshot: SalesSnapshot, id: string) {
+  return Object.entries(snapshot.receipts ?? {}).find(
+    ([key, candidate]) =>
+      key === id || candidate.account.id === id || snapshot.accountIds?.[key] === id,
+  )?.[0];
+}
+
+export type LocalPerson = LocalDeviceAuthorization["authorizedUsers"][number];
+
+/** Who is selling on this device, plus the feedback and sync actions every section shares. */
+export type SalesContext = {
+  client: BackendClient;
+  business: Business;
+  device: string;
+  actorId: string;
+  authorization: LocalDeviceAuthorization;
+  isOnline: boolean;
+  localPerson: LocalPerson | undefined;
+  decimalSeparator: string;
+  working: boolean;
+  perform: (task: () => Promise<void>) => Promise<void>;
+  fail: (message: string) => void;
+  confirm: (message: string) => void;
+  refresh: () => Promise<void>;
+  requirePedidosEnabled: () => boolean;
+  offlineAllowed: () => boolean;
+  countQueuedOperation: () => void;
+  recountPendingSales: () => Promise<void>;
+  markReviewQueueChanged: () => void;
+};

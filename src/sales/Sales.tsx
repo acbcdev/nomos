@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Session } from "@supabase/supabase-js";
-import { Banknote, LayoutGrid, Plus, ReceiptText, ShoppingBag } from "lucide-react";
+import { LayoutGrid, Plus, ReceiptText, ShoppingBag } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ import {
   type UnverifiedOperationReview,
   type UnverifiedOperationHistory,
   type Receipt,
+  type SalesContext,
   itemFullyRefunded,
   getDeviceId,
   errorOf,
@@ -55,6 +56,7 @@ import {
   unverifiedFieldLabels,
   minorUnitsInput,
 } from "./sales-types";
+import { CashMovement, CashStatus, CashSummaryCard, CloseCash, OpenCash } from "./SalesCash";
 import { SalesManualChat } from "./SalesManualChat";
 import "./sales.css";
 import { attempt, now } from "@/lib/utils";
@@ -123,12 +125,6 @@ export function Sales() {
   const [lineServiceStatus, setLineServiceStatus] = useState<"delivered" | "pending">("delivered");
   const [cancelReason, setCancelReason] = useState("");
   const [linkedFrom, setLinkedFrom] = useState<string | null>(null);
-  const [openingAmount, setOpeningAmount] = useState("");
-  const [movementDirection, setMovementDirection] = useState<"in" | "out">("out");
-  const [movementAmount, setMovementAmount] = useState("");
-  const [movementReason, setMovementReason] = useState("");
-  const [countedAmount, setCountedAmount] = useState("");
-  const [lostDeviceReason, setLostDeviceReason] = useState("");
   const [cashReviewReason, setCashReviewReason] = useState("");
   const [selectedProduct, setSelectedProduct] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -683,8 +679,7 @@ export function Sales() {
     };
   }, [business, accountId, isOnline, selectedAccount?.serverId]);
 
-  async function openCash(event: FormEvent) {
-    event.preventDefault();
+  async function openCash(openingAmount: string) {
     if (!requirePedidosEnabled()) return;
     if (!client || !business || !authorization || !actorId) {
       setError("Inicia una sesión local autorizada para abrir la caja.");
@@ -714,186 +709,19 @@ export function Sales() {
       else {
         setCash(data as CashRegister);
         await saveSalesCache({ cash: data as CashRegister });
-        try {
+        const refreshFailure = await attempt(async () => {
           const updated = await refreshDeviceAuthorization(client, authorization);
           if (updated) {
             setAuthorization(updated);
             await reload(business.id, device, actorId);
           }
-        } catch (cause) {
-          setError(`La caja abrió, pero no se pudo actualizar la copia offline: ${errorOf(cause)}`);
-        }
+        });
+        if (refreshFailure)
+          setError(
+            `La caja abrió, pero no se pudo actualizar la copia offline: ${errorOf(refreshFailure.cause)}`,
+          );
         setNotice(
           "Caja abierta para los celulares seleccionados. Cada uno sincroniza antes de operar sin conexión.",
-        );
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function recordCashMovement(event: FormEvent) {
-    event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!client || !business || !cash || !actorId) {
-      setError("Necesitas una caja abierta y una sesión local autorizada.");
-      return;
-    }
-    const participant = cashSummary?.participants.find((item) => item.device_id === device);
-    if (!participant || participant.finished_at) {
-      setError("Este celular ya terminó su participación en la caja.");
-      return;
-    }
-    const amountMinor = parseMinorUnits(
-      movementAmount,
-      currencyScale(business.currency, business.locale),
-      decimalSeparator,
-    );
-    if (amountMinor === null || amountMinor <= ZERO || !movementReason.trim()) {
-      setError("Escribe un importe positivo y un concepto.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const recordedAt = new Date().toISOString();
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          setError("Este celular no tiene permiso vigente para registrar movimientos.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId: crypto.randomUUID(),
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "cash_movement",
-          payload: {
-            registerId: cash.id,
-            direction: movementDirection,
-            amount: amountMinor.toString(),
-            reason: movementReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        setPendingSalesCount((count) => count + 1);
-        setNotice(
-          "Movimiento guardado en este celular; el total visible queda parcial hasta sincronizar.",
-        );
-      } else {
-        const { error } = await client.rpc("create_business_cash_movement", {
-          p_operation_id: crypto.randomUUID(),
-          p_business_id: business.id,
-          p_register_id: cash.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_direction: movementDirection,
-          p_amount: amountMinor.toString(),
-          p_reason: movementReason.trim(),
-          p_recorded_at: recordedAt,
-        });
-        if (error) setError(error.message);
-        else {
-          setNotice("Movimiento de caja registrado.");
-          await reload(business.id, device, actorId);
-        }
-      }
-      setMovementAmount("");
-      setMovementReason("");
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function finishCashParticipation() {
-    if (!requirePedidosEnabled()) return;
-    if (!client || !business || !cash || !actorId || !isOnline) {
-      setError("Sincroniza este celular con conexión antes de terminar su participación.");
-      return;
-    }
-    const pending = await salesStorage.pending(business.id);
-    if (pending.length) {
-      setError(`Sincroniza sus ${pending.length} operaciones antes de terminar este celular.`);
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("finish_business_cash_participation", {
-        p_register_id: cash.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-      });
-      if (error) setError(error.message);
-      else {
-        await reload(business.id, device, actorId);
-        setNotice("Este celular terminó y sincronizó sus movimientos de caja.");
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function closeCash(event: FormEvent) {
-    event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!client || !business || !cash || !actorId || !localPerson?.permissions["cash.open"]) {
-      setError("Necesitas permiso para cerrar la caja.");
-      return;
-    }
-    const count = parseMinorUnits(
-      countedAmount,
-      currencyScale(business.currency, business.locale),
-      decimalSeparator,
-    );
-    if (count === null || count < ZERO) {
-      setError("Escribe el efectivo contado.");
-      return;
-    }
-    const participants = cashSummary?.participants ?? [];
-    const lostDevices = participants.filter((participant) => participant.status === "lost");
-    if (
-      pendingSalesCount ||
-      participants.some(
-        (participant) => participant.status !== "lost" && !participant.finished_at,
-      ) ||
-      cashSummary?.time_review_pending ||
-      cashSummary?.refund_review_pending
-    ) {
-      setError(
-        "La caja sigue parcial: sincroniza y termina todos los celulares vigentes y resuelve las revisiones pendientes.",
-      );
-      return;
-    }
-    if (lostDevices.length > 0 && !lostDeviceReason.trim()) {
-      setError(
-        "Justifica el cierre mientras hay operaciones locales no verificadas de un celular perdido.",
-      );
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { data, error } = await client.rpc("close_business_cash", {
-        p_operation_id: crypto.randomUUID(),
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_counted_amount: count.toString(),
-        p_lost_device_reason: lostDevices.length ? lostDeviceReason.trim() : null,
-      });
-      if (error) setError(error.message);
-      else {
-        await reload(business.id, device, actorId);
-        setCountedAmount("");
-        setLostDeviceReason("");
-        setReviewQueueRevision((current) => current + 1);
-        setNotice(
-          data.review_status === "pending"
-            ? `Caja cerrada con revisión pendiente por ${lostDevices.map((entry) => entry.name ?? entry.device_id).join(", ")}. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. El cierre no figura completo.`
-            : `Caja cerrada. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. Las cuentas abiertas continúan en el siguiente turno.`,
         );
       }
     });
@@ -2280,6 +2108,37 @@ export function Sales() {
     setWorking(false);
   }
 
+  async function perform(task: () => Promise<void>) {
+    setWorking(true);
+    const failure = await attempt(task);
+    if (failure) setError(errorOf(failure.cause));
+    setWorking(false);
+  }
+  const ctx: SalesContext | null =
+    client && business && authorization && actorId
+      ? {
+          client,
+          business,
+          device,
+          actorId,
+          authorization,
+          isOnline,
+          localPerson,
+          decimalSeparator,
+          working,
+          perform,
+          fail: setError,
+          confirm: setNotice,
+          refresh: () => reload(business.id, device, actorId),
+          requirePedidosEnabled,
+          offlineAllowed,
+          countQueuedOperation: () => setPendingSalesCount((count) => count + 1),
+          recountPendingSales: async () =>
+            setPendingSalesCount((await salesStorage.pending(business.id)).length),
+          markReviewQueueChanged: () => setReviewQueueRevision((current) => current + 1),
+        }
+      : null;
+
   if (!client)
     return (
       <main className="sales-main">
@@ -2342,7 +2201,7 @@ export function Sales() {
             </AlertDescription>
           </Alert>
         )}
-        {business && authorization && actorId && (
+        {ctx && business && authorization && actorId && (
           <>
             {!pedidosEnabled && (
               <Alert data-tone="error">
@@ -2423,316 +2282,45 @@ export function Sales() {
               reload={reload}
             />
             {!cash && (
-              <section className="business-card">
-                <div className="business-section-title">
-                  <div>
-                    <p className="eyebrow">01 / CAJA</p>
-                    <h2>
-                      <Banknote aria-hidden="true" /> Abrir caja del turno
-                    </h2>
-                  </div>
-                  <Badge variant="outline">Con conexión</Badge>
-                </div>
-                <form onSubmit={(event) => void openCash(event)}>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="opening-amount">
-                        Fondo inicial ({business.currency})
-                      </FieldLabel>
-                      <Input
-                        id="opening-amount"
-                        inputMode="decimal"
-                        value={openingAmount}
-                        onChange={(event) => setOpeningAmount(event.target.value)}
-                        required
-                      />
-                    </Field>
-                    <fieldset className="sales-participants">
-                      <legend>Celulares que participarán en esta caja</legend>
-                      {participantDevices.map((participant) => (
-                        <label key={participant.device_id}>
-                          <input
-                            type="checkbox"
-                            checked={participatingDeviceIds.includes(participant.device_id)}
-                            onChange={(event) =>
-                              setParticipatingDeviceIds((current) =>
-                                event.target.checked
-                                  ? [...current, participant.device_id]
-                                  : current.filter((id) => id !== participant.device_id),
-                              )
-                            }
-                          />
-                          <span>{participant.name}</span>
-                          <small>
-                            Autorizado hasta {new Date(participant.expires_at).toLocaleString()}
-                          </small>
-                        </label>
-                      ))}
-                    </fieldset>
-                    <Button
-                      type="button"
-                      disabled={working || !participatingDeviceIds.includes(device)}
-                      onClick={(event) => void openCash(event as unknown as FormEvent)}
-                    >
-                      Abrir caja
-                    </Button>
-                  </FieldGroup>
-                </form>
-              </section>
+              <OpenCash
+                ctx={ctx}
+                participantDevices={participantDevices}
+                participatingDeviceIds={participatingDeviceIds}
+                onParticipantChange={(deviceId, participates) =>
+                  setParticipatingDeviceIds((current) =>
+                    participates ? [...current, deviceId] : current.filter((id) => id !== deviceId),
+                  )
+                }
+                onOpen={openCash}
+              />
             )}
             {cash && (
-              <section className="business-card">
-                <div className="business-section-title">
-                  <div>
-                    <p className="eyebrow">CAJA ABIERTA</p>
-                    <h2>
-                      Fondo{" "}
-                      {formatMinorUnits(
-                        BigInt(cash.opening_amount_minor_units),
-                        business.currency,
-                        business.locale,
-                      )}
-                    </h2>
-                  </div>
-                  <Badge variant={isOnline ? "secondary" : "outline"}>
-                    {isOnline ? "Este celular participa" : "Sin conexión · cambios locales"}
-                  </Badge>
-                </div>
-                {(pendingSalesCount > 0 || isOnline) && (
-                  <div className="sales-sync">
-                    <p>
-                      {pendingSalesCount > 0
-                        ? `${pendingSalesCount} ${pendingSalesCount === 1 ? "operación pendiente" : "operaciones pendientes"} de sincronizar`
-                        : "Consulta cambios disponibles en el servidor."}
-                    </p>
-                    <Button
-                      variant="outline"
-                      disabled={working || !isOnline || !session}
-                      onClick={() => void syncSales()}
-                    >
-                      {pendingSalesCount ? "Sincronizar ahora" : "Actualizar operaciones"}
-                    </Button>
-                  </div>
-                )}
-              </section>
+              <CashStatus
+                ctx={ctx}
+                cash={cash}
+                pendingSalesCount={pendingSalesCount}
+                signedIn={Boolean(session)}
+                onSync={() => void syncSales()}
+              />
             )}
             {cash && cashSummary && (
-              <section className="business-card">
-                <div className="business-section-title">
-                  <div>
-                    <p className="eyebrow">EFECTIVO DEL TURNO</p>
-                    <h2>
-                      Esperado{" "}
-                      {formatMinorUnits(
-                        BigInt(cashSummary.expected_amount_minor_units),
-                        business.currency,
-                        business.locale,
-                      )}
-                    </h2>
-                  </div>
-                  <Badge
-                    variant={
-                      cashSummary.participants.some(
-                        (participant) => participant.status !== "lost" && !participant.finished_at,
-                      ) || pendingSalesCount
-                        ? "outline"
-                        : "secondary"
-                    }
-                  >
-                    {cashSummary.participants.some(
-                      (participant) => participant.status !== "lost" && !participant.finished_at,
-                    ) || pendingSalesCount
-                      ? "Total parcial"
-                      : cashSummary.participants.some(
-                            (participant) => participant.status === "lost",
-                          )
-                        ? "Cierre con revisión"
-                        : "Todos sincronizados"}
-                  </Badge>
-                </div>
-                <p className="small-note">
-                  Fondo inicial + cobros netos + entradas − reembolsos y salidas. El efectivo
-                  recibido y el cambio no duplican ingresos.
-                </p>
-                <ul className="sales-lines">
-                  {cashSummary.participants.map((participant) => (
-                    <li key={participant.device_id}>
-                      <span>{participant.name ?? participant.device_id}</span>
-                      <strong>
-                        {participant.status === "lost"
-                          ? "Perdido · operaciones locales sin verificar"
-                          : participant.finished_at
-                            ? "Turno terminado"
-                            : "Aún puede registrar movimientos"}
-                      </strong>
-                    </li>
-                  ))}
-                  {cashSummary.movements.map((movement, index) => (
-                    <li key={`${movement.created_at}-${index}`}>
-                      <span>
-                        {movement.direction === "in" ? "Entrada" : "Salida"} · {movement.reason}
-                        <small className="small-note">
-                          Responsable: {movement.actor} · Celular: {movement.device_id} · Permiso:{" "}
-                          {movement.permission === "cash.collect"
-                            ? "Cobrar caja"
-                            : movement.permission}
-                        </small>
-                      </span>
-                      <strong>
-                        {formatMinorUnits(
-                          BigInt(movement.amount_minor_units),
-                          business.currency,
-                          business.locale,
-                        )}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-                {cashSummary.time_review_pending && (
-                  <p role="status">Hay horas dudosas que deben revisarse antes del cierre.</p>
-                )}
-                {cashSummary.refund_review_pending && (
-                  <p role="status">
-                    Hay reembolsos de varios celulares pendientes de conciliación.
-                  </p>
-                )}
-                {cashSummary.participants.some(
-                  (participant) =>
-                    participant.device_id === device &&
-                    participant.status !== "lost" &&
-                    !participant.finished_at,
-                ) && (
-                  <Button
-                    variant="outline"
-                    disabled={working || !isOnline || pendingSalesCount > 0}
-                    onClick={() => void finishCashParticipation()}
-                  >
-                    Terminar y sincronizar este celular
-                  </Button>
-                )}
-              </section>
+              <CashSummaryCard
+                ctx={ctx}
+                cash={cash}
+                cashSummary={cashSummary}
+                pendingSalesCount={pendingSalesCount}
+              />
             )}
             {cash && cashSummary && (
-              <section className="business-card">
-                <h2>Movimiento de caja</h2>
-                <form onSubmit={(event) => void recordCashMovement(event)}>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="movement-direction">Dirección del movimiento</FieldLabel>
-                      <select
-                        id="movement-direction"
-                        value={movementDirection}
-                        onChange={(event) =>
-                          setMovementDirection(event.target.value as "in" | "out")
-                        }
-                      >
-                        <option value="in">Entrada de efectivo</option>
-                        <option value="out">Retiro de efectivo</option>
-                      </select>
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="movement-amount">
-                        Importe ({business.currency})
-                      </FieldLabel>
-                      <Input
-                        id="movement-amount"
-                        inputMode="decimal"
-                        value={movementAmount}
-                        onChange={(event) => setMovementAmount(event.target.value)}
-                        required
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="movement-reason">Concepto</FieldLabel>
-                      <Input
-                        id="movement-reason"
-                        value={movementReason}
-                        onChange={(event) => setMovementReason(event.target.value)}
-                        maxLength={500}
-                        required
-                      />
-                    </Field>
-                    <Button
-                      type="submit"
-                      disabled={
-                        working ||
-                        !localPerson?.permissions["cash.collect"] ||
-                        !cashSummary.participants.some(
-                          (participant) =>
-                            participant.device_id === device && !participant.finished_at,
-                        )
-                      }
-                    >
-                      Registrar movimiento
-                    </Button>
-                  </FieldGroup>
-                </form>
-              </section>
+              <CashMovement ctx={ctx} cash={cash} cashSummary={cashSummary} />
             )}
             {cash && cashSummary && localPerson?.permissions["cash.open"] && (
-              <section className="business-card">
-                <h2>Cerrar turno de caja</h2>
-                <p>
-                  El cierre completo espera que cada celular vigente termine y sincronice. Las
-                  cuentas abiertas continúan en el siguiente turno.
-                </p>
-                <form onSubmit={(event) => void closeCash(event)}>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="cash-counted">
-                        Efectivo contado ({business.currency})
-                      </FieldLabel>
-                      <Input
-                        id="cash-counted"
-                        inputMode="decimal"
-                        value={countedAmount}
-                        onChange={(event) => setCountedAmount(event.target.value)}
-                        required
-                      />
-                    </Field>
-                    {cashSummary.participants.some(
-                      (participant) => participant.status === "lost",
-                    ) && (
-                      <Field>
-                        <FieldLabel htmlFor="lost-device-close-reason">
-                          Motivo del cierre con celulares perdidos
-                        </FieldLabel>
-                        <Input
-                          id="lost-device-close-reason"
-                          value={lostDeviceReason}
-                          onChange={(event) => setLostDeviceReason(event.target.value)}
-                          maxLength={500}
-                          required
-                        />
-                        <p className="small-note">
-                          El cierre queda pendiente y no se considera completo hasta recuperar las
-                          operaciones o declarar su pérdida irrecuperable.
-                        </p>
-                      </Field>
-                    )}
-                    <Button
-                      type="submit"
-                      disabled={
-                        working ||
-                        !isOnline ||
-                        pendingSalesCount > 0 ||
-                        cashSummary.participants.some(
-                          (participant) =>
-                            participant.status !== "lost" && !participant.finished_at,
-                        ) ||
-                        cashSummary.time_review_pending ||
-                        cashSummary.refund_review_pending ||
-                        (cashSummary.participants.some(
-                          (participant) => participant.status === "lost",
-                        ) &&
-                          !lostDeviceReason.trim())
-                      }
-                    >
-                      Cerrar caja
-                    </Button>
-                  </FieldGroup>
-                </form>
-              </section>
+              <CloseCash
+                ctx={ctx}
+                cash={cash}
+                cashSummary={cashSummary}
+                pendingSalesCount={pendingSalesCount}
+              />
             )}
             {(salesCache?.transfers?.length ?? 0) > 0 && (
               <section className="business-card">
