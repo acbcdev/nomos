@@ -13,7 +13,13 @@ import {
   Store,
 } from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
-import { homeDeviceId, operationLinks, readHome, type HomeData } from "./home-data";
+import {
+  homeDeviceId,
+  operationLinks,
+  readHome,
+  type HomeBusiness,
+  type HomeData,
+} from "./home-data";
 import { HomeLink, HomeSection, NotesPanel, OperationsPanel, SalesPanel } from "./HomePanels";
 import { useOnline } from "@/lib/use-online";
 import "./home.css";
@@ -131,6 +137,106 @@ function Attention({ notices, onRetry }: { notices: Notice[]; onRetry: () => voi
   );
 }
 
+function MissingBusiness({
+  data,
+  online,
+  onRetry,
+}: {
+  data: HomeData;
+  online: boolean;
+  onRetry: () => void;
+}) {
+  if (data.failed || !online)
+    return (
+      <AccessPanel
+        icon={CloudOff}
+        title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
+      >
+        <p className="home-muted">
+          {online
+            ? "Vuelve a intentar para consultar tu espacio de trabajo."
+            : "Conéctate para iniciar sesión o configurar el negocio."}
+        </p>
+        <div className="home-inline-actions">
+          {online && <Retry onRetry={onRetry} />}
+          <HomeLink href="/configuracion">Ir a Configuración</HomeLink>
+        </div>
+      </AccessPanel>
+    );
+  return (
+    <AccessPanel
+      icon={Store}
+      title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}
+    >
+      <p className="home-muted">
+        {data.hasSession
+          ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
+          : "Inicia sesión para entrar a un negocio existente o crea uno para empezar."}
+      </p>
+      <div className="home-inline-actions">
+        <HomeLink primary href="/configuracion">
+          {data.hasSession ? "Configurar negocio" : "Iniciar sesión o crear un negocio"}
+        </HomeLink>
+      </div>
+    </AccessPanel>
+  );
+}
+
+function NoModules({ data, business }: { data: HomeData; business: HomeBusiness }) {
+  const canConfigure = data.permissions?.["business.configure"];
+  return (
+    <AccessPanel
+      icon={ShieldAlert}
+      title={
+        business.enabled_modules.length ? "No tienes módulos disponibles" : "No hay módulos activos"
+      }
+    >
+      <p className="home-muted">
+        {canConfigure
+          ? "Habilita los módulos que necesita el negocio desde Configuración."
+          : "Pide a quien administra el negocio que revise los módulos y tus permisos."}
+      </p>
+      {canConfigure && (
+        <HomeLink primary href="/configuracion#business-settings">
+          Abrir configuración
+        </HomeLink>
+      )}
+      {!data.operatorReady && !canConfigure && (
+        <HomeLink href="/configuracion#dispositivos">Preparar este celular</HomeLink>
+      )}
+    </AccessPanel>
+  );
+}
+
+function PrepareDevice() {
+  return (
+    <AccessPanel icon={Smartphone} title="Prepara este celular">
+      <p className="home-muted">Selecciona quién va a operar antes de abrir el turno de ventas.</p>
+      <HomeLink primary href="/configuracion#dispositivos">
+        Preparar el celular o entrar con PIN
+      </HomeLink>
+    </AccessPanel>
+  );
+}
+
+function SectionJumps({
+  sections,
+}: {
+  sections: { id: string; label: string; icon: typeof Store }[];
+}) {
+  if (!sections.length) return null;
+  return (
+    <nav className="home-section-jumps" aria-label="Secciones de Inicio">
+      {sections.map(({ id, label, icon: Icon }) => (
+        <a key={id} href={`#${id}`}>
+          <Icon size={16} aria-hidden="true" />
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function HomeContent({
   data,
   online,
@@ -141,49 +247,13 @@ function HomeContent({
   onRetry: () => void;
 }) {
   const business = data.business;
-  if (!business) {
-    if (data.failed || !online)
-      return (
-        <AccessPanel
-          icon={CloudOff}
-          title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
-        >
-          <p className="home-muted">
-            {online
-              ? "Vuelve a intentar para consultar tu espacio de trabajo."
-              : "Conéctate para iniciar sesión o configurar el negocio."}
-          </p>
-          <div className="home-inline-actions">
-            {online && <Retry onRetry={onRetry} />}
-            <HomeLink href="/configuracion">Ir a Configuración</HomeLink>
-          </div>
-        </AccessPanel>
-      );
-    return (
-      <AccessPanel
-        icon={Store}
-        title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}
-      >
-        <p className="home-muted">
-          {data.hasSession
-            ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
-            : "Inicia sesión para entrar a un negocio existente o crea uno para empezar."}
-        </p>
-        <div className="home-inline-actions">
-          <HomeLink primary href="/configuracion">
-            {data.hasSession ? "Configurar negocio" : "Iniciar sesión o crear un negocio"}
-          </HomeLink>
-        </div>
-      </AccessPanel>
-    );
-  }
+  if (!business) return <MissingBusiness data={data} online={online} onRetry={onRetry} />;
 
   const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
   const operations = operationLinks(data).length > 0;
   const notes = data.links.some(({ key }) => key === "notas");
   const notices = getHomeNotices(data, online);
   const available = data.links.some(({ key }) => key !== "configuracion");
-  const canConfigure = data.permissions?.["business.configure"];
   const sections = [
     { visible: sales, id: "home-sales", label: "Ventas", icon: ShoppingBag },
     {
@@ -197,50 +267,9 @@ function HomeContent({
   ].filter(({ visible }) => visible);
   return (
     <div className="home-sections">
-      {sections.length > 0 && (
-        <nav className="home-section-jumps" aria-label="Secciones de Inicio">
-          {sections.map(({ id, label, icon: Icon }) => (
-            <a key={id} href={`#${id}`}>
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </a>
-          ))}
-        </nav>
-      )}
-      {!available && (
-        <AccessPanel
-          icon={ShieldAlert}
-          title={
-            business.enabled_modules.length
-              ? "No tienes módulos disponibles"
-              : "No hay módulos activos"
-          }
-        >
-          <p className="home-muted">
-            {canConfigure
-              ? "Habilita los módulos que necesita el negocio desde Configuración."
-              : "Pide a quien administra el negocio que revise los módulos y tus permisos."}
-          </p>
-          {canConfigure && (
-            <HomeLink primary href="/configuracion#business-settings">
-              Abrir configuración
-            </HomeLink>
-          )}
-          {!data.operatorReady && !canConfigure && (
-            <HomeLink href="/configuracion#dispositivos">Preparar este celular</HomeLink>
-          )}
-        </AccessPanel>
-      )}
-      {available && !data.operatorReady && (
-        <AccessPanel icon={Smartphone} title="Prepara este celular">
-          <p className="home-muted">
-            Selecciona quién va a operar antes de abrir el turno de ventas.
-          </p>
-          <HomeLink primary href="/configuracion#dispositivos">
-            Preparar el celular o entrar con PIN
-          </HomeLink>
-        </AccessPanel>
-      )}
+      <SectionJumps sections={sections} />
+      {!available && <NoModules data={data} business={business} />}
+      {available && !data.operatorReady && <PrepareDevice />}
       {sales && <SalesPanel data={data} business={business} />}
       {notices.length > 0 && <Attention notices={notices} onRetry={onRetry} />}
       {operations && <OperationsPanel data={data} business={business} />}

@@ -126,81 +126,117 @@ function AccountItems({
   );
 }
 
+function cashLabel(status: HomeData["cashStatus"]) {
+  if (status === "open") return "Caja abierta";
+  if (status === "closed") return "Caja cerrada";
+  return "Caja sin confirmar";
+}
+
+function accountsDetail(count: number | undefined) {
+  if (!count) return undefined;
+  return `${count} ${count === 1 ? "cuenta abierta" : "cuentas abiertas"}`;
+}
+
+function salesPrompt(canOpen: boolean, accountCount: number | undefined) {
+  if (canOpen)
+    return {
+      title: "Abre la caja",
+      description: "Registra el efectivo inicial en Ventas para empezar el turno.",
+    };
+  if (accountCount === 0)
+    return {
+      title: "No hay cuentas abiertas",
+      description: "Puedes consultar o abrir una cuenta desde Ventas.",
+    };
+  return {
+    title: "Continúa en Ventas",
+    description: "Consulta el estado del turno y las acciones disponibles en este celular.",
+  };
+}
+
+function SalesPrompt({ canOpen, accountCount }: { canOpen: boolean; accountCount?: number }) {
+  const { title, description } = salesPrompt(canOpen, accountCount);
+  return (
+    <div className="home-account">
+      <div>
+        <h3>{title}</h3>
+        <p className="home-muted">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function AccountPicker({
+  accounts,
+  account,
+  data,
+  business,
+  onSelect,
+}: {
+  accounts: NonNullable<HomeData["accounts"]>;
+  account: NonNullable<HomeData["accounts"]>[number];
+  data: HomeData;
+  business: HomeBusiness;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <>
+      <div className="home-account-picks" role="group" aria-label="Cuentas abiertas">
+        {accounts.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === account.id}
+            onClick={() => onSelect(id)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <AccountItems key={account.id} account={account} data={data} business={business} />
+    </>
+  );
+}
+
+function previewSource(showsAccount: boolean, cached: HomeData["cached"]) {
+  if (!showsAccount) return "";
+  return cached ? "Datos guardados en este celular" : "Vista previa de la cuenta";
+}
+
 export function SalesPanel({ data, business }: { data: HomeData; business: HomeBusiness }) {
   const [selected, setSelected] = useState<string>();
   const accounts = data.accounts?.slice(0, 6);
   const account = accounts?.find(({ id }) => id === selected) ?? accounts?.[0];
-  const canOpen = data.cashStatus === "closed" && data.permissions?.["cash.open"];
-  const cashLabel =
-    data.cashStatus === "open"
-      ? "Caja abierta"
-      : data.cashStatus === "closed"
-        ? "Caja cerrada"
-        : "Caja sin confirmar";
-  const accountCount = data.accounts?.length;
+  const canOpen = Boolean(data.cashStatus === "closed" && data.permissions?.["cash.open"]);
+  const showsAccount = Boolean(account && !canOpen);
   return (
     <HomeSection
       id="home-sales"
       title="Turno de ventas"
-      detail={
-        accountCount
-          ? `${accountCount} ${accountCount === 1 ? "cuenta abierta" : "cuentas abiertas"}`
-          : undefined
-      }
+      detail={accountsDetail(data.accounts?.length)}
     >
       <div className="home-panel home-sales-panel">
         <div className="home-shift-bar">
           <span className="home-cash" data-status={data.cashStatus}>
-            {cashLabel}
+            {cashLabel(data.cashStatus)}
           </span>
           {data.openedAt && (
             <span className="home-muted">Desde {time(data.openedAt, business)}</span>
           )}
         </div>
         {account && accounts && !canOpen ? (
-          <>
-            <div className="home-account-picks" role="group" aria-label="Cuentas abiertas">
-              {accounts.map(({ id, name }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={id === account.id}
-                  onClick={() => setSelected(id)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <AccountItems key={account.id} account={account} data={data} business={business} />
-          </>
+          <AccountPicker
+            accounts={accounts}
+            account={account}
+            data={data}
+            business={business}
+            onSelect={setSelected}
+          />
         ) : (
-          <div className="home-account">
-            <div>
-              <h3>
-                {canOpen
-                  ? "Abre la caja"
-                  : accountCount === 0
-                    ? "No hay cuentas abiertas"
-                    : "Continúa en Ventas"}
-              </h3>
-              <p className="home-muted">
-                {canOpen
-                  ? "Registra el efectivo inicial en Ventas para empezar el turno."
-                  : accountCount === 0
-                    ? "Puedes consultar o abrir una cuenta desde Ventas."
-                    : "Consulta el estado del turno y las acciones disponibles en este celular."}
-              </p>
-            </div>
-          </div>
+          <SalesPrompt canOpen={canOpen} accountCount={data.accounts?.length} />
         )}
         <div className="home-shift-footer">
-          <span className="home-muted">
-            {account && !canOpen
-              ? data.cached
-                ? "Datos guardados en este celular"
-                : "Vista previa de la cuenta"
-              : ""}
-          </span>
+          <span className="home-muted">{previewSource(showsAccount, data.cached)}</span>
           <HomeLink href="/ventas" primary>
             {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
           </HomeLink>
