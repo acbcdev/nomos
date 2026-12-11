@@ -40,7 +40,6 @@ import {
   type Receipt,
   getDeviceId,
   errorOf,
-  unverifiedCorrectionFields,
   minorUnitsInput,
 } from "./sales-types";
 import "./sales.css";
@@ -77,23 +76,11 @@ export function useSales() {
   const [accountPaymentConflicts, setAccountPaymentConflicts] = useState<AccountPaymentConflict[]>(
     [],
   );
-  const [accountPaymentConflictReasons, setAccountPaymentConflictReasons] = useState<
-    Record<string, string>
-  >({});
   const [unverifiedReviews, setUnverifiedReviews] = useState<UnverifiedOperationReview[]>([]);
   const [unverifiedReviewHistory, setUnverifiedReviewHistory] = useState<
     UnverifiedOperationHistory[]
   >([]);
-  const [unverifiedReviewReasons, setUnverifiedReviewReasons] = useState<Record<string, string>>(
-    {},
-  );
-  const [unverifiedCorrectionValues, setUnverifiedCorrectionValues] = useState<
-    Record<string, Record<string, string>>
-  >({});
   const [reviewQueueRevision, setReviewQueueRevision] = useState(0);
-  const [reviewTimes, setReviewTimes] = useState<Record<string, string>>({});
-  const [timeReviewReason, setTimeReviewReason] = useState("");
-  const [refundReviewReason, setRefundReviewReason] = useState("");
   const [participantDevices, setParticipantDevices] = useState<ParticipantDevice[]>([]);
   const [participatingDeviceIds, setParticipatingDeviceIds] = useState<string[]>([]);
   const [accountId, setAccountId] = useState("");
@@ -111,7 +98,6 @@ export function useSales() {
   const [lineServiceStatus, setLineServiceStatus] = useState<"delivered" | "pending">("delivered");
   const [cancelReason, setCancelReason] = useState("");
   const [linkedFrom, setLinkedFrom] = useState<string | null>(null);
-  const [cashReviewReason, setCashReviewReason] = useState("");
   const [selectedProduct, setSelectedProduct] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [serviceQuantity, setServiceQuantity] = useState("1");
@@ -715,246 +701,6 @@ export function useSales() {
     setWorking(false);
   }
 
-  async function resolveCashReview(review: PendingCashReview) {
-    if (!client || !business || !cashReviewReason.trim()) {
-      setError("Escribe el motivo para declarar irrecuperables las operaciones locales.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("resolve_business_cash_review", {
-        p_business_id: business.id,
-        p_register_id: review.register_id,
-        p_outcome: "irrecoverable",
-        p_reason: cashReviewReason.trim(),
-      });
-      if (error) setError(error.message);
-      else {
-        setCashReviewReason("");
-        setReviewQueueRevision((current) => current + 1);
-        setNotice(
-          "El cierre quedó resuelto como irrecuperable con motivo e historial. No se reconstruyeron operaciones ausentes.",
-        );
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function reviewOperationTime(operation: TimeReview, decision: "accepted" | "corrected") {
-    if (!client || !business || !timeReviewReason.trim()) {
-      setError("Escribe el motivo de la revisión.");
-      return;
-    }
-    const localTime = reviewTimes[`${operation.source}:${operation.operation_id}`];
-    const correctedAt =
-      decision === "corrected" && localTime ? new Date(localTime).toISOString() : null;
-    if (decision === "corrected" && !correctedAt) {
-      setError("Indica la hora corregida.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("review_business_operation_time", {
-        p_business_id: business.id,
-        p_source: operation.source,
-        p_operation_id: operation.operation_id,
-        p_decision: decision,
-        p_corrected_at: correctedAt,
-        p_reason: timeReviewReason.trim(),
-      });
-      if (error) setError(error.message);
-      else {
-        setTimeReviewReason("");
-        const [queue, history] = await Promise.all([
-          client.rpc("list_business_time_review_queue", { p_business_id: business.id }),
-          client.rpc("list_business_operation_time_review_history", { p_business_id: business.id }),
-        ]);
-        if (queue.error) setError(queue.error.message);
-        else if (history.error) setError(history.error.message);
-        else {
-          setTimeReviews(queue.data as TimeReview[]);
-          setTimeReviewHistory(history.data as TimeReviewHistory[]);
-          if (cash) await reload(business.id, device, actorId);
-          setNotice("Hora revisada y conservada en el historial.");
-        }
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function reviewUnverifiedOperation(
-    operation: UnverifiedOperationReview,
-    decision: "accepted" | "corrected" | "rejected",
-  ) {
-    const reason = unverifiedReviewReasons[operation.operation_id]?.trim();
-    if (!client || !business || !reason) {
-      setError("Escribe el motivo de la decisión.");
-      return;
-    }
-    const permission =
-      operation.source === "account" ||
-      operation.source === "item" ||
-      operation.source === "delivery" ||
-      operation.source === "cancel"
-        ? "orders.write"
-        : "cash.collect";
-    if (decision !== "rejected" && !localPerson?.permissions[permission]) {
-      setError("Tu persona necesita el permiso de la operación además de operations.review.");
-      return;
-    }
-    const correctedPayload = decision === "corrected" ? { ...operation.payload } : null;
-    if (correctedPayload) {
-      for (const field of unverifiedCorrectionFields[operation.source] ?? []) {
-        const edited = unverifiedCorrectionValues[operation.operation_id]?.[field.key];
-        if (edited === undefined) continue;
-        if (field.type === "number") {
-          if (edited === "" && operation.payload[field.key] === null) {
-            correctedPayload[field.key] = null;
-            continue;
-          }
-          if (!/^(0|[1-9][0-9]*)$/.test(edited)) {
-            setError(`Corrige ${field.label} con un entero válido.`);
-            return;
-          }
-          correctedPayload[field.key] =
-            field.key === "amount" || field.key === "received" ? edited : Number(edited);
-        } else if (field.key === "delivered") correctedPayload[field.key] = edited === "true";
-        else correctedPayload[field.key] = edited;
-      }
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("review_business_unverified_operation", {
-        p_business_id: business.id,
-        p_operation_id: operation.operation_id,
-        p_decision: decision,
-        p_corrected_payload: correctedPayload as import("@/backend/database.types").Json | null,
-        p_reason: reason,
-      });
-      if (error) setError(error.message);
-      else {
-        if (operation.device_id === device) {
-          await salesStorage.updateOperation(operation.operation_id, {
-            status: decision === "rejected" ? "rejected" : "pending",
-            payload: correctedPayload ?? operation.payload,
-            error: undefined,
-          });
-        }
-        setUnverifiedReviewReasons((current) => ({ ...current, [operation.operation_id]: "" }));
-        setReviewQueueRevision((current) => current + 1);
-        setNotice(
-          decision === "rejected"
-            ? "Operación rechazada con historial; la copia local se conserva."
-            : decision === "corrected"
-              ? "Corrección guardada; el celular original debe sincronizarla para aplicarla."
-              : "Operación aceptada; el celular original debe sincronizarla para aplicarla.",
-        );
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function reviewRefundConflict(
-    review: RefundReview,
-    outcome: "duplicate" | "two_returns",
-    duplicateOperationId: string | null,
-  ) {
-    if (!client || !business || !refundReviewReason.trim()) {
-      setError("Escribe el motivo de la revisión.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("review_business_refund_conflict", {
-        p_business_id: business.id,
-        p_payment_id: review.payment_id,
-        p_outcome: outcome,
-        p_duplicate_operation_id: duplicateOperationId,
-        p_reason: refundReviewReason.trim(),
-      });
-      if (error) setError(error.message);
-      else {
-        setRefundReviewReason("");
-        const [queue, history] = await Promise.all([
-          client.rpc("list_business_refund_review_queue", { p_business_id: business.id }),
-          client.rpc("list_business_refund_review_history", { p_business_id: business.id }),
-        ]);
-        if (queue.error) setError(queue.error.message);
-        else if (history.error) setError(history.error.message);
-        else {
-          setRefundReviews(queue.data as RefundReview[]);
-          setRefundReviewHistory(history.data as RefundReviewHistory[]);
-          await reload(business.id, device, actorId);
-          setNotice(
-            outcome === "duplicate"
-              ? "Reembolso duplicado conciliado; ambos registros permanecen en el historial."
-              : "Se conservaron ambos reembolsos como devoluciones físicas distintas.",
-          );
-        }
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function reviewAccountPaymentConflict(
-    conflict: AccountPaymentConflict,
-    outcome: "duplicate" | "two_collections",
-  ) {
-    const reason = accountPaymentConflictReasons[conflict.operation_id]?.trim();
-    if (!client || !business || !actorId || !reason) {
-      setError("Escribe el motivo de la conciliación.");
-      return;
-    }
-    if (outcome === "two_collections" && !localPerson?.permissions["cash.collect"]) {
-      setError("Necesitas permiso de caja para registrar el segundo cobro físico.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const { error } = await client.rpc("review_business_account_payment_conflict", {
-        p_operation_id: conflict.operation_id,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_outcome: outcome,
-        p_reason: reason,
-      });
-      if (error) setError(error.message);
-      else {
-        await salesStorage.updateOperation(conflict.operation_id, {
-          status: "resolved",
-          error:
-            outcome === "duplicate"
-              ? "Conciliado como cobro duplicado."
-              : "Segundo cobro físico registrado en caja.",
-        });
-        setAccountPaymentConflictReasons((current) => ({
-          ...current,
-          [conflict.operation_id]: "",
-        }));
-        setReviewQueueRevision((current) => current + 1);
-        await reload(business.id, device, actorId);
-        setNotice(
-          outcome === "duplicate"
-            ? "El cobro se confirmó como duplicado; no se añadió efectivo."
-            : "El segundo cobro físico quedó registrado como entrada de caja.",
-        );
-      }
-      setPendingSalesCount((await salesStorage.pending(business.id)).length);
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
   function selectSalesAccount(id: string) {
     setAccountId(id);
     setReceived("");
@@ -1405,6 +1151,10 @@ export function useSales() {
             return { ...line, ready_quantity: (line.ready_quantity ?? 0) + units };
           const delivered = (line.delivered_quantity ?? 0) + units;
           return {
+            setRefundReviewHistory,
+            setRefundReviews,
+            setTimeReviewHistory,
+            setTimeReviews,
             ...line,
             ready_quantity: (line.ready_quantity ?? 0) - units,
             delivered_quantity: delivered,
@@ -2098,7 +1848,6 @@ export function useSales() {
     accountHasOtherDeviceControlledSales,
     accountId,
     accountName,
-    accountPaymentConflictReasons,
     accountPaymentConflicts,
     accounts,
     activeSalesLink,
@@ -2115,7 +1864,6 @@ export function useSales() {
     cash,
     cashEntryMode,
     cashReviewHistory,
-    cashReviewReason,
     cashSummary,
     correctionReason,
     correctionReceived,
@@ -2154,17 +1902,10 @@ export function useSales() {
     refundQuantity,
     refundReason,
     refundReviewHistory,
-    refundReviewReason,
     refundReviews,
     releaseTable,
     reload,
     requirePedidosEnabled,
-    resolveCashReview,
-    reviewAccountPaymentConflict,
-    reviewOperationTime,
-    reviewRefundConflict,
-    reviewTimes,
-    reviewUnverifiedOperation,
     salesCache,
     selectSalesAccount,
     selected,
@@ -2176,12 +1917,10 @@ export function useSales() {
     serviceQuantity,
     session,
     setAccountName,
-    setAccountPaymentConflictReasons,
     setAmount,
     setCancelItemId,
     setCancelItemReason,
     setCancelReason,
-    setCashReviewReason,
     setCorrectionReason,
     setCorrectionReceived,
     setError,
@@ -2195,20 +1934,19 @@ export function useSales() {
     setRefundItemId,
     setRefundQuantity,
     setRefundReason,
-    setRefundReviewReason,
+    setRefundReviewHistory,
+    setRefundReviews,
     setReviewQueueRevision,
-    setReviewTimes,
     setSelectedProduct,
     setSelectedTableId,
     setServiceMode,
     setServiceQuantity,
     setTableName,
-    setTimeReviewReason,
+    setTimeReviewHistory,
+    setTimeReviews,
     setTransferDestinationId,
     setTransferItemId,
     setTransferQuantity,
-    setUnverifiedCorrectionValues,
-    setUnverifiedReviewReasons,
     setWorking,
     startTableAccount,
     submitCorrection,
@@ -2218,16 +1956,13 @@ export function useSales() {
     tableName,
     tables,
     timeReviewHistory,
-    timeReviewReason,
     timeReviews,
     total,
     totalLabel,
     transferDestinationId,
     transferItemId,
     transferQuantity,
-    unverifiedCorrectionValues,
     unverifiedReviewHistory,
-    unverifiedReviewReasons,
     unverifiedReviews,
     working,
   };
