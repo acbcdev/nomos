@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { BusinessNavigation } from "@/business/BusinessNavigation";
+import { BusinessFrame } from "@/business/BusinessFrame";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import type { LocalDeviceAuthorization } from "@/devices/local-auth";
 import { expenseStorage, type ExpenseDraft } from "./storage";
@@ -327,21 +327,14 @@ export function Expenses() {
         <p>Configura el backend local para continuar.</p>
       </main>
     );
-  return (
-    <main className="business-page">
+  const content = (
+    <main id="business-content" className="business-page">
       <header className="business-header">
         <div>
           <p className="eyebrow">REGISTROS DEL NEGOCIO</p>
           <h1>Gastos</h1>
           <p>Registra gastos manualmente y consulta el historial.</p>
         </div>
-        <BusinessNavigation
-          business={business}
-          permissions={
-            authorization?.authorizedUsers.find((person) => person.id === actorId)?.permissions
-          }
-          active="gastos"
-        />
       </header>
       {!session ? (
         <p>
@@ -351,7 +344,8 @@ export function Expenses() {
         <p>El módulo Gastos está desactivado. Su historial se conserva.</p>
       ) : !actorId || !authorization ? (
         <p>
-          Prepara este celular y entra con tu PIN en <a href="/turno">Turno</a> para registrar
+          Prepara este celular y entra con tu PIN en{" "}
+          <a href="/configuracion#dispositivos">Configuración → Dispositivos</a> para registrar
           gastos.
         </p>
       ) : !authorization.authorizedUsers.find((person) => person.id === actorId)?.permissions[
@@ -569,5 +563,16 @@ export function Expenses() {
         </>
       )}
     </main>
+  );
+  return (
+    <BusinessFrame
+      business={business}
+      permissions={
+        authorization?.authorizedUsers.find((person) => person.id === actorId)?.permissions
+      }
+      active="gastos"
+    >
+      {content}
+    </BusinessFrame>
   );
 }

@@ -5,7 +5,7 @@ import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/clie
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { BusinessNavigation } from "@/business/BusinessNavigation";
+import { BusinessFrame } from "@/business/BusinessFrame";
 import { RecipeCosts } from "./RecipeCosts";
 import "../business/business.css";
 
@@ -199,8 +199,8 @@ export function Notes() {
         <p>Configura el backend local para continuar.</p>
       </main>
     );
-  return (
-    <main className="business-page">
+  const content = (
+    <main id="business-content" className="business-page">
       <header className="business-header">
         <div>
           <p className="eyebrow">APUNTES Y RECETAS</p>
@@ -209,7 +209,6 @@ export function Notes() {
             Una receta es una referencia escrita; no registra producción ni consume existencias.
           </p>
         </div>
-        <BusinessNavigation business={business} permissions={permissions} active="notas" />
       </header>
       {!session ? (
         <p>
@@ -507,5 +506,10 @@ export function Notes() {
         </>
       )}
     </main>
+  );
+  return (
+    <BusinessFrame business={business} permissions={permissions} active="notas">
+      {content}
+    </BusinessFrame>
   );
 }
