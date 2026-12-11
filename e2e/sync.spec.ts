@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-test("la prueba de sincronización se abre desde la muestra y explica su estado", async ({
+test("la prueba técnica de sincronización conserva su ruta y explica su estado", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Abrir prueba de sincronización" }).click();
+  await page.goto("/viabilidad/sync");
   await expect(page.getByRole("heading", { name: "Sincronización manual" })).toBeVisible();
   await expect(
     page.getByText("Prueba sintética de operaciones y archivos entre dispositivos."),
