@@ -20,12 +20,14 @@ test("records a purchase by explicit package content without enabling Pedidos", 
   await page.getByRole("checkbox", { name: /^Inventario/ }).check();
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText(/Configuración del negocio guardada/)).toBeVisible();
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de inventario");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await page.getByLabel(`PIN local de ${email}`).fill("042681");
   await page.getByRole("button", { name: "Guardar PIN" }).click();
-  await expect(page.getByRole("status")).toContainText("PIN guardado solo en este celular");
+  await expect(
+    page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
+  ).toContainText("PIN guardado solo en este celular");
   await page.getByLabel("Entrar con PIN en este celular").fill("042681");
   await page.getByRole("button", { name: "Iniciar sesión local" }).click();
   await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible();
@@ -33,7 +35,13 @@ test("records a purchase by explicit package content without enabling Pedidos", 
   await page.getByLabel("Nombre del ingrediente").fill("Harina");
   await page.getByRole("button", { name: "Añadir a Inventario" }).click();
   await expect(page.getByText("Harina", { exact: true })).toBeVisible();
-  await page.getByLabel("Artículo").selectOption({ label: "Harina · saldo 0 g" });
+  await expect(page.getByRole("heading", { name: "1 artículo por reponer" })).toBeVisible();
+  await page.getByRole("button", { name: "Reponer Harina" }).click();
+  const entry = page.getByRole("region", { name: "Registrar compra o entrada manual" });
+  await expect(entry).toBeFocused();
+  await expect(entry.getByLabel("Artículo").locator("option:checked")).toHaveText(
+    "Harina · saldo 0 g",
+  );
   await page.getByLabel("Contenido de cada paquete (opcional)").fill("1");
   await page.getByLabel("Unidad del contenido").selectOption("kg");
   await page.getByLabel("Guardar presentación frecuente").fill("Saco de 1 kg");
@@ -47,6 +55,7 @@ test("records a purchase by explicit package content without enabling Pedidos", 
     page.getByText("Entrada registrada; la cantidad se convirtió a la unidad base del artículo."),
   ).toBeVisible();
   await expect(page.getByText("Ingrediente · 2000 g")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No hay artículos agotados" })).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByText(/Sin conexión · cambios locales/)).toBeVisible();
   await page.getByLabel("Artículo").selectOption({ label: "Harina · saldo 2000 g" });
