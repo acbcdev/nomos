@@ -14,6 +14,8 @@ import { InventoryHistory } from "./InventoryHistory";
 import { InventoryStock } from "./InventoryStock";
 import "../business/business.css";
 import "./inventory.css";
+import { attempt } from "@/lib/utils";
+import { useOnline } from "@/lib/use-online";
 
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -150,8 +152,8 @@ export function Inventory() {
   const [inventoryRecipes, setInventoryRecipes] = useState<InventoryRecipe[]>([]),
     [productRecipeLinks, setProductRecipeLinks] = useState<ProductRecipeLink[]>([]),
     [recipeSelections, setRecipeSelections] = useState<Record<string, string>>({});
-  const [drafts, setDrafts] = useState<InventoryDraft[]>([]),
-    [online, setOnline] = useState(navigator.onLine);
+  const [drafts, setDrafts] = useState<InventoryDraft[]>([]);
+  const online = useOnline();
   const [itemId, setItemId] = useState(""),
     [entryKind, setEntryKind] = useState<"purchase" | "manual_entry">("purchase"),
     [packageCount, setPackageCount] = useState("1"),
@@ -325,13 +327,6 @@ export function Inventory() {
       .then(load)
       .catch((cause) => setLoadError(errorText(cause)))
       .finally(() => setLoading(false));
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => {
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
   }, [load]);
   async function createItem(event: FormEvent) {
     event.preventDefault();
@@ -339,7 +334,7 @@ export function Inventory() {
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const product = products.find((entry) => entry.id === name);
       const result = await client.rpc("create_business_inventory_item", {
         p_business_id: business.id,
@@ -354,18 +349,18 @@ export function Inventory() {
         "Artículo incorporado a Inventario. Su catálogo sigue sin control de existencias hasta configurarlo aquí.",
       );
       await load();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function saveAllocations(itemId: string, equal = false) {
     if (!client || !business || !online) return;
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const result = equal
         ? await client.rpc("allocate_business_inventory_equally", {
             p_business_id: business.id,
@@ -389,18 +384,18 @@ export function Inventory() {
           : "Cupos guardados. Los celulares deben sincronizar antes de otro cambio.",
       );
       await load();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function saveProductRecipe(productId: string) {
     if (!client || !business || !online) return;
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const result = await client.rpc("save_business_product_recipe_link", {
         p_business_id: business.id,
         p_product_id: productId,
@@ -411,11 +406,34 @@ export function Inventory() {
         "Vínculo de receta guardado. Los próximos pedidos conservarán esta versión al sincronizarse.",
       );
       await load();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
+  }
+  async function syncDraft(draft: InventoryDraft) {
+    if (!client) throw new Error("Backend no configurado.");
+    const result = await client.rpc("record_business_inventory_entry", {
+      p_operation_id: draft.operationId,
+      p_business_id: draft.businessId,
+      p_device_id: draft.deviceId,
+      p_actor_id: draft.actorId,
+      p_item_id: draft.itemId,
+      p_movement_kind: draft.movementKind,
+      p_quantity: draft.quantity,
+      p_unit: draft.unit,
+      p_package_count: draft.packageCount,
+      p_package_content: draft.packageContent,
+      p_package_unit: draft.packageUnit,
+      p_amount: draft.amount,
+      p_recorded_at: draft.recordedAt,
+    });
+    if (result.error) throw result.error;
+    await inventoryStorage.put({ ...draft, status: "sent" });
+    if (business) setDrafts(await inventoryStorage.list(business.id));
+    await load();
+    return result.data;
   }
   async function recordEntry(event: FormEvent) {
     event.preventDefault();
@@ -436,7 +454,7 @@ export function Inventory() {
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const product = items.find((item) => item.id === itemId);
       if (!product) throw new Error("Selecciona un artículo.");
       const draft: InventoryDraft = {
@@ -469,41 +487,18 @@ export function Inventory() {
             : "Entrada registrada; la cantidad se convirtió a la unidad base del artículo.",
         );
       } else setNotice("Entrada guardada en este celular. Pendiente de sincronizar.");
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
-    }
-  }
-  async function syncDraft(draft: InventoryDraft) {
-    if (!client) throw new Error("Backend no configurado.");
-    const result = await client.rpc("record_business_inventory_entry", {
-      p_operation_id: draft.operationId,
-      p_business_id: draft.businessId,
-      p_device_id: draft.deviceId,
-      p_actor_id: draft.actorId,
-      p_item_id: draft.itemId,
-      p_movement_kind: draft.movementKind,
-      p_quantity: draft.quantity,
-      p_unit: draft.unit,
-      p_package_count: draft.packageCount,
-      p_package_content: draft.packageContent,
-      p_package_unit: draft.packageUnit,
-      p_amount: draft.amount,
-      p_recorded_at: draft.recordedAt,
     });
-    if (result.error) throw result.error;
-    await inventoryStorage.put({ ...draft, status: "sent" });
-    if (business) setDrafts(await inventoryStorage.list(business.id));
-    await load();
-    return result.data;
+    if (failure) {
+      setError(errorText(failure.cause));
+    }
+    setWorking(false);
   }
   async function syncPending() {
     if (!business) return;
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       let incomplete = false;
       for (const draft of await inventoryStorage.pending(business.id)) {
         const result = await syncDraft(draft);
@@ -515,11 +510,11 @@ export function Inventory() {
           ? "Sincronización manual terminada. Hay compras sin contenido conocido; no se inventó cantidad ni costo unitario."
           : "Sincronización manual terminada.",
       );
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function selectInventoryItem(id: string) {
     setItemId(id);
@@ -540,7 +535,7 @@ export function Inventory() {
     if (!client || !business || !itemId || !packageContent || !presentationName.trim()) return;
     setWorking(true);
     setError("");
-    try {
+    const failure = await attempt(async () => {
       const result = await client.rpc("save_business_inventory_presentation", {
         p_business_id: business.id,
         p_item_id: itemId,
@@ -552,11 +547,11 @@ export function Inventory() {
       setNotice("Presentación guardada para reutilizar.");
       setPresentationName("");
       await selectInventoryItem(itemId);
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function recordAdjustment(event: FormEvent) {
     event.preventDefault();
@@ -564,7 +559,7 @@ export function Inventory() {
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const result = await client.rpc("record_business_inventory_adjustment", {
         p_operation_id: crypto.randomUUID(),
         p_business_id: business.id,
@@ -587,11 +582,11 @@ export function Inventory() {
             : "Sobrante físico conciliado con el cupo de este celular y las existencias.",
       );
       await load();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function saveReactivationCounts(event: FormEvent) {
     event.preventDefault();
@@ -599,7 +594,7 @@ export function Inventory() {
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       for (const item of items) {
         const value = reactivationCounts[item.id];
         if (
@@ -619,18 +614,18 @@ export function Inventory() {
       setNotice(
         "Conteos físicos guardados. Activa Inventario en Configuración; no se descontarán ventas del período desactivado.",
       );
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   async function linkExpenseAndInventory() {
     if (!client || !business || !expenseToLink || !movementToLink) return;
     setWorking(true);
     setError("");
     setNotice("");
-    try {
+    const failure = await attempt(async () => {
       const result = await client.rpc("link_business_expense_inventory", {
         p_business_id: business.id,
         p_expense_operation_id: expenseToLink,
@@ -641,11 +636,11 @@ export function Inventory() {
       setMovementToLink("");
       setExpenseToLink("");
       await load();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setWorking(false);
+    });
+    if (failure) {
+      setError(errorText(failure.cause));
     }
+    setWorking(false);
   }
   const canViewInventory = Boolean(permissions?.["inventory.write"]);
   const canRecord = Boolean(

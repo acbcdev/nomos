@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   BookOpenText,
   Boxes,
@@ -15,16 +15,8 @@ import {
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { homeDeviceId, operationLinks, readHome, type HomeData } from "./home-data";
 import { HomeLink, HomeSection, NotesPanel, OperationsPanel, SalesPanel } from "./HomePanels";
+import { useOnline } from "@/lib/use-online";
 import "./home.css";
-
-function subscribeOnline(update: () => void) {
-  window.addEventListener("online", update);
-  window.addEventListener("offline", update);
-  return () => {
-    window.removeEventListener("online", update);
-    window.removeEventListener("offline", update);
-  };
-}
 
 function AccessPanel({
   icon: Icon,
@@ -258,7 +250,7 @@ function HomeContent({
 }
 
 export function Home() {
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
+  const online = useOnline();
   const [deviceId] = useState(homeDeviceId);
   const [revision, setRevision] = useState(0);
   const [today] = useState(() => new Date());

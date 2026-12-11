@@ -12,8 +12,9 @@ import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/clie
 import { DeviceSettings } from "@/devices/DeviceSettings";
 import { inventoryStorage } from "@/inventory/storage";
 import { BusinessFrame } from "./BusinessFrame";
-import { currencyScale, formatMinorUnits, parseMinorUnits } from "./money";
+import { currencyScale, decimalSeparator, formatMinorUnits, parseMinorUnits } from "./money";
 import "./business.css";
+import { attempt, now } from "@/lib/utils";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -99,12 +100,6 @@ type DeviceSyncStatus = {
 
 function messageOf(cause: unknown) {
   return cause instanceof Error ? cause.message : "No se pudo completar el cambio.";
-}
-function decimalSeparator(locale: string) {
-  return (
-    new Intl.NumberFormat(locale).formatToParts(1.1).find(({ type }) => type === "decimal")
-      ?.value ?? ","
-  );
 }
 function priceInput(amount: bigint, currency: string, locale: string) {
   const scale = currencyScale(currency, locale);
@@ -245,18 +240,22 @@ export function BusinessSetup() {
     event?.preventDefault();
     if (!client) return;
     setWorking(true);
-    setError("");
-    setNotice("");
-    const result = create
-      ? await client.auth.signUp({ email, password })
-      : await client.auth.signInWithPassword({ email, password });
-    if (result.error) setError(result.error.message);
-    else
-      setNotice(
-        create
-          ? "Cuenta creada. Si la confirmación está activa, abre el correo y luego inicia sesión."
-          : "Sesión iniciada.",
-      );
+    const failure = await attempt(async () => {
+      setError("");
+      setNotice("");
+      const result = create
+        ? await client.auth.signUp({ email, password })
+        : await client.auth.signInWithPassword({ email, password });
+      if (result.error) setError(result.error.message);
+      else
+        setNotice(
+          create
+            ? "Cuenta creada. Si la confirmación está activa, abre el correo y luego inicia sesión."
+            : "Sesión iniciada.",
+        );
+    });
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -264,32 +263,36 @@ export function BusinessSetup() {
     event.preventDefault();
     if (!client) return;
     setWorking(true);
-    setError("");
-    const { data, error: createError } = await client.rpc("create_test_business", {
-      p_name: newBusinessName.trim(),
-    });
-    if (createError) setError(createError.message);
-    else {
-      setNotice(`Negocio creado: ${data}`);
-      const { data: row } = await client
-        .from("test_businesses")
-        .select("*")
-        .eq("id", data)
-        .single();
-      if (row) {
-        setBusiness(row);
-        setPendingModules(row.enabled_modules);
-        setCashEntryMode(row.cash_entry_mode);
-        setCounterPaymentTiming(row.counter_payment_timing);
-        setTakeoutPaymentTiming(row.takeout_payment_timing);
-        setRefundMode(row.refund_mode);
-        setCounterServiceTracking(row.counter_service_tracking);
-        setTakeoutServiceTracking(row.takeout_service_tracking);
-        setCanConfigure(true);
-        setCanManageTeam(true);
-        setCanManageCatalog(true);
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error: createError } = await client.rpc("create_test_business", {
+        p_name: newBusinessName.trim(),
+      });
+      if (createError) setError(createError.message);
+      else {
+        setNotice(`Negocio creado: ${data}`);
+        const { data: row } = await client
+          .from("test_businesses")
+          .select("*")
+          .eq("id", data)
+          .single();
+        if (row) {
+          setBusiness(row);
+          setPendingModules(row.enabled_modules);
+          setCashEntryMode(row.cash_entry_mode);
+          setCounterPaymentTiming(row.counter_payment_timing);
+          setTakeoutPaymentTiming(row.takeout_payment_timing);
+          setRefundMode(row.refund_mode);
+          setCounterServiceTracking(row.counter_service_tracking);
+          setTakeoutServiceTracking(row.takeout_service_tracking);
+          setCanConfigure(true);
+          setCanManageTeam(true);
+          setCanManageCatalog(true);
+        }
       }
-    }
+    });
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -333,50 +336,52 @@ export function BusinessSetup() {
       counterServiceTracking !== business.counter_service_tracking ||
       takeoutServiceTracking !== business.takeout_service_tracking;
     setWorking(true);
-    setError("");
-    setNotice("");
-    if (sensitiveChanged) {
-      const status = await client.rpc("list_business_device_sync_status", {
+    const failure = await attempt(async () => {
+      setError("");
+      setNotice("");
+      if (sensitiveChanged) {
+        const status = await client.rpc("list_business_device_sync_status", {
+          p_business_id: business.id,
+        });
+        if (status.error) {
+          setError(status.error.message);
+          return;
+        }
+        const pending = status.data as DeviceSyncStatus[];
+        setPendingDevices(pending);
+        if (pending.length) {
+          setError(
+            `Cambio sensible bloqueado. Sincroniza o declara perdidos estos celulares: ${pending.map((item) => item.name).join(", ")}.`,
+          );
+          return;
+        }
+      }
+      const { error: saveError } = await client.rpc("update_business_configuration", {
         p_business_id: business.id,
+        p_name: name,
+        p_accent: accent,
+        p_currency: currency,
+        p_locale: locale,
+        p_time_zone: timeZone,
+        p_day_start: dayStart,
+        p_enabled_modules: pendingModules,
+        p_margin_hours: margin,
+        p_hard_limit_hours: hardLimit,
+        p_cash_mode: cashEntryMode,
+        p_counter_timing: counterPaymentTiming,
+        p_takeout_timing: takeoutPaymentTiming,
+        p_refund_mode: refundMode,
+        p_counter_service_tracking: counterServiceTracking,
+        p_takeout_service_tracking: takeoutServiceTracking,
       });
-      if (status.error) {
-        setError(status.error.message);
-        setWorking(false);
-        return;
-      }
-      const pending = status.data as DeviceSyncStatus[];
-      setPendingDevices(pending);
-      if (pending.length) {
-        setError(
-          `Cambio sensible bloqueado. Sincroniza o declara perdidos estos celulares: ${pending.map((item) => item.name).join(", ")}.`,
+      if (saveError) setError(saveError.message);
+      else
+        setNotice(
+          "Configuración del negocio guardada. Los celulares deben sincronizar antes de operar con las reglas nuevas.",
         );
-        setWorking(false);
-        return;
-      }
-    }
-    const { error: saveError } = await client.rpc("update_business_configuration", {
-      p_business_id: business.id,
-      p_name: name,
-      p_accent: accent,
-      p_currency: currency,
-      p_locale: locale,
-      p_time_zone: timeZone,
-      p_day_start: dayStart,
-      p_enabled_modules: pendingModules,
-      p_margin_hours: margin,
-      p_hard_limit_hours: hardLimit,
-      p_cash_mode: cashEntryMode,
-      p_counter_timing: counterPaymentTiming,
-      p_takeout_timing: takeoutPaymentTiming,
-      p_refund_mode: refundMode,
-      p_counter_service_tracking: counterServiceTracking,
-      p_takeout_service_tracking: takeoutServiceTracking,
     });
-    if (saveError) setError(saveError.message);
-    else
-      setNotice(
-        "Configuración del negocio guardada. Los celulares deben sincronizar antes de operar con las reglas nuevas.",
-      );
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -384,16 +389,20 @@ export function BusinessSetup() {
     event.preventDefault();
     if (!client || !business) return;
     setWorking(true);
-    setError("");
-    const { error: addError } = await client.rpc("add_business_member_by_email", {
-      p_business_id: business.id,
-      p_email: memberEmail.trim(),
+    const failure = await attempt(async () => {
+      setError("");
+      const { error: addError } = await client.rpc("add_business_member_by_email", {
+        p_business_id: business.id,
+        p_email: memberEmail.trim(),
+      });
+      if (addError) setError(addError.message);
+      else {
+        setMemberEmail("");
+        setNotice("Persona añadida. Asigna sus permisos antes de que opere.");
+      }
     });
-    if (addError) setError(addError.message);
-    else {
-      setMemberEmail("");
-      setNotice("Persona añadida. Asigna sus permisos antes de que opere.");
-    }
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -404,15 +413,19 @@ export function BusinessSetup() {
       rows.map((item) => (item.user_id === member.user_id ? { ...item, permissions: next } : item)),
     );
     setWorking(true);
-    const { error: updateError } = await client.rpc("set_business_member_permissions", {
-      p_business_id: business.id,
-      p_user_id: member.user_id,
-      p_permissions: next,
+    const failure = await attempt(async () => {
+      const { error: updateError } = await client.rpc("set_business_member_permissions", {
+        p_business_id: business.id,
+        p_user_id: member.user_id,
+        p_permissions: next,
+      });
+      if (updateError) {
+        setError(updateError.message);
+        setNotice(String(now()));
+      } else setNotice("Permiso actualizado.");
     });
-    if (updateError) {
-      setError(updateError.message);
-      setNotice(String(Date.now()));
-    } else setNotice("Permiso actualizado.");
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -426,26 +439,30 @@ export function BusinessSetup() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error: saveError } = await client.rpc("save_business_product", {
-      p_business_id: business.id,
-      p_product_id: productId,
-      p_name: productName.trim(),
-      p_price_minor_units: minor.toString(),
-      p_sale_mode: saleMode,
-      p_active: true,
+    const failure = await attempt(async () => {
+      setError("");
+      const { error: saveError } = await client.rpc("save_business_product", {
+        p_business_id: business.id,
+        p_product_id: productId,
+        p_name: productName.trim(),
+        p_price_minor_units: minor.toString(),
+        p_sale_mode: saleMode,
+        p_active: true,
+      });
+      if (saveError) setError(saveError.message);
+      else {
+        setProductName("");
+        setProductPrice("");
+        setProductId(null);
+        setNotice(
+          productId
+            ? "Producto actualizado."
+            : "Producto guardado. Su precio queda visible en el catálogo.",
+        );
+      }
     });
-    if (saveError) setError(saveError.message);
-    else {
-      setProductName("");
-      setProductPrice("");
-      setProductId(null);
-      setNotice(
-        productId
-          ? "Producto actualizado."
-          : "Producto guardado. Su precio queda visible en el catálogo.",
-      );
-    }
+    if (failure)
+      setError(failure.cause instanceof Error ? failure.cause.message : String(failure.cause));
     setWorking(false);
   }
 
@@ -461,6 +478,7 @@ export function BusinessSetup() {
       </main>
     );
 
+  const currencyNames = business && new Intl.DisplayNames([business.locale], { type: "currency" });
   const content = (
     <div className="nomos-shell business-shell" data-accent={business?.accent ?? "menta"}>
       <main id="business-content" className="business-main">
@@ -609,10 +627,7 @@ export function BusinessSetup() {
                       )}
                       {currencies.map((currency) => (
                         <option key={currency} value={currency}>
-                          {currency} ·{" "}
-                          {new Intl.DisplayNames([business.locale], {
-                            type: "currency",
-                          }).of(currency)}
+                          {currency} · {currencyNames?.of(currency)}
                         </option>
                       ))}
                     </select>

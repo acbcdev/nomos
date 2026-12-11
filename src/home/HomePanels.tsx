@@ -9,6 +9,9 @@ import {
   type HomeItem,
 } from "./home-data";
 
+// React Compiler cannot lower BigInt literals inside components.
+const ZERO = 0n;
+
 export function HomeLink({
   href,
   children,
@@ -83,7 +86,7 @@ function AccountItems({
     };
   }, [account.id, read]);
   const items = read ? remote : (data.cachedItems?.[account.id] ?? null);
-  const total = items?.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), 0n);
+  const total = items?.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   const quantity = new Intl.NumberFormat(business.locale);
   const itemText = items
     ?.slice(0, 3)

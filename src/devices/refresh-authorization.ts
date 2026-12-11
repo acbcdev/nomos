@@ -7,17 +7,12 @@ export async function refreshDeviceAuthorization(
   client: SupabaseClient<Database>,
   authorization: LocalDeviceAuthorization,
 ) {
-  const { data, error } = await client.rpc("get_business_device_authorization", {
-    p_business_id: authorization.businessId,
-    p_device_id: authorization.deviceId,
-  });
-  const { data: authorizationId, error: authorizationIdError } = await client.rpc(
-    "get_business_device_authorization_id",
-    {
-      p_business_id: authorization.businessId,
-      p_device_id: authorization.deviceId,
-    },
-  );
+  const ids = { p_business_id: authorization.businessId, p_device_id: authorization.deviceId };
+  const [{ data, error }, { data: authorizationId, error: authorizationIdError }] =
+    await Promise.all([
+      client.rpc("get_business_device_authorization", ids),
+      client.rpc("get_business_device_authorization_id", ids),
+    ]);
   if (authorizationIdError) throw authorizationIdError;
   if (error) throw error;
   const current = data[0];

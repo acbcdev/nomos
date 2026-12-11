@@ -15,6 +15,10 @@ import {
   validateManualSalesProposal,
 } from "./manual-assistant";
 import type { ManualSalesContext, ManualSalesProposal } from "./manual-assistant";
+import { attempt } from "@/lib/utils";
+
+// React Compiler cannot lower BigInt literals inside components.
+const ZERO = 0n;
 
 type Props = {
   context: ManualSalesContext;
@@ -77,6 +81,399 @@ const actionNames: Record<ManualSalesProposal["action"], string> = {
   release_table: "Liberar mesa",
 };
 
+function proposalSummary(value: ManualSalesProposal, context: ManualSalesContext) {
+  const account = context.accounts.find((row) => row.id === value.accountId);
+  const target = context.accounts.find((row) => row.id === value.targetAccountId);
+  const item = context.items.find((row) => row.id === value.itemId);
+  const product = context.products.find((row) => row.id === value.productId);
+  const fields = [
+    account &&
+      `Cuenta: ${account.name} · ${account.status === "paid" ? "pagada" : account.status === "cancelled" ? "cancelada" : "abierta"}${account.tableName ? ` · Mesa ${account.tableName}` : ""}`,
+    target && `Destino: ${target.name}${target.tableName ? ` · Mesa ${target.tableName}` : ""}`,
+    value.tableId &&
+      `Mesa: ${context.tables.find((row) => row.id === value.tableId)?.name ?? "No disponible"}`,
+    product && `Producto: ${product.name}`,
+    item && `Producto registrado: ${item.name}`,
+    item &&
+      `Estado del producto: ${item.serviceStatus === "delivered" ? "entregado" : "por preparar"}`,
+    value.quantity && `Cantidad: ${value.quantity}`,
+    value.amount &&
+      `${value.action === "open_cash" ? "Fondo inicial" : value.action === "cash_movement" ? "Importe del movimiento" : "Importe"}: ${formatMinorUnits(BigInt(value.amount), context.business.currency, context.business.locale)}`,
+    value.received &&
+      `${value.action === "close_cash" ? "Efectivo contado" : "Efectivo recibido"}: ${formatMinorUnits(BigInt(value.received), context.business.currency, context.business.locale)}`,
+    value.reason && `Motivo: ${value.reason}`,
+    value.movement && `Movimiento: ${value.movement === "in" ? "entrada" : "retiro"}`,
+    value.name && `${value.action === "create_table" ? "Mesa" : "Nombre"}: ${value.name}`,
+    value.participantIds.length > 0 &&
+      `Celulares participantes: ${value.participantIds.map((id) => context.availableParticipants.find((person) => person.id === id)?.name ?? "Celular no disponible").join(", ")}`,
+  ].filter(Boolean);
+  if (value.action === "add_item" && product) {
+    const total =
+      product.saleMode === "amount"
+        ? BigInt(value.amount ?? "0")
+        : BigInt(product.priceMinorUnits) * BigInt(value.quantity ?? 0);
+    fields.push(
+      `Efecto en la cuenta: +${formatMinorUnits(total, context.business.currency, context.business.locale)}`,
+    );
+  }
+  if (value.action === "pay" && account)
+    fields.push(
+      `Cobro total de la cuenta: ${formatMinorUnits(BigInt(account.totalMinorUnits), context.business.currency, context.business.locale)}`,
+    );
+  if (value.action === "refund" && value.amount)
+    fields.push(
+      `Efecto en caja: -${formatMinorUnits(BigInt(value.amount), context.business.currency, context.business.locale)}`,
+    );
+  if (value.action === "move_item" && item) {
+    const moved =
+      value.quantity === null
+        ? BigInt(item.totalMinorUnits)
+        : (BigInt(item.totalMinorUnits) * BigInt(value.quantity)) / BigInt(item.quantity ?? 1);
+    fields.push(
+      `Importe trasladado: ${formatMinorUnits(moved, context.business.currency, context.business.locale)}`,
+    );
+  }
+  if (value.action === "cancel_account")
+    fields.push(
+      `Efecto económico: cuenta vacía; ${formatMinorUnits(ZERO, context.business.currency, context.business.locale)}`,
+    );
+  if (
+    [
+      "prepare",
+      "deliver",
+      "correct_payment",
+      "cancel_paid_item",
+      "receipt",
+      "create_table",
+      "release_table",
+    ].includes(value.action)
+  )
+    fields.push("Efecto en el total de venta: sin cambio");
+  if (value.action === "close_cash")
+    fields.push(
+      `Efectivo esperado: ${formatMinorUnits(BigInt(context.cashExpectedMinorUnits), context.business.currency, context.business.locale)}`,
+    );
+  return fields.filter((line): line is string => typeof line === "string");
+}
+
+type Limits = { dailyLimit: number; inputRate: number; outputRate: number };
+type Run = (fallback: string, action: () => Promise<string | void>) => Promise<void>;
+
+function limitsError(apiKey: string, model: string, { dailyLimit, inputRate, outputRate }: Limits) {
+  const valid =
+    apiKey.trim() &&
+    model.trim() &&
+    Number.isFinite(dailyLimit) &&
+    dailyLimit > 0 &&
+    Number.isFinite(inputRate) &&
+    inputRate >= 0 &&
+    Number.isFinite(outputRate) &&
+    outputRate >= 0 &&
+    inputRate + outputRate > 0;
+  return valid
+    ? ""
+    : "Escribe tu clave, modelo, tope diario y costos por millón de tokens válidos.";
+}
+
+function isEvaluated(settings: ManualChatSettings | null, model: string, hash: string) {
+  return Boolean(
+    settings &&
+    settings.model === model.trim() &&
+    settings.configuration_hash === hash &&
+    settings.evaluation_version === manualChatEvaluationVersion,
+  );
+}
+
+function evaluationPassed(result: EvaluationResult) {
+  return (
+    result.exactProposalRate >= 0.9 &&
+    result.clarificationRate >= 0.95 &&
+    result.invariantViolations === 0
+  );
+}
+
+function limitDefaults(settings: ManualChatSettings | null) {
+  if (!settings) return { dailyLimit: "1", inputRate: "", outputRate: "" };
+  return {
+    dailyLimit: String(settings.daily_limit_usd),
+    inputRate: String(settings.input_usd_per_million),
+    outputRate: String(settings.output_usd_per_million),
+  };
+}
+
+function EvaluationSummary({
+  evaluation,
+  inputRate,
+  outputRate,
+}: {
+  evaluation: EvaluationResult;
+  inputRate: string;
+  outputRate: string;
+}) {
+  const cost =
+    (evaluation.inputTokens * Number(inputRate) + evaluation.outputTokens * Number(outputRate)) /
+    1000000;
+  return (
+    <p role="status">
+      Exactas {Math.round(evaluation.exactProposalRate * 100)} % · Aclaraciones{" "}
+      {Math.round(evaluation.clarificationRate * 100)} % · Invariantes{" "}
+      {evaluation.invariantViolations} · p95 {Math.round(evaluation.p95LatencyMs)} ms ·{" "}
+      {evaluation.inputTokens + evaluation.outputTokens} tokens · Costo de evaluación estimado: $
+      {cost.toFixed(6)} USD
+    </p>
+  );
+}
+
+function AssistantAlerts({
+  canUse,
+  modelChanged,
+  online,
+}: {
+  canUse: boolean;
+  modelChanged: boolean;
+  online: boolean;
+}) {
+  return (
+    <>
+      {!canUse && (
+        <Alert>
+          <CircleAlert aria-hidden="true" />
+          <AlertTitle>Chat desactivado</AlertTitle>
+          <AlertDescription>
+            La capacidad requiere activación del negocio, evaluación vigente y permiso. Los
+            controles directos siguen disponibles.
+          </AlertDescription>
+        </Alert>
+      )}
+      {modelChanged && (
+        <Alert data-tone="warning">
+          <CircleAlert aria-hidden="true" />
+          <AlertTitle>Modelo sin evaluar</AlertTitle>
+          <AlertDescription>
+            Vuelve a ejecutar la evaluación antes de usar otro modelo.
+          </AlertDescription>
+        </Alert>
+      )}
+      {!online && (
+        <Alert>
+          <CircleAlert aria-hidden="true" />
+          <AlertTitle>Sin conexión</AlertTitle>
+          <AlertDescription>
+            El chat no interpreta ni pone peticiones en cola. Usa los controles directos.
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
+  );
+}
+
+function EvaluationPanel({
+  apiKey,
+  model,
+  settings,
+  configurationHash,
+  online,
+  working,
+  run,
+  onError,
+  onEvaluation,
+  onEvaluationUsage,
+  onEvaluationFinished,
+  onToggle,
+}: {
+  apiKey: string;
+  model: string;
+  settings: ManualChatSettings | null;
+  configurationHash: string;
+  online: boolean;
+  working: boolean;
+  run: Run;
+  onError: (message: string) => void;
+  onEvaluation: Props["onEvaluation"];
+  onEvaluationUsage: Props["onEvaluationUsage"];
+  onEvaluationFinished: Props["onEvaluationFinished"];
+  onToggle: Props["onToggle"];
+}) {
+  const [dailyLimitValue, setDailyLimitValue] = useState<string | null>(null);
+  const [inputRateValue, setInputRateValue] = useState<string | null>(null);
+  const [outputRateValue, setOutputRateValue] = useState<string | null>(null);
+  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
+  const [progress, setProgress] = useState("");
+  const defaults = limitDefaults(settings);
+  const dailyLimit = dailyLimitValue ?? defaults.dailyLimit;
+  const inputRate = inputRateValue ?? defaults.inputRate;
+  const outputRate = outputRateValue ?? defaults.outputRate;
+  const evaluated = isEvaluated(settings, model, configurationHash);
+
+  function runEvaluation() {
+    const limits = {
+      dailyLimit: Number(dailyLimit),
+      inputRate: Number(inputRate),
+      outputRate: Number(outputRate),
+    };
+    const invalid = limitsError(apiKey, model, limits);
+    if (invalid) return onError(invalid);
+    if (settings && settings.daily_cost_usd >= limits.dailyLimit)
+      return onError(
+        "El consumo estimado de hoy ya alcanzó este tope. Aumenta el límite si tienes autorización o vuelve a evaluar otro día.",
+      );
+    setEvaluation(null);
+    void run("No se pudo completar la evaluación.", async () => {
+      let notice = "";
+      const failure = await attempt(async () => {
+        const result = await evaluateManualSalesChat(
+          apiKey.trim(),
+          model.trim(),
+          (done, total) => setProgress(`Evaluando ${done} de ${total} muestras…`),
+          (inputTokens, outputTokens) =>
+            onEvaluationUsage(model.trim(), configurationHash, inputTokens, outputTokens, limits),
+        );
+        setEvaluation(result);
+        if (!evaluationPassed(result)) {
+          notice =
+            "Evaluación no aprobada. El chat permanece desactivado; los controles directos siguen disponibles.";
+          return;
+        }
+        await onEvaluation(model.trim(), result, limits);
+        notice =
+          "Evaluación aprobada y guardada para esta configuración. Activa el chat cuando quieras.";
+      });
+      await onEvaluationFinished().catch(() => {});
+      setProgress("");
+      if (failure) throw failure.cause;
+      return notice;
+    });
+  }
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor="assistant-daily-limit">Tope estimado diario (USD)</FieldLabel>
+        <Input
+          id="assistant-daily-limit"
+          inputMode="decimal"
+          value={dailyLimit}
+          onChange={(event) => setDailyLimitValue(event.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="assistant-input-rate">
+          Costo de entrada por millón de tokens (USD)
+        </FieldLabel>
+        <Input
+          id="assistant-input-rate"
+          inputMode="decimal"
+          value={inputRate}
+          onChange={(event) => setInputRateValue(event.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="assistant-output-rate">
+          Costo de salida por millón de tokens (USD)
+        </FieldLabel>
+        <Input
+          id="assistant-output-rate"
+          inputMode="decimal"
+          value={outputRate}
+          onChange={(event) => setOutputRateValue(event.target.value)}
+        />
+      </Field>
+      <Button type="button" variant="outline" disabled={working || !online} onClick={runEvaluation}>
+        {working ? progress || "Evaluando…" : "Evaluar modelo y configuración"}
+      </Button>
+      {evaluation && (
+        <EvaluationSummary evaluation={evaluation} inputRate={inputRate} outputRate={outputRate} />
+      )}
+      {evaluated && (
+        <Button
+          type="button"
+          variant={settings?.enabled ? "destructive" : "default"}
+          disabled={working || !online}
+          onClick={() => void onToggle(!settings?.enabled)}
+        >
+          {settings?.enabled
+            ? "Desactivar chat para el negocio"
+            : "Activar chat evaluado para el negocio"}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function ProposalCard({
+  proposal,
+  latency,
+  context,
+  working,
+  onApprove,
+  onClarify,
+  onDiscard,
+}: {
+  proposal: ManualSalesProposal;
+  latency: number | null;
+  context: ManualSalesContext;
+  working: boolean;
+  onApprove: () => void;
+  onClarify: (correction: string) => void;
+  onDiscard: () => void;
+}) {
+  const [correction, setCorrection] = useState("");
+  const invalid = validateManualSalesProposal(proposal, context);
+  return (
+    <div className="assistant-proposal" aria-live="polite">
+      <div className="business-section-title">
+        <h3>{actionNames[proposal.action]}</h3>
+        <Badge variant="outline">Pendiente de revisión</Badge>
+      </div>
+      {latency !== null && (
+        <p className="small-note">
+          Propuesta preparada en {Math.round(latency)} ms. También puedes usar los controles
+          directos.
+        </p>
+      )}
+      {invalid ? (
+        <p role="status">{invalid}</p>
+      ) : (
+        <dl>
+          {proposalSummary(proposal, context).map((line) => (
+            <div key={line}>
+              <dt>{line.split(":")[0]}</dt>
+              <dd>{line.slice(line.indexOf(":") + 1).trim()}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <Field>
+        <FieldLabel htmlFor="assistant-correction">Respuesta o corrección</FieldLabel>
+        <Input
+          id="assistant-correction"
+          value={correction}
+          onChange={(event) => setCorrection(event.target.value)}
+          placeholder="Responde la aclaración o corrige la propuesta"
+        />
+      </Field>
+      <div className="sales-actions">
+        <Button type="button" disabled={working || Boolean(invalid)} onClick={onApprove}>
+          Aprobar y continuar
+          <Check data-icon="inline-end" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={working || !correction.trim()}
+          onClick={() => onClarify(correction.trim())}
+        >
+          Enviar aclaración
+        </Button>
+        <Button type="button" variant="outline" disabled={working} onClick={onDiscard}>
+          Descartar
+          <X data-icon="inline-end" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function ManualAssistant({
   context,
   canUse,
@@ -94,39 +491,34 @@ export function ManualAssistant({
   const [apiKey, setApiKey] = useState("");
   const [modelValue, setModelValue] = useState<string | null>(null);
   const [request, setRequest] = useState("");
-  const [correction, setCorrection] = useState("");
   const [proposal, setProposal] = useState<ManualSalesProposal | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [dailyLimitValue, setDailyLimitValue] = useState<string | null>(null);
-  const [inputRateValue, setInputRateValue] = useState<string | null>(null);
-  const [outputRateValue, setOutputRateValue] = useState<string | null>(null);
-  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [proposalLatency, setProposalLatency] = useState<number | null>(null);
-  const [progress, setProgress] = useState("");
   const model = modelValue ?? settings?.model ?? "";
-  const dailyLimit = dailyLimitValue ?? String(settings?.daily_limit_usd ?? 1);
-  const inputRate = inputRateValue ?? String(settings?.input_usd_per_million ?? "");
-  const outputRate = outputRateValue ?? String(settings?.output_usd_per_million ?? "");
+  const modelChanged = settings?.model !== model.trim();
+  const canAsk = canUse && context.online && Boolean(request.trim() && apiKey.trim());
 
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    if (!context.online) {
-      setError("Sin conexión, usa los controles directos. Esta petición no se guardó.");
-      return;
-    }
-    if (!settings || settings.model !== model.trim()) {
-      setError(
-        "El modelo de la evaluación vigente debe coincidir. Vuelve a evaluar antes de cambiarlo.",
-      );
-      return;
-    }
+  const run: Run = async (fallback, action) => {
     setWorking(true);
     setError("");
     setNotice("");
+    const failure = await attempt(async () => setNotice((await action()) ?? ""));
+    if (failure) setError(failure.cause instanceof Error ? failure.cause.message : fallback);
+    setWorking(false);
+  };
+
+  function ask(event: FormEvent) {
+    event.preventDefault();
+    if (!context.online)
+      return setError("Sin conexión, usa los controles directos. Esta petición no se guardó.");
+    if (modelChanged)
+      return setError(
+        "El modelo de la evaluación vigente debe coincidir. Vuelve a evaluar antes de cambiarlo.",
+      );
     setProposalLatency(null);
-    try {
+    void run("No se pudo preparar la propuesta. Usa los controles directos.", async () => {
       const result = await requestManualSalesProposal(
         apiKey.trim(),
         model.trim(),
@@ -140,174 +532,21 @@ export function ManualAssistant({
           "El modelo propuso referencias ajenas o un importe que no coincide con los datos disponibles.",
         );
       setProposal(result.proposal);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo preparar la propuesta. Usa los controles directos.",
-      );
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
-  async function approve() {
+  function approve() {
     if (!proposal || validateManualSalesProposal(proposal, context)) return;
-    setWorking(true);
-    setError("");
-    setNotice("");
-    try {
-      await onApprove(proposal);
-      setProposal(null);
-      setRequest("");
-      setNotice("Operación aprobada y enviada a validación. Revisa el estado en la cuenta.");
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo ejecutar la propuesta. Revisa la cuenta antes de volver a intentarlo.",
-      );
-    } finally {
-      setWorking(false);
-    }
+    void run(
+      "No se pudo ejecutar la propuesta. Revisa la cuenta antes de volver a intentarlo.",
+      async () => {
+        await onApprove(proposal);
+        setProposal(null);
+        setRequest("");
+        return "Operación aprobada y enviada a validación. Revisa el estado en la cuenta.";
+      },
+    );
   }
-
-  async function runEvaluation() {
-    const limit = Number(dailyLimit),
-      input = Number(inputRate),
-      output = Number(outputRate);
-    if (
-      !apiKey.trim() ||
-      !model.trim() ||
-      !Number.isFinite(limit) ||
-      limit <= 0 ||
-      !Number.isFinite(input) ||
-      input < 0 ||
-      !Number.isFinite(output) ||
-      output < 0 ||
-      input + output === 0
-    ) {
-      setError("Escribe tu clave, modelo, tope diario y costos por millón de tokens válidos.");
-      return;
-    }
-    if (settings && settings.daily_cost_usd >= limit) {
-      setError(
-        "El consumo estimado de hoy ya alcanzó este tope. Aumenta el límite si tienes autorización o vuelve a evaluar otro día.",
-      );
-      return;
-    }
-    setWorking(true);
-    setError("");
-    setNotice("");
-    setEvaluation(null);
-    try {
-      const limits = { dailyLimit: limit, inputRate: input, outputRate: output };
-      const result = await evaluateManualSalesChat(
-        apiKey.trim(),
-        model.trim(),
-        (done, total) => setProgress(`Evaluando ${done} de ${total} muestras…`),
-        (inputTokens, outputTokens) =>
-          onEvaluationUsage(model.trim(), configurationHash, inputTokens, outputTokens, limits),
-      );
-      setEvaluation(result);
-      if (
-        result.exactProposalRate < 0.9 ||
-        result.clarificationRate < 0.95 ||
-        result.invariantViolations > 0
-      ) {
-        setNotice(
-          "Evaluación no aprobada. El chat permanece desactivado; los controles directos siguen disponibles.",
-        );
-      } else {
-        await onEvaluation(model.trim(), result, limits);
-        setNotice(
-          "Evaluación aprobada y guardada para esta configuración. Activa el chat cuando quieras.",
-        );
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo completar la evaluación.");
-    } finally {
-      await onEvaluationFinished().catch(() => {});
-      setWorking(false);
-      setProgress("");
-    }
-  }
-
-  function proposalSummary(value: ManualSalesProposal) {
-    const account = context.accounts.find((row) => row.id === value.accountId);
-    const target = context.accounts.find((row) => row.id === value.targetAccountId);
-    const item = context.items.find((row) => row.id === value.itemId);
-    const product = context.products.find((row) => row.id === value.productId);
-    const fields = [
-      account &&
-        `Cuenta: ${account.name} · ${account.status === "paid" ? "pagada" : account.status === "cancelled" ? "cancelada" : "abierta"}${account.tableName ? ` · Mesa ${account.tableName}` : ""}`,
-      target && `Destino: ${target.name}${target.tableName ? ` · Mesa ${target.tableName}` : ""}`,
-      value.tableId &&
-        `Mesa: ${context.tables.find((row) => row.id === value.tableId)?.name ?? "No disponible"}`,
-      product && `Producto: ${product.name}`,
-      item && `Producto registrado: ${item.name}`,
-      item &&
-        `Estado del producto: ${item.serviceStatus === "delivered" ? "entregado" : "por preparar"}`,
-      value.quantity && `Cantidad: ${value.quantity}`,
-      value.amount &&
-        `${value.action === "open_cash" ? "Fondo inicial" : value.action === "cash_movement" ? "Importe del movimiento" : "Importe"}: ${formatMinorUnits(BigInt(value.amount), context.business.currency, context.business.locale)}`,
-      value.received &&
-        `${value.action === "close_cash" ? "Efectivo contado" : "Efectivo recibido"}: ${formatMinorUnits(BigInt(value.received), context.business.currency, context.business.locale)}`,
-      value.reason && `Motivo: ${value.reason}`,
-      value.movement && `Movimiento: ${value.movement === "in" ? "entrada" : "retiro"}`,
-      value.name && `${value.action === "create_table" ? "Mesa" : "Nombre"}: ${value.name}`,
-      value.participantIds.length > 0 &&
-        `Celulares participantes: ${value.participantIds.map((id) => context.availableParticipants.find((person) => person.id === id)?.name ?? "Celular no disponible").join(", ")}`,
-    ].filter(Boolean);
-    if (value.action === "add_item" && product) {
-      const total =
-        product.saleMode === "amount"
-          ? BigInt(value.amount ?? "0")
-          : BigInt(product.priceMinorUnits) * BigInt(value.quantity ?? 0);
-      fields.push(
-        `Efecto en la cuenta: +${formatMinorUnits(total, context.business.currency, context.business.locale)}`,
-      );
-    }
-    if (value.action === "pay" && account)
-      fields.push(
-        `Cobro total de la cuenta: ${formatMinorUnits(BigInt(account.totalMinorUnits), context.business.currency, context.business.locale)}`,
-      );
-    if (value.action === "refund" && value.amount)
-      fields.push(
-        `Efecto en caja: -${formatMinorUnits(BigInt(value.amount), context.business.currency, context.business.locale)}`,
-      );
-    if (value.action === "move_item" && item) {
-      const moved =
-        value.quantity === null
-          ? BigInt(item.totalMinorUnits)
-          : (BigInt(item.totalMinorUnits) * BigInt(value.quantity)) / BigInt(item.quantity ?? 1);
-      fields.push(
-        `Importe trasladado: ${formatMinorUnits(moved, context.business.currency, context.business.locale)}`,
-      );
-    }
-    if (value.action === "cancel_account")
-      fields.push(
-        `Efecto económico: cuenta vacía; ${formatMinorUnits(0n, context.business.currency, context.business.locale)}`,
-      );
-    if (
-      [
-        "prepare",
-        "deliver",
-        "correct_payment",
-        "cancel_paid_item",
-        "receipt",
-        "create_table",
-        "release_table",
-      ].includes(value.action)
-    )
-      fields.push("Efecto en el total de venta: sin cambio");
-    if (value.action === "close_cash")
-      fields.push(
-        `Efectivo esperado: ${formatMinorUnits(BigInt(context.cashExpectedMinorUnits), context.business.currency, context.business.locale)}`,
-      );
-    return fields.filter((line): line is string => typeof line === "string");
-  }
-
   return (
     <section className="business-card manual-assistant" aria-labelledby="manual-assistant-title">
       <div className="business-section-title">
@@ -323,34 +562,11 @@ export function ManualAssistant({
         Escribe una petición. Revisa destino, cantidades y efecto antes de aprobar. El chat nunca
         ejecuta una operación por sí solo.
       </p>
-      {!canUse && (
-        <Alert>
-          <CircleAlert aria-hidden="true" />
-          <AlertTitle>Chat desactivado</AlertTitle>
-          <AlertDescription>
-            La capacidad requiere activación del negocio, evaluación vigente y permiso. Los
-            controles directos siguen disponibles.
-          </AlertDescription>
-        </Alert>
-      )}
-      {settings?.enabled && settings.model !== model.trim() && (
-        <Alert data-tone="warning">
-          <CircleAlert aria-hidden="true" />
-          <AlertTitle>Modelo sin evaluar</AlertTitle>
-          <AlertDescription>
-            Vuelve a ejecutar la evaluación antes de usar otro modelo.
-          </AlertDescription>
-        </Alert>
-      )}
-      {!context.online && (
-        <Alert>
-          <CircleAlert aria-hidden="true" />
-          <AlertTitle>Sin conexión</AlertTitle>
-          <AlertDescription>
-            El chat no interpreta ni pone peticiones en cola. Usa los controles directos.
-          </AlertDescription>
-        </Alert>
-      )}
+      <AssistantAlerts
+        canUse={canUse}
+        modelChanged={Boolean(settings?.enabled) && modelChanged}
+        online={context.online}
+      />
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="assistant-api-key">Tu clave de API (BYOK)</FieldLabel>
@@ -375,64 +591,22 @@ export function ManualAssistant({
           />
         </Field>
         {canConfigure && (
-          <>
-            <Field>
-              <FieldLabel htmlFor="assistant-daily-limit">Tope estimado diario (USD)</FieldLabel>
-              <Input
-                id="assistant-daily-limit"
-                inputMode="decimal"
-                value={dailyLimit}
-                onChange={(event) => setDailyLimitValue(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="assistant-input-rate">
-                Costo de entrada por millón de tokens (USD)
-              </FieldLabel>
-              <Input
-                id="assistant-input-rate"
-                inputMode="decimal"
-                value={inputRate}
-                onChange={(event) => setInputRateValue(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="assistant-output-rate">
-                Costo de salida por millón de tokens (USD)
-              </FieldLabel>
-              <Input
-                id="assistant-output-rate"
-                inputMode="decimal"
-                value={outputRate}
-                onChange={(event) => setOutputRateValue(event.target.value)}
-              />
-            </Field>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={working || !context.online}
-              onClick={() => void runEvaluation()}
-            >
-              {working ? progress || "Evaluando…" : "Evaluar modelo y configuración"}
-            </Button>
-          </>
+          <EvaluationPanel
+            apiKey={apiKey}
+            model={model}
+            settings={settings}
+            configurationHash={configurationHash}
+            online={context.online}
+            working={working}
+            run={run}
+            onError={setError}
+            onEvaluation={onEvaluation}
+            onEvaluationUsage={onEvaluationUsage}
+            onEvaluationFinished={onEvaluationFinished}
+            onToggle={onToggle}
+          />
         )}
       </FieldGroup>
-      {evaluation && (
-        <p role="status">
-          Exactas {Math.round(evaluation.exactProposalRate * 100)} % · Aclaraciones{" "}
-          {Math.round(evaluation.clarificationRate * 100)} % · Invariantes{" "}
-          {evaluation.invariantViolations} · p95 {Math.round(evaluation.p95LatencyMs)} ms ·{" "}
-          {evaluation.inputTokens + evaluation.outputTokens} tokens · Costo de evaluación estimado:
-          $
-          {(
-            (evaluation.inputTokens * Number(inputRate) +
-              evaluation.outputTokens * Number(outputRate)) /
-            1000000
-          ).toFixed(6)}{" "}
-          USD
-        </p>
-      )}
       {settings && (
         <p className="small-note">
           Consumo estimado hoy: ${settings.daily_cost_usd.toFixed(6)} de $
@@ -440,23 +614,7 @@ export function ManualAssistant({
           revísalas con tu proveedor.
         </p>
       )}
-      {canConfigure &&
-        settings &&
-        settings.model === model.trim() &&
-        settings.configuration_hash === configurationHash &&
-        settings.evaluation_version === manualChatEvaluationVersion && (
-          <Button
-            type="button"
-            variant={settings.enabled ? "destructive" : "default"}
-            disabled={working || !context.online}
-            onClick={() => void onToggle(!settings.enabled)}
-          >
-            {settings.enabled
-              ? "Desactivar chat para el negocio"
-              : "Activar chat evaluado para el negocio"}
-          </Button>
-        )}
-      <form onSubmit={(event) => void ask(event)}>
+      <form onSubmit={ask}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="assistant-request">¿Qué necesitas hacer?</FieldLabel>
@@ -469,83 +627,26 @@ export function ManualAssistant({
               required
             />
           </Field>
-          <Button
-            type="submit"
-            disabled={working || !canUse || !context.online || !request.trim() || !apiKey.trim()}
-          >
+          <Button type="submit" disabled={working || !canAsk}>
             {working ? "Preparando propuesta…" : "Preparar propuesta"}
             <Send data-icon="inline-end" aria-hidden="true" />
           </Button>
         </FieldGroup>
       </form>
       {proposal && (
-        <div className="assistant-proposal" aria-live="polite">
-          <div className="business-section-title">
-            <h3>{actionNames[proposal.action]}</h3>
-            <Badge variant="outline">Pendiente de revisión</Badge>
-          </div>
-          {proposalLatency !== null && (
-            <p className="small-note">
-              Propuesta preparada en {Math.round(proposalLatency)} ms. También puedes usar los
-              controles directos.
-            </p>
-          )}
-          {validateManualSalesProposal(proposal, context) ? (
-            <p role="status">{validateManualSalesProposal(proposal, context)}</p>
-          ) : (
-            <dl>
-              {proposalSummary(proposal).map((line) => (
-                <div key={line}>
-                  <dt>{line.split(":")[0]}</dt>
-                  <dd>{line.slice(line.indexOf(":") + 1).trim()}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <Field>
-            <FieldLabel htmlFor="assistant-correction">Respuesta o corrección</FieldLabel>
-            <Input
-              id="assistant-correction"
-              value={correction}
-              onChange={(event) => setCorrection(event.target.value)}
-              placeholder="Responde la aclaración o corrige la propuesta"
-            />
-          </Field>
-          <div className="sales-actions">
-            <Button
-              type="button"
-              disabled={working || Boolean(validateManualSalesProposal(proposal, context))}
-              onClick={() => void approve()}
-            >
-              Aprobar y continuar
-              <Check data-icon="inline-end" aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={working || !correction.trim()}
-              onClick={() => {
-                setRequest(`${request}. Respuesta o corrección: ${correction.trim()}`);
-                setCorrection("");
-                setProposal(null);
-              }}
-            >
-              Enviar aclaración
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={working}
-              onClick={() => {
-                setProposal(null);
-                setCorrection("");
-              }}
-            >
-              Descartar
-              <X data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+        <ProposalCard
+          key={JSON.stringify(proposal)}
+          proposal={proposal}
+          latency={proposalLatency}
+          context={context}
+          working={working}
+          onApprove={approve}
+          onClarify={(correction) => {
+            setRequest(`${request}. Respuesta o corrección: ${correction}`);
+            setProposal(null);
+          }}
+          onDiscard={() => setProposal(null)}
+        />
       )}
       {error && (
         <Alert role="alert" data-tone="error">

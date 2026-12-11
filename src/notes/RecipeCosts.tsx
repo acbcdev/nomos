@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { formatMinorUnits, parseMinorUnits, currencyScale } from "@/business/money";
+import {
+  formatMinorUnits,
+  parseMinorUnits,
+  currencyScale,
+  decimalSeparator,
+} from "@/business/money";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import {
   displayIngredientCost,
@@ -59,9 +64,7 @@ export function RecipeCosts({
       active = false;
     };
   }, [businessId, canReadCosts]);
-  const separator =
-    new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")
-      ?.value ?? ",";
+  const separator = decimalSeparator(locale);
   if (!canReadCosts)
     return (
       <section className="business-card">
@@ -123,12 +126,10 @@ export function RecipeCosts({
                   inputMode="decimal"
                   placeholder={`Precio manual por ${recipe.ingredients[index]?.unit} (${currency}); opcional`}
                   value={manual[`${recipe.id}:${index}`] ?? ""}
-                  onChange={(event) =>
-                    setManual((current) => ({
-                      ...current,
-                      [`${recipe.id}:${index}`]: event.target.value,
-                    }))
-                  }
+                  onChange={(event) => {
+                    const key = `${recipe.id}:${index}`;
+                    setManual((current) => ({ ...current, [key]: event.target.value }));
+                  }}
                 />
               </Field>
             ))}

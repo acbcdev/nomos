@@ -1,6 +1,7 @@
-import { useEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowDownUp, Menu, Store, Wifi, WifiOff } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { BusinessNavigation, type BusinessDestination } from "./BusinessNavigation";
 import { availableBusinessLinks } from "./business-navigation-links";
+import { useOnline } from "@/lib/use-online";
 import "./business-frame.css";
 
 type Props = {
@@ -32,19 +34,6 @@ const titles: Record<BusinessDestination, string> = {
   notas: "Notas",
   configuracion: "Configuración",
 };
-
-function subscribeOnline(update: () => void) {
-  window.addEventListener("online", update);
-  window.addEventListener("offline", update);
-  return () => {
-    window.removeEventListener("online", update);
-    window.removeEventListener("offline", update);
-  };
-}
-
-function onlineSnapshot() {
-  return navigator.onLine;
-}
 
 function BusinessIdentity({
   name,
@@ -86,7 +75,7 @@ export function BusinessFrame({
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
-  const online = useSyncExternalStore(subscribeOnline, onlineSnapshot);
+  const online = useOnline();
   const links = availableBusinessLinks(business?.enabled_modules, permissions);
   const quick = links.filter((link) => link.key === "pedidos" || link.key === "mesas");
   const Connection = online ? Wifi : WifiOff;

@@ -99,6 +99,57 @@ function StockGroup({
   );
 }
 
+function ReplenishmentSummary({
+  outCount,
+  activeCount,
+  pendingCount,
+}: {
+  outCount: number;
+  activeCount: number;
+  pendingCount: number;
+}) {
+  return (
+    <section className="inventory-replenishment" aria-labelledby="inventory-replenishment-title">
+      <span className="inventory-replenishment-icon">
+        <PackagePlus size={29} strokeWidth={1.55} aria-hidden="true" />
+      </span>
+      <div>
+        <p className="inventory-kicker">Abastecimiento</p>
+        <h2 id="inventory-replenishment-title">
+          {outCount
+            ? `${outCount} ${outCount === 1 ? "artículo" : "artículos"} por reponer`
+            : activeCount
+              ? "No hay artículos agotados"
+              : "Todavía no hay existencias"}
+        </h2>
+        <p>
+          {outCount
+            ? "Estos artículos tienen saldo confirmado en cero."
+            : activeCount
+              ? "Todos los artículos activos tienen saldo confirmado mayor que cero."
+              : "Añade un artículo al catálogo para empezar a registrar existencias."}
+        </p>
+      </div>
+      {pendingCount > 0 ? (
+        <a className="inventory-pending-link" href="#entradas-pendientes">
+          <CloudDownload size={17} aria-hidden="true" /> {pendingCount} por sincronizar{" "}
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+      ) : (
+        <span className="inventory-pending-link" data-quiet>
+          <Check size={16} aria-hidden="true" /> Sin entradas pendientes
+        </span>
+      )}
+    </section>
+  );
+}
+
+function emptyMessage(hasItems: boolean, search: string, filter: Filter) {
+  if (!hasItems) return "Aún no hay artículos controlados.";
+  if (search) return "No encontramos artículos con estos filtros.";
+  return filter === "out" ? "No hay artículos por reponer." : "No hay artículos con existencias.";
+}
+
 export function InventoryStock({ items, pendingCount, online, onInspect, onReplenish }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -112,38 +163,11 @@ export function InventoryStock({ items, pendingCount, online, onInspect, onReple
 
   return (
     <>
-      <section className="inventory-replenishment" aria-labelledby="inventory-replenishment-title">
-        <span className="inventory-replenishment-icon">
-          <PackagePlus size={29} strokeWidth={1.55} aria-hidden="true" />
-        </span>
-        <div>
-          <p className="inventory-kicker">Abastecimiento</p>
-          <h2 id="inventory-replenishment-title">
-            {outCount
-              ? `${outCount} ${outCount === 1 ? "artículo" : "artículos"} por reponer`
-              : activeItems.length
-                ? "No hay artículos agotados"
-                : "Todavía no hay existencias"}
-          </h2>
-          <p>
-            {outCount
-              ? "Estos artículos tienen saldo confirmado en cero."
-              : activeItems.length
-                ? "Todos los artículos activos tienen saldo confirmado mayor que cero."
-                : "Añade un artículo al catálogo para empezar a registrar existencias."}
-          </p>
-        </div>
-        {pendingCount > 0 ? (
-          <a className="inventory-pending-link" href="#entradas-pendientes">
-            <CloudDownload size={17} aria-hidden="true" /> {pendingCount} por sincronizar{" "}
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        ) : (
-          <span className="inventory-pending-link" data-quiet>
-            <Check size={16} aria-hidden="true" /> Sin entradas pendientes
-          </span>
-        )}
-      </section>
+      <ReplenishmentSummary
+        outCount={outCount}
+        activeCount={activeItems.length}
+        pendingCount={pendingCount}
+      />
       <section className="inventory-stock" aria-labelledby="inventory-stock-title">
         <div className="inventory-stock-tools">
           <div>
@@ -194,15 +218,7 @@ export function InventoryStock({ items, pendingCount, online, onInspect, onReple
         ) : (
           <div className="inventory-stock-empty">
             <Package size={23} aria-hidden="true" />
-            <p>
-              {activeItems.length
-                ? search
-                  ? "No encontramos artículos con estos filtros."
-                  : filter === "out"
-                    ? "No hay artículos por reponer."
-                    : "No hay artículos con existencias."
-                : "Aún no hay artículos controlados."}
-            </p>
+            <p>{emptyMessage(activeItems.length > 0, search, filter)}</p>
             {activeItems.length ? (
               <Button
                 variant="ghost"

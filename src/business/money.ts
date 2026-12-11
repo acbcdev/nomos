@@ -40,9 +40,7 @@ export function formatMinorUnits(amount: bigint, currency: string, locale: strin
   const formattedWhole = amount < 0n && whole === 0n ? -0 : whole;
   const parts = formatter.formatToParts(formattedWhole);
   if (scale === 0) return parts.map(({ value }) => value).join("");
-  const decimal =
-    new Intl.NumberFormat(locale).formatToParts(1.1).find(({ type }) => type === "decimal")
-      ?.value ?? ".";
+  const decimal = decimalSeparator(locale);
   const insertAt = parts.findLastIndex(({ type }) => type === "integer") + 1;
   parts.splice(
     insertAt,
@@ -59,4 +57,11 @@ export function roundCalculatedMinorUnits(numerator: bigint, denominator: bigint
   const n = numerator < 0n ? -numerator : numerator;
   const d = denominator < 0n ? -denominator : denominator;
   return sign * ((n + d / 2n) / d);
+}
+
+export function decimalSeparator(locale: string) {
+  return (
+    new Intl.NumberFormat(locale).formatToParts(1.1).find(({ type }) => type === "decimal")
+      ?.value ?? ","
+  );
 }

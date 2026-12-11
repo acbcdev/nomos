@@ -10,7 +10,12 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
-import { currencyScale, formatMinorUnits, parseMinorUnits } from "@/business/money";
+import {
+  currencyScale,
+  decimalSeparator as localeDecimalSeparator,
+  formatMinorUnits,
+  parseMinorUnits,
+} from "@/business/money";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import type { BusinessNavigationKey } from "@/business/business-navigation-links";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
@@ -34,6 +39,11 @@ import { hashManualSalesConfiguration, manualChatEvaluationVersion } from "./man
 import type { evaluateManualSalesChat } from "./manual-assistant";
 import type { ManualSalesContext, ManualSalesProposal } from "./manual-assistant";
 import "./sales.css";
+import { attempt, now } from "@/lib/utils";
+import { useOnline } from "@/lib/use-online";
+
+// React Compiler cannot lower BigInt literals inside components.
+const ZERO = 0n;
 
 type ManualChatEvaluation = Awaited<ReturnType<typeof evaluateManualSalesChat>>;
 
@@ -235,6 +245,14 @@ type UnverifiedOperationHistory = {
   reviewed_at: string;
 };
 type Receipt = SaleReceipt;
+
+function itemFullyRefunded(receipt: Receipt, itemId: string) {
+  const refunded = (receipt.refundItems ?? [])
+    .filter((refund) => refund.item_id === itemId)
+    .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), ZERO);
+  const line = receipt.items.find((item) => item.id === itemId);
+  return refunded >= BigInt(line?.line_total_minor_units ?? "0");
+}
 function getDeviceId() {
   let id = localStorage.getItem("nomos-sync-device-id");
   if (!id) {
@@ -416,7 +434,7 @@ export function Sales() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
-  const [isOnline, setOnline] = useState(navigator.onLine);
+  const isOnline = useOnline();
   const [pendingSalesCount, setPendingSalesCount] = useState(0);
   const [device] = useState(getDeviceId);
   useEffect(() => {
@@ -452,7 +470,7 @@ export function Sales() {
   const offlineAllowed = () =>
     Boolean(
       authorization?.status === "authorized" &&
-      authorization.expiresAt > Date.now() &&
+      authorization.expiresAt > now() &&
       localPerson?.permissions["orders.write"],
     );
   const pedidosEnabled = business?.enabled_modules.includes("pedidos") ?? false;
@@ -511,13 +529,9 @@ export function Sales() {
     setPendingSalesCount((count) => count + 1);
     return operationId;
   }
-  const decimalSeparator = business
-    ? (new Intl.NumberFormat(business.locale)
-        .formatToParts(1.1)
-        .find((part) => part.type === "decimal")?.value ?? ",")
-    : ",";
+  const decimalSeparator = business ? localeDecimalSeparator(business.locale) : ",";
   const total = useMemo(
-    () => items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), 0n),
+    () => items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO),
     [items],
   );
   const totalLabel = business ? formatMinorUnits(total, business.currency, business.locale) : "";
@@ -581,10 +595,12 @@ export function Sales() {
           : ((summaryResult?.data as unknown as CashSummary | null) ?? null),
       );
       setPaidAccounts(paidResult.data as PaidAccount[]);
-      const existingSnapshot = await salesStorage.readSnapshot(businessId);
-      const unsettledOperations = await salesStorage
-        .all(businessId)
-        .then((operations) => operations.filter((operation) => operation.status !== "sent"));
+      const [existingSnapshot, unsettledOperations] = await Promise.all([
+        salesStorage.readSnapshot(businessId),
+        salesStorage
+          .all(businessId)
+          .then((operations) => operations.filter((operation) => operation.status !== "sent")),
+      ]);
       const localAccountIds = new Set(
         unsettledOperations
           .filter((operation) => operation.kind === "account")
@@ -774,16 +790,6 @@ export function Sales() {
   }, [device, loadOfflineSales, reload]);
 
   useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => {
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
-  }, []);
-
-  useEffect(() => {
     if (
       !client ||
       !business ||
@@ -884,20 +890,21 @@ export function Sales() {
       return;
     let alive = true;
     void (async () => {
-      try {
+      const failure = await attempt(async () => {
         const { data, error } = await client.rpc("list_business_account_payment_conflicts", {
           p_business_id: business.id,
         });
         if (error) throw error;
         if (alive) setAccountPaymentConflicts(data as AccountPaymentConflict[]);
-      } catch (cause) {
-        if (alive) setError(errorOf(cause));
+      });
+      if (failure) {
+        if (alive) setError(errorOf(failure.cause));
       }
     })();
     return () => {
       alive = false;
     };
-  }, [client, business, actorId, isOnline, reviewQueueRevision, localPerson?.permissions]);
+  }, [business, actorId, isOnline, reviewQueueRevision, localPerson?.permissions]);
 
   async function syncSales() {
     if (!client || !business || !authorization || !actorId || !isOnline || !session) {
@@ -918,10 +925,12 @@ export function Sales() {
       setError(`Sincronización detenida: ${errorOf(cause)}`);
       return;
     }
-    const pending = await salesStorage.pending(business.id);
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    let nextSnapshot = snapshot;
-    try {
+    const syncFailure = await attempt(async () => {
+      const [pending, snapshot] = await Promise.all([
+        salesStorage.pending(business.id),
+        salesStorage.readSnapshot(business.id),
+      ]);
+      let nextSnapshot = snapshot;
       for (const operation of pending) {
         let payload = operation.payload;
         const accountId = String(payload.localAccountId ?? "");
@@ -1377,22 +1386,29 @@ export function Sales() {
       setNotice(
         "Sincronización manual terminada. Las operaciones enviadas conservan sus identificadores para reintentos seguros.",
       );
-    } catch (cause) {
-      setError(`Sincronización detenida: ${errorOf(cause)}`);
+    });
+    if (syncFailure) {
+      setError(`Sincronización detenida: ${errorOf(syncFailure.cause)}`);
     }
-    setPendingSalesCount((await salesStorage.pending(business.id)).length);
     setWorking(false);
+    setPendingSalesCount((await salesStorage.pending(business.id)).length);
   }
 
   useEffect(() => {
     if (!client || !business || !accountId || !isOnline || !selectedAccount?.serverId) return;
+    let ignore = false;
     void (async () => {
       const { data, error: loadError } = await client.rpc("list_business_account_items", {
         p_account_id: accountId,
       });
       if (loadError) throw loadError;
-      setItems((data as Line[]).map((item) => ({ ...item, serverId: item.id })));
-    })().catch((cause: unknown) => setError(errorOf(cause)));
+      if (!ignore) setItems((data as Line[]).map((item) => ({ ...item, serverId: item.id })));
+    })().catch((cause: unknown) => {
+      if (!ignore) setError(errorOf(cause));
+    });
+    return () => {
+      ignore = true;
+    };
   }, [business, accountId, isOnline, selectedAccount?.serverId]);
 
   async function openCash(event: FormEvent) {
@@ -1407,37 +1423,40 @@ export function Sales() {
       currencyScale(business.currency, business.locale),
       decimalSeparator,
     );
-    if (minor === null || minor < 0n) {
+    if (minor === null || minor < ZERO) {
       setError("Escribe un fondo inicial válido.");
       return;
     }
     setWorking(true);
-    setError("");
-    const { data, error: openError } = await client.rpc("open_business_cash", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_opening_amount: minor.toString(),
-      p_participating_device_ids: participatingDeviceIds,
-    });
-    if (openError) setError(openError.message);
-    else {
-      setCash(data as CashRegister);
-      await saveSalesCache({ cash: data as CashRegister });
-      try {
-        const updated = await refreshDeviceAuthorization(client, authorization);
-        if (updated) {
-          setAuthorization(updated);
-          await reload(business.id, device, actorId);
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error: openError } = await client.rpc("open_business_cash", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_opening_amount: minor.toString(),
+        p_participating_device_ids: participatingDeviceIds,
+      });
+      if (openError) setError(openError.message);
+      else {
+        setCash(data as CashRegister);
+        await saveSalesCache({ cash: data as CashRegister });
+        try {
+          const updated = await refreshDeviceAuthorization(client, authorization);
+          if (updated) {
+            setAuthorization(updated);
+            await reload(business.id, device, actorId);
+          }
+        } catch (cause) {
+          setError(`La caja abrió, pero no se pudo actualizar la copia offline: ${errorOf(cause)}`);
         }
-      } catch (cause) {
-        setError(`La caja abrió, pero no se pudo actualizar la copia offline: ${errorOf(cause)}`);
+        setNotice(
+          "Caja abierta para los celulares seleccionados. Cada uno sincroniza antes de operar sin conexión.",
+        );
       }
-      setNotice(
-        "Caja abierta para los celulares seleccionados. Cada uno sincroniza antes de operar sin conexión.",
-      );
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1458,59 +1477,61 @@ export function Sales() {
       currencyScale(business.currency, business.locale),
       decimalSeparator,
     );
-    if (amountMinor === null || amountMinor <= 0n || !movementReason.trim()) {
+    if (amountMinor === null || amountMinor <= ZERO || !movementReason.trim()) {
       setError("Escribe un importe positivo y un concepto.");
       return;
     }
     setWorking(true);
-    setError("");
-    const recordedAt = new Date().toISOString();
-    if (!isOnline) {
-      if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-        setError("Este celular no tiene permiso vigente para registrar movimientos.");
-        setWorking(false);
-        return;
+    const failure = await attempt(async () => {
+      setError("");
+      const recordedAt = new Date().toISOString();
+      if (!isOnline) {
+        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
+          setError("Este celular no tiene permiso vigente para registrar movimientos.");
+          return;
+        }
+        await salesStorage.enqueue({
+          operationId: crypto.randomUUID(),
+          businessId: business.id,
+          deviceId: device,
+          authorizationId: authorization?.authorizationId,
+          actorId,
+          kind: "cash_movement",
+          payload: {
+            registerId: cash.id,
+            direction: movementDirection,
+            amount: amountMinor.toString(),
+            reason: movementReason.trim(),
+          },
+          createdAt: recordedAt,
+          status: "pending",
+        });
+        setPendingSalesCount((count) => count + 1);
+        setNotice(
+          "Movimiento guardado en este celular; el total visible queda parcial hasta sincronizar.",
+        );
+      } else {
+        const { error } = await client.rpc("create_business_cash_movement", {
+          p_operation_id: crypto.randomUUID(),
+          p_business_id: business.id,
+          p_register_id: cash.id,
+          p_device_id: device,
+          p_actor_id: actorId,
+          p_direction: movementDirection,
+          p_amount: amountMinor.toString(),
+          p_reason: movementReason.trim(),
+          p_recorded_at: recordedAt,
+        });
+        if (error) setError(error.message);
+        else {
+          setNotice("Movimiento de caja registrado.");
+          await reload(business.id, device, actorId);
+        }
       }
-      await salesStorage.enqueue({
-        operationId: crypto.randomUUID(),
-        businessId: business.id,
-        deviceId: device,
-        authorizationId: authorization?.authorizationId,
-        actorId,
-        kind: "cash_movement",
-        payload: {
-          registerId: cash.id,
-          direction: movementDirection,
-          amount: amountMinor.toString(),
-          reason: movementReason.trim(),
-        },
-        createdAt: recordedAt,
-        status: "pending",
-      });
-      setPendingSalesCount((count) => count + 1);
-      setNotice(
-        "Movimiento guardado en este celular; el total visible queda parcial hasta sincronizar.",
-      );
-    } else {
-      const { error } = await client.rpc("create_business_cash_movement", {
-        p_operation_id: crypto.randomUUID(),
-        p_business_id: business.id,
-        p_register_id: cash.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_direction: movementDirection,
-        p_amount: amountMinor.toString(),
-        p_reason: movementReason.trim(),
-        p_recorded_at: recordedAt,
-      });
-      if (error) setError(error.message);
-      else {
-        setNotice("Movimiento de caja registrado.");
-        await reload(business.id, device, actorId);
-      }
-    }
-    setMovementAmount("");
-    setMovementReason("");
+      setMovementAmount("");
+      setMovementReason("");
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1526,17 +1547,20 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("finish_business_cash_participation", {
-      p_register_id: cash.id,
-      p_device_id: device,
-      p_actor_id: actorId,
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("finish_business_cash_participation", {
+        p_register_id: cash.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+      });
+      if (error) setError(error.message);
+      else {
+        await reload(business.id, device, actorId);
+        setNotice("Este celular terminó y sincronizó sus movimientos de caja.");
+      }
     });
-    if (error) setError(error.message);
-    else {
-      await reload(business.id, device, actorId);
-      setNotice("Este celular terminó y sincronizó sus movimientos de caja.");
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1552,7 +1576,7 @@ export function Sales() {
       currencyScale(business.currency, business.locale),
       decimalSeparator,
     );
-    if (count === null || count < 0n) {
+    if (count === null || count < ZERO) {
       setError("Escribe el efectivo contado.");
       return;
     }
@@ -1578,27 +1602,30 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { data, error } = await client.rpc("close_business_cash", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_counted_amount: count.toString(),
-      p_lost_device_reason: lostDevices.length ? lostDeviceReason.trim() : null,
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error } = await client.rpc("close_business_cash", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_counted_amount: count.toString(),
+        p_lost_device_reason: lostDevices.length ? lostDeviceReason.trim() : null,
+      });
+      if (error) setError(error.message);
+      else {
+        await reload(business.id, device, actorId);
+        setCountedAmount("");
+        setLostDeviceReason("");
+        setReviewQueueRevision((current) => current + 1);
+        setNotice(
+          data.review_status === "pending"
+            ? `Caja cerrada con revisión pendiente por ${lostDevices.map((entry) => entry.name ?? entry.device_id).join(", ")}. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. El cierre no figura completo.`
+            : `Caja cerrada. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. Las cuentas abiertas continúan en el siguiente turno.`,
+        );
+      }
     });
-    if (error) setError(error.message);
-    else {
-      await reload(business.id, device, actorId);
-      setCountedAmount("");
-      setLostDeviceReason("");
-      setReviewQueueRevision((current) => current + 1);
-      setNotice(
-        data.review_status === "pending"
-          ? `Caja cerrada con revisión pendiente por ${lostDevices.map((entry) => entry.name ?? entry.device_id).join(", ")}. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. El cierre no figura completo.`
-          : `Caja cerrada. Diferencia: ${formatMinorUnits(BigInt(data.difference_minor_units ?? "0"), business.currency, business.locale)}. Las cuentas abiertas continúan en el siguiente turno.`,
-      );
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1608,21 +1635,24 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("resolve_business_cash_review", {
-      p_business_id: business.id,
-      p_register_id: review.register_id,
-      p_outcome: "irrecoverable",
-      p_reason: cashReviewReason.trim(),
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("resolve_business_cash_review", {
+        p_business_id: business.id,
+        p_register_id: review.register_id,
+        p_outcome: "irrecoverable",
+        p_reason: cashReviewReason.trim(),
+      });
+      if (error) setError(error.message);
+      else {
+        setCashReviewReason("");
+        setReviewQueueRevision((current) => current + 1);
+        setNotice(
+          "El cierre quedó resuelto como irrecuperable con motivo e historial. No se reconstruyeron operaciones ausentes.",
+        );
+      }
     });
-    if (error) setError(error.message);
-    else {
-      setCashReviewReason("");
-      setReviewQueueRevision((current) => current + 1);
-      setNotice(
-        "El cierre quedó resuelto como irrecuperable con motivo e historial. No se reconstruyeron operaciones ausentes.",
-      );
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1639,31 +1669,34 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("review_business_operation_time", {
-      p_business_id: business.id,
-      p_source: operation.source,
-      p_operation_id: operation.operation_id,
-      p_decision: decision,
-      p_corrected_at: correctedAt,
-      p_reason: timeReviewReason.trim(),
-    });
-    if (error) setError(error.message);
-    else {
-      setTimeReviewReason("");
-      const [queue, history] = await Promise.all([
-        client.rpc("list_business_time_review_queue", { p_business_id: business.id }),
-        client.rpc("list_business_operation_time_review_history", { p_business_id: business.id }),
-      ]);
-      if (queue.error) setError(queue.error.message);
-      else if (history.error) setError(history.error.message);
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("review_business_operation_time", {
+        p_business_id: business.id,
+        p_source: operation.source,
+        p_operation_id: operation.operation_id,
+        p_decision: decision,
+        p_corrected_at: correctedAt,
+        p_reason: timeReviewReason.trim(),
+      });
+      if (error) setError(error.message);
       else {
-        setTimeReviews(queue.data as TimeReview[]);
-        setTimeReviewHistory(history.data as TimeReviewHistory[]);
-        if (cash) await reload(business.id, device, actorId);
-        setNotice("Hora revisada y conservada en el historial.");
+        setTimeReviewReason("");
+        const [queue, history] = await Promise.all([
+          client.rpc("list_business_time_review_queue", { p_business_id: business.id }),
+          client.rpc("list_business_operation_time_review_history", { p_business_id: business.id }),
+        ]);
+        if (queue.error) setError(queue.error.message);
+        else if (history.error) setError(history.error.message);
+        else {
+          setTimeReviews(queue.data as TimeReview[]);
+          setTimeReviewHistory(history.data as TimeReviewHistory[]);
+          if (cash) await reload(business.id, device, actorId);
+          setNotice("Hora revisada y conservada en el historial.");
+        }
       }
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1708,33 +1741,36 @@ export function Sales() {
       }
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("review_business_unverified_operation", {
-      p_business_id: business.id,
-      p_operation_id: operation.operation_id,
-      p_decision: decision,
-      p_corrected_payload: correctedPayload as import("@/backend/database.types").Json | null,
-      p_reason: reason,
-    });
-    if (error) setError(error.message);
-    else {
-      if (operation.device_id === device) {
-        await salesStorage.updateOperation(operation.operation_id, {
-          status: decision === "rejected" ? "rejected" : "pending",
-          payload: correctedPayload ?? operation.payload,
-          error: undefined,
-        });
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("review_business_unverified_operation", {
+        p_business_id: business.id,
+        p_operation_id: operation.operation_id,
+        p_decision: decision,
+        p_corrected_payload: correctedPayload as import("@/backend/database.types").Json | null,
+        p_reason: reason,
+      });
+      if (error) setError(error.message);
+      else {
+        if (operation.device_id === device) {
+          await salesStorage.updateOperation(operation.operation_id, {
+            status: decision === "rejected" ? "rejected" : "pending",
+            payload: correctedPayload ?? operation.payload,
+            error: undefined,
+          });
+        }
+        setUnverifiedReviewReasons((current) => ({ ...current, [operation.operation_id]: "" }));
+        setReviewQueueRevision((current) => current + 1);
+        setNotice(
+          decision === "rejected"
+            ? "Operación rechazada con historial; la copia local se conserva."
+            : decision === "corrected"
+              ? "Corrección guardada; el celular original debe sincronizarla para aplicarla."
+              : "Operación aceptada; el celular original debe sincronizarla para aplicarla.",
+        );
       }
-      setUnverifiedReviewReasons((current) => ({ ...current, [operation.operation_id]: "" }));
-      setReviewQueueRevision((current) => current + 1);
-      setNotice(
-        decision === "rejected"
-          ? "Operación rechazada con historial; la copia local se conserva."
-          : decision === "corrected"
-            ? "Corrección guardada; el celular original debe sincronizarla para aplicarla."
-            : "Operación aceptada; el celular original debe sincronizarla para aplicarla.",
-      );
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1748,34 +1784,37 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("review_business_refund_conflict", {
-      p_business_id: business.id,
-      p_payment_id: review.payment_id,
-      p_outcome: outcome,
-      p_duplicate_operation_id: duplicateOperationId,
-      p_reason: refundReviewReason.trim(),
-    });
-    if (error) setError(error.message);
-    else {
-      setRefundReviewReason("");
-      const [queue, history] = await Promise.all([
-        client.rpc("list_business_refund_review_queue", { p_business_id: business.id }),
-        client.rpc("list_business_refund_review_history", { p_business_id: business.id }),
-      ]);
-      if (queue.error) setError(queue.error.message);
-      else if (history.error) setError(history.error.message);
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("review_business_refund_conflict", {
+        p_business_id: business.id,
+        p_payment_id: review.payment_id,
+        p_outcome: outcome,
+        p_duplicate_operation_id: duplicateOperationId,
+        p_reason: refundReviewReason.trim(),
+      });
+      if (error) setError(error.message);
       else {
-        setRefundReviews(queue.data as RefundReview[]);
-        setRefundReviewHistory(history.data as RefundReviewHistory[]);
-        await reload(business.id, device, actorId);
-        setNotice(
-          outcome === "duplicate"
-            ? "Reembolso duplicado conciliado; ambos registros permanecen en el historial."
-            : "Se conservaron ambos reembolsos como devoluciones físicas distintas.",
-        );
+        setRefundReviewReason("");
+        const [queue, history] = await Promise.all([
+          client.rpc("list_business_refund_review_queue", { p_business_id: business.id }),
+          client.rpc("list_business_refund_review_history", { p_business_id: business.id }),
+        ]);
+        if (queue.error) setError(queue.error.message);
+        else if (history.error) setError(history.error.message);
+        else {
+          setRefundReviews(queue.data as RefundReview[]);
+          setRefundReviewHistory(history.data as RefundReviewHistory[]);
+          await reload(business.id, device, actorId);
+          setNotice(
+            outcome === "duplicate"
+              ? "Reembolso duplicado conciliado; ambos registros permanecen en el historial."
+              : "Se conservaron ambos reembolsos como devoluciones físicas distintas.",
+          );
+        }
       }
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1793,34 +1832,40 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { error } = await client.rpc("review_business_account_payment_conflict", {
-      p_operation_id: conflict.operation_id,
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_outcome: outcome,
-      p_reason: reason,
-    });
-    if (error) setError(error.message);
-    else {
-      await salesStorage.updateOperation(conflict.operation_id, {
-        status: "resolved",
-        error:
-          outcome === "duplicate"
-            ? "Conciliado como cobro duplicado."
-            : "Segundo cobro físico registrado en caja.",
+    const failure = await attempt(async () => {
+      setError("");
+      const { error } = await client.rpc("review_business_account_payment_conflict", {
+        p_operation_id: conflict.operation_id,
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_outcome: outcome,
+        p_reason: reason,
       });
-      setAccountPaymentConflictReasons((current) => ({ ...current, [conflict.operation_id]: "" }));
-      setReviewQueueRevision((current) => current + 1);
-      await reload(business.id, device, actorId);
-      setNotice(
-        outcome === "duplicate"
-          ? "El cobro se confirmó como duplicado; no se añadió efectivo."
-          : "El segundo cobro físico quedó registrado como entrada de caja.",
-      );
-    }
-    setPendingSalesCount((await salesStorage.pending(business.id)).length);
+      if (error) setError(error.message);
+      else {
+        await salesStorage.updateOperation(conflict.operation_id, {
+          status: "resolved",
+          error:
+            outcome === "duplicate"
+              ? "Conciliado como cobro duplicado."
+              : "Segundo cobro físico registrado en caja.",
+        });
+        setAccountPaymentConflictReasons((current) => ({
+          ...current,
+          [conflict.operation_id]: "",
+        }));
+        setReviewQueueRevision((current) => current + 1);
+        await reload(business.id, device, actorId);
+        setNotice(
+          outcome === "duplicate"
+            ? "El cobro se confirmó como duplicado; no se añadió efectivo."
+            : "El segundo cobro físico quedó registrado como entrada de caja.",
+        );
+      }
+      setPendingSalesCount((await salesStorage.pending(business.id)).length);
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1877,7 +1922,7 @@ export function Sales() {
         table_id: tableId,
         created_at: new Date().toISOString(),
       };
-      try {
+      const failure = await attempt(async () => {
         const operationId = await queueSalesOperation("account", {
           localAccountId: id,
           name: account.name,
@@ -1914,50 +1959,54 @@ export function Sales() {
           );
         setSelectedTableId(tableId ?? "");
         setNotice("Cuenta guardada en este celular. Pendiente de sincronizar.");
-      } catch (cause) {
-        setError(errorOf(cause));
+      });
+      if (failure) {
+        setError(errorOf(failure.cause));
       }
       setWorking(false);
       return;
     }
     setWorking(true);
-    setError("");
-    const { data, error: createError } = await client.rpc("create_business_account", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_name: accountName.trim(),
-      p_service_mode: serviceMode,
-      p_linked_from: linkedFrom,
-      p_table_id: tableId,
-    });
-    if (createError) setError(createError.message);
-    else {
-      const opened = { ...(data as Account), serverId: data.id };
-      const nextAccounts = [...accounts, opened];
-      const nextTables = tables.map((table) =>
-        table.id === opened.table_id ? { ...table, status: "occupied" as const } : table,
-      );
-      setAccounts(nextAccounts);
-      setAccountId(data.id);
-      setItems([]);
-      setReceived("");
-      setReceipt(null);
-      setReceiptAccountId("");
-      setLinkedFrom(null);
-      setSelectedTableId(opened.table_id ?? "");
-      setTables(nextTables);
-      setLineServiceStatus(
-        opened.payment_timing_at_open === "before_service" ? "pending" : "delivered",
-      );
-      await saveSalesCache({
-        accounts: nextAccounts,
-        tables: nextTables,
-        items: { ...(salesCache?.items ?? {}), [opened.id]: [] },
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error: createError } = await client.rpc("create_business_account", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_name: accountName.trim(),
+        p_service_mode: serviceMode,
+        p_linked_from: linkedFrom,
+        p_table_id: tableId,
       });
-      setNotice("Cuenta abierta.");
-    }
+      if (createError) setError(createError.message);
+      else {
+        const opened = { ...(data as Account), serverId: data.id };
+        const nextAccounts = [...accounts, opened];
+        const nextTables = tables.map((table) =>
+          table.id === opened.table_id ? { ...table, status: "occupied" as const } : table,
+        );
+        setAccounts(nextAccounts);
+        setAccountId(data.id);
+        setItems([]);
+        setReceived("");
+        setReceipt(null);
+        setReceiptAccountId("");
+        setLinkedFrom(null);
+        setSelectedTableId(opened.table_id ?? "");
+        setTables(nextTables);
+        setLineServiceStatus(
+          opened.payment_timing_at_open === "before_service" ? "pending" : "delivered",
+        );
+        await saveSalesCache({
+          accounts: nextAccounts,
+          tables: nextTables,
+          items: { ...(salesCache?.items ?? {}), [opened.id]: [] },
+        });
+        setNotice("Cuenta abierta.");
+      }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -1968,43 +2017,49 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const { data, error: createError } = await client.rpc("create_business_table", {
-      p_business_id: business.id,
-      p_name: tableName.trim(),
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error: createError } = await client.rpc("create_business_table", {
+        p_business_id: business.id,
+        p_name: tableName.trim(),
+      });
+      if (createError) setError(createError.message);
+      else {
+        const created = data as BusinessTable;
+        const nextTables = [...tables, created];
+        setTables(nextTables);
+        setSelectedTableId(created.id);
+        setTableName("");
+        await saveSalesCache({ tables: nextTables });
+        setNotice(`${created.name} creada. Puedes abrir varias cuentas en ella.`);
+      }
     });
-    if (createError) setError(createError.message);
-    else {
-      const created = data as BusinessTable;
-      const nextTables = [...tables, created];
-      setTables(nextTables);
-      setSelectedTableId(created.id);
-      setTableName("");
-      await saveSalesCache({ tables: nextTables });
-      setNotice(`${created.name} creada. Puedes abrir varias cuentas en ella.`);
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
   async function releaseTable(table: BusinessTable) {
     if (!client || !business || !isOnline) return;
     setWorking(true);
-    setError("");
-    const { data, error: releaseError } = await client.rpc("release_business_table", {
-      p_business_id: business.id,
-      p_table_id: table.id,
+    const failure = await attempt(async () => {
+      setError("");
+      const { data, error: releaseError } = await client.rpc("release_business_table", {
+        p_business_id: business.id,
+        p_table_id: table.id,
+      });
+      if (releaseError) setError(releaseError.message);
+      else {
+        const updated = data as BusinessTable;
+        const nextTables = tables.map((candidate) =>
+          candidate.id === table.id ? updated : candidate,
+        );
+        setTables(nextTables);
+        await saveSalesCache({ tables: nextTables });
+        if (selectedTableId === table.id) setSelectedTableId("");
+        setNotice(`${table.name} liberada.`);
+      }
     });
-    if (releaseError) setError(releaseError.message);
-    else {
-      const updated = data as BusinessTable;
-      const nextTables = tables.map((candidate) =>
-        candidate.id === table.id ? updated : candidate,
-      );
-      setTables(nextTables);
-      await saveSalesCache({ tables: nextTables });
-      if (selectedTableId === table.id) setSelectedTableId("");
-      setNotice(`${table.name} liberada.`);
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2018,7 +2073,7 @@ export function Sales() {
       }
       setWorking(true);
       setError("");
-      try {
+      const failure = await attempt(async () => {
         const operationId = await queueSalesOperation("cancel", {
           localAccountId: accountId,
           reason: cancelReason.trim(),
@@ -2031,30 +2086,34 @@ export function Sales() {
         setCancelReason("");
         await saveSalesCache({ accounts: nextAccounts });
         setNotice("Cancelación sin cobro guardada en este celular. Pendiente de sincronizar.");
-      } catch (cause) {
-        setError(errorOf(cause));
+      });
+      if (failure) {
+        setError(errorOf(failure.cause));
       }
       setWorking(false);
       return;
     }
     setWorking(true);
-    setError("");
-    const { error: cancelError } = await client.rpc("cancel_empty_business_account", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_account_id: accountId,
-      p_reason: cancelReason.trim(),
+    const failure = await attempt(async () => {
+      setError("");
+      const { error: cancelError } = await client.rpc("cancel_empty_business_account", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_account_id: accountId,
+        p_reason: cancelReason.trim(),
+      });
+      if (cancelError) setError(cancelError.message);
+      else {
+        setAccounts((current) => current.filter((account) => account.id !== accountId));
+        setAccountId("");
+        setItems([]);
+        setCancelReason("");
+        setNotice("Cuenta cancelada sin cobro. Saldo: 0.");
+      }
     });
-    if (cancelError) setError(cancelError.message);
-    else {
-      setAccounts((current) => current.filter((account) => account.id !== accountId));
-      setAccountId("");
-      setItems([]);
-      setCancelReason("");
-      setNotice("Cuenta cancelada sin cobro. Saldo: 0.");
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2084,7 +2143,7 @@ export function Sales() {
         currencyScale(business.currency, business.locale),
         decimalSeparator,
       );
-      if (value === null || value <= 0n) {
+      if (value === null || value <= ZERO) {
         setError("Escribe un importe válido.");
         return;
       }
@@ -2120,7 +2179,7 @@ export function Sales() {
       }
       setWorking(true);
       setError("");
-      try {
+      const failure = await attempt(async () => {
         const operationId = await queueSalesOperation("item", {
           localAccountId: accountId,
           productId: selected.id,
@@ -2169,48 +2228,52 @@ export function Sales() {
           ...(capacities ? { capacities } : {}),
         });
         setNotice("Producto guardado en este celular. Pendiente de sincronizar.");
-      } catch (cause) {
-        setError(errorOf(cause));
+      });
+      if (failure) {
+        setError(errorOf(failure.cause));
       }
       setWorking(false);
       return;
     }
     setWorking(true);
-    setError("");
-    const { error: addError } = await client.rpc("add_business_account_item", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_account_id: accountId,
-      p_product_id: selected.id,
-      p_quantity: productQuantity,
-      p_amount: amountMinor,
-      p_delivered: lineServiceStatus === "delivered",
-    });
-    if (addError) setError(addError.message);
-    else {
-      const { data, error: itemsError } = await client.rpc("list_business_account_items", {
+    const failure = await attempt(async () => {
+      setError("");
+      const { error: addError } = await client.rpc("add_business_account_item", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
         p_account_id: accountId,
+        p_product_id: selected.id,
+        p_quantity: productQuantity,
+        p_amount: amountMinor,
+        p_delivered: lineServiceStatus === "delivered",
       });
-      if (itemsError) setError(itemsError.message);
+      if (addError) setError(addError.message);
       else {
-        const serverItems = (data as Line[]).map((item) => ({ ...item, serverId: item.id }));
-        setItems(serverItems);
-        const capResult = await client.rpc("list_business_inventory_sales_capacity", {
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
+        const { data, error: itemsError } = await client.rpc("list_business_account_items", {
+          p_account_id: accountId,
         });
-        if (capResult.error) throw capResult.error;
-        await saveSalesCache({
-          items: { ...(salesCache?.items ?? {}), [accountId]: serverItems },
-          capacities: capResult.data as SalesCapacity[],
-        });
+        if (itemsError) setError(itemsError.message);
+        else {
+          const serverItems = (data as Line[]).map((item) => ({ ...item, serverId: item.id }));
+          setItems(serverItems);
+          const capResult = await client.rpc("list_business_inventory_sales_capacity", {
+            p_business_id: business.id,
+            p_device_id: device,
+            p_actor_id: actorId,
+          });
+          if (capResult.error) throw capResult.error;
+          await saveSalesCache({
+            items: { ...(salesCache?.items ?? {}), [accountId]: serverItems },
+            capacities: capResult.data as SalesCapacity[],
+          });
+        }
+        setAmount("");
+        setQuantity("1");
       }
-      setAmount("");
-      setQuantity("1");
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2239,7 +2302,7 @@ export function Sales() {
     const units = movementQuantity ?? 1;
     setWorking(true);
     setError("");
-    try {
+    const failure = await attempt(async () => {
       if (!isOnline) {
         if (!offlineAllowed() || !localPerson?.permissions["orders.write"])
           throw new Error(
@@ -2326,8 +2389,9 @@ export function Sales() {
           capacities: capResult.data as SalesCapacity[],
         });
       }
-    } catch (cause) {
-      setError(errorOf(cause));
+    });
+    if (failure) {
+      setError(errorOf(failure.cause));
     }
     setWorking(false);
   }
@@ -2388,108 +2452,110 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    const operationId = crypto.randomUUID();
-    const movedItem: Line = {
-      ...item,
-      id: item.quantity === quantityToMove || item.sale_mode === "amount" ? item.id : operationId,
-      quantity: allocation.remainingQuantity === 0 ? item.quantity : quantityToMove,
-      line_total_minor_units: allocation.movedAmount.toString(),
-      serverId:
-        item.quantity === quantityToMove || item.sale_mode === "amount" ? item.serverId : undefined,
-    };
-    const remainingItems =
-      allocation.remainingQuantity === 0
-        ? items.filter((line) => line.id !== item.id)
-        : items.map((line) =>
-            line.id === item.id
-              ? {
-                  ...line,
-                  quantity: allocation.remainingQuantity,
-                  line_total_minor_units: allocation.remainingAmount.toString(),
-                }
-              : line,
-          );
-    const destinationItems = [...(salesCache?.items[destination.id] ?? []), movedItem];
-    if (!isOnline) {
-      if (!offlineAllowed()) {
-        setError("Este celular no tiene una sesión vigente para separar productos.");
-        setWorking(false);
+    const failure = await attempt(async () => {
+      setError("");
+      const operationId = crypto.randomUUID();
+      const movedItem: Line = {
+        ...item,
+        id: item.quantity === quantityToMove || item.sale_mode === "amount" ? item.id : operationId,
+        quantity: allocation.remainingQuantity === 0 ? item.quantity : quantityToMove,
+        line_total_minor_units: allocation.movedAmount.toString(),
+        serverId:
+          item.quantity === quantityToMove || item.sale_mode === "amount"
+            ? item.serverId
+            : undefined,
+      };
+      const remainingItems =
+        allocation.remainingQuantity === 0
+          ? items.filter((line) => line.id !== item.id)
+          : items.map((line) =>
+              line.id === item.id
+                ? {
+                    ...line,
+                    quantity: allocation.remainingQuantity,
+                    line_total_minor_units: allocation.remainingAmount.toString(),
+                  }
+                : line,
+            );
+      const destinationItems = [...(salesCache?.items[destination.id] ?? []), movedItem];
+      if (!isOnline) {
+        if (!offlineAllowed()) {
+          setError("Este celular no tiene una sesión vigente para separar productos.");
+          return;
+        }
+        const queued = await salesStorage.enqueue({
+          operationId,
+          businessId: business.id,
+          deviceId: device,
+          authorizationId: authorization?.authorizationId,
+          actorId,
+          kind: "move_item",
+          payload: {
+            localAccountId: selectedAccount.id,
+            sourceLocalAccountId: selectedAccount.id,
+            destinationLocalAccountId: destination.id,
+            localItemId: item.id,
+            quantity: quantityToMove,
+          },
+          createdAt: new Date().toISOString(),
+          status: "pending",
+        });
+        void queued;
+        const nextItems = {
+          ...(salesCache?.items ?? {}),
+          [selectedAccount.id]: remainingItems,
+          [destination.id]: destinationItems,
+        };
+        const transfer: SaleTransfer = {
+          operation_id: operationId,
+          source_account_id: selectedAccount.id,
+          source_account_name: selectedAccount.name,
+          destination_account_id: destination.id,
+          destination_account_name: destination.name,
+          source_item_id: item.id,
+          destination_item_id: movedItem.id,
+          quantity: quantityToMove,
+          amount_minor_units: allocation.movedAmount.toString(),
+          created_at: new Date().toISOString(),
+          status: "pending",
+        };
+        const nextTransfers = [transfer, ...(salesCache?.transfers ?? [])];
+        setItems(remainingItems);
+        setAccountId(destination.id);
+        setItems(destinationItems);
+        setPendingSalesCount((count) => count + 1);
+        await saveSalesCache({ items: nextItems, transfers: nextTransfers });
+        setNotice(
+          `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}. Ambos saldos se conservaron.`,
+        );
+        setTransferDestinationId("");
         return;
       }
-      const queued = await salesStorage.enqueue({
-        operationId,
-        businessId: business.id,
-        deviceId: device,
-        authorizationId: authorization?.authorizationId,
-        actorId,
-        kind: "move_item",
-        payload: {
-          localAccountId: selectedAccount.id,
-          sourceLocalAccountId: selectedAccount.id,
-          destinationLocalAccountId: destination.id,
-          localItemId: item.id,
-          quantity: quantityToMove,
-        },
-        createdAt: new Date().toISOString(),
-        status: "pending",
+      const sourceServerItemId = item.serverId ?? (isOnline ? item.id : "");
+      const destinationServerAccountId = destination.serverId ?? (isOnline ? destination.id : "");
+      if (!sourceServerItemId || !destinationServerAccountId) {
+        setError("Sincroniza la cuenta y el producto antes de trasladarlos.");
+        return;
+      }
+      const { error: moveError } = await client.rpc("move_business_account_item", {
+        p_operation_id: operationId,
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_source_item_id: sourceServerItemId,
+        p_destination_account_id: destinationServerAccountId,
+        p_quantity: quantityToMove,
       });
-      void queued;
-      const nextItems = {
-        ...(salesCache?.items ?? {}),
-        [selectedAccount.id]: remainingItems,
-        [destination.id]: destinationItems,
-      };
-      const transfer: SaleTransfer = {
-        operation_id: operationId,
-        source_account_id: selectedAccount.id,
-        source_account_name: selectedAccount.name,
-        destination_account_id: destination.id,
-        destination_account_name: destination.name,
-        source_item_id: item.id,
-        destination_item_id: movedItem.id,
-        quantity: quantityToMove,
-        amount_minor_units: allocation.movedAmount.toString(),
-        created_at: new Date().toISOString(),
-        status: "pending",
-      };
-      const nextTransfers = [transfer, ...(salesCache?.transfers ?? [])];
-      setItems(remainingItems);
-      setAccountId(destination.id);
-      setItems(destinationItems);
-      setPendingSalesCount((count) => count + 1);
-      await saveSalesCache({ items: nextItems, transfers: nextTransfers });
-      setNotice(
-        `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}. Ambos saldos se conservaron.`,
-      );
-      setTransferDestinationId("");
-      setWorking(false);
-      return;
-    }
-    const sourceServerItemId = item.serverId ?? (isOnline ? item.id : "");
-    const destinationServerAccountId = destination.serverId ?? (isOnline ? destination.id : "");
-    if (!sourceServerItemId || !destinationServerAccountId) {
-      setError("Sincroniza la cuenta y el producto antes de trasladarlos.");
-      setWorking(false);
-      return;
-    }
-    const { error: moveError } = await client.rpc("move_business_account_item", {
-      p_operation_id: operationId,
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_source_item_id: sourceServerItemId,
-      p_destination_account_id: destinationServerAccountId,
-      p_quantity: quantityToMove,
+      if (moveError) setError(moveError.message);
+      else {
+        await reload(business.id, device, actorId);
+        setAccountId(destination.id);
+        setNotice(
+          `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}.`,
+        );
+      }
     });
-    if (moveError) setError(moveError.message);
-    else {
-      await reload(business.id, device, actorId);
-      setAccountId(destination.id);
-      setNotice(
-        `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}.`,
-      );
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2568,73 +2634,73 @@ export function Sales() {
       return;
     }
     setWorking(true);
-    setError("");
-    if (!isOnline) {
-      if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-        setError("Este celular no tiene permiso vigente para reembolsar.");
-        setWorking(false);
+    const failure = await attempt(async () => {
+      setError("");
+      if (!isOnline) {
+        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
+          setError("Este celular no tiene permiso vigente para reembolsar.");
+          return;
+        }
+        await salesStorage.enqueue({
+          operationId,
+          businessId: business.id,
+          deviceId: device,
+          authorizationId: authorization?.authorizationId,
+          actorId,
+          kind: "refund",
+          payload: {
+            localAccountId: cacheKey,
+            serverAccountId: receipt.account.id,
+            paymentId: receipt.payment.id,
+            localItemId: refundItem?.id ?? null,
+            serverItemId: refundItem?.id ?? null,
+            quantity,
+            reason: refundReason.trim(),
+          },
+          createdAt: recordedAt,
+          status: "pending",
+        });
+        setPendingSalesCount((count) => count + 1);
+        setNotice(
+          "Reembolso guardado localmente. Puede que otro celular ya haya reembolsado el cobro; se comprobará al sincronizar.",
+        );
+        setRefundReason("");
+        setRefundItemId("");
         return;
       }
-      await salesStorage.enqueue({
-        operationId,
-        businessId: business.id,
-        deviceId: device,
-        authorizationId: authorization?.authorizationId,
-        actorId,
-        kind: "refund",
-        payload: {
-          localAccountId: cacheKey,
-          serverAccountId: receipt.account.id,
-          paymentId: receipt.payment.id,
-          localItemId: refundItem?.id ?? null,
-          serverItemId: refundItem?.id ?? null,
-          quantity,
-          reason: refundReason.trim(),
-        },
-        createdAt: recordedAt,
-        status: "pending",
+      const paymentId =
+        snapshot.paymentIds?.[cacheKey] ??
+        (receipt.payment.id === cacheKey ? undefined : receipt.payment.id);
+      if (!paymentId) {
+        setError("El cobro original aún no está sincronizado; sincroniza antes de reembolsar.");
+        return;
+      }
+      const serverItemId = refundItem
+        ? (Object.values(snapshot.items)
+            .flat()
+            .find((item) => item.id === refundItem.id || item.serverId === refundItem.id)
+            ?.serverId ?? refundItem.id)
+        : null;
+      const { error } = await client.rpc("create_business_refund", {
+        p_operation_id: operationId,
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
+        p_payment_id: paymentId,
+        p_item_id: serverItemId,
+        p_quantity: quantity,
+        p_reason: refundReason.trim(),
+        p_recorded_at: recordedAt,
       });
-      setPendingSalesCount((count) => count + 1);
-      setNotice(
-        "Reembolso guardado localmente. Puede que otro celular ya haya reembolsado el cobro; se comprobará al sincronizar.",
-      );
-      setRefundReason("");
-      setRefundItemId("");
-      setWorking(false);
-      return;
-    }
-    const paymentId =
-      snapshot.paymentIds?.[cacheKey] ??
-      (receipt.payment.id === cacheKey ? undefined : receipt.payment.id);
-    if (!paymentId) {
-      setError("El cobro original aún no está sincronizado; sincroniza antes de reembolsar.");
-      setWorking(false);
-      return;
-    }
-    const serverItemId = refundItem
-      ? (Object.values(snapshot.items)
-          .flat()
-          .find((item) => item.id === refundItem.id || item.serverId === refundItem.id)?.serverId ??
-        refundItem.id)
-      : null;
-    const { error } = await client.rpc("create_business_refund", {
-      p_operation_id: operationId,
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_payment_id: paymentId,
-      p_item_id: serverItemId,
-      p_quantity: quantity,
-      p_reason: refundReason.trim(),
-      p_recorded_at: recordedAt,
+      if (error) setError(error.message);
+      else {
+        setNotice("Reembolso registrado en la caja abierta y vinculado al cobro original.");
+        setRefundReason("");
+        setRefundItemId("");
+        await loadReceipt(receiptAccountId);
+      }
     });
-    if (error) setError(error.message);
-    else {
-      setNotice("Reembolso registrado en la caja abierta y vinculado al cobro original.");
-      setRefundReason("");
-      setRefundItemId("");
-      await loadReceipt(receiptAccountId);
-    }
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2664,52 +2730,54 @@ export function Sales() {
     const operationId = crypto.randomUUID();
     const recordedAt = new Date().toISOString();
     setWorking(true);
-    setError("");
-    if (!isOnline) {
-      if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-        setError("Este celular no tiene permiso vigente para corregir cobros.");
-        setWorking(false);
-        return;
+    const failure = await attempt(async () => {
+      setError("");
+      if (!isOnline) {
+        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
+          setError("Este celular no tiene permiso vigente para corregir cobros.");
+          return;
+        }
+        await salesStorage.enqueue({
+          operationId,
+          businessId: business.id,
+          deviceId: device,
+          authorizationId: authorization?.authorizationId,
+          actorId,
+          kind: "correction",
+          payload: {
+            localAccountId: cacheKey,
+            received: receivedMinor.toString(),
+            reason: correctionReason.trim(),
+          },
+          createdAt: recordedAt,
+          status: "pending",
+        });
+        setPendingSalesCount((count) => count + 1);
+        setNotice(
+          "Corrección guardada localmente sin registrar salida de efectivo. Se comprobará al sincronizar.",
+        );
+      } else {
+        const paymentId = snapshot.paymentIds?.[cacheKey] ?? receipt.payment.id;
+        const { error } = await client.rpc("correct_business_payment", {
+          p_operation_id: operationId,
+          p_business_id: business.id,
+          p_device_id: device,
+          p_actor_id: actorId,
+          p_payment_id: paymentId,
+          p_received: receivedMinor.toString(),
+          p_reason: correctionReason.trim(),
+          p_recorded_at: recordedAt,
+        });
+        if (error) setError(error.message);
+        else {
+          setNotice("Corrección registrada sin cambiar el efectivo de caja.");
+          await loadReceipt(receiptAccountId);
+        }
       }
-      await salesStorage.enqueue({
-        operationId,
-        businessId: business.id,
-        deviceId: device,
-        authorizationId: authorization?.authorizationId,
-        actorId,
-        kind: "correction",
-        payload: {
-          localAccountId: cacheKey,
-          received: receivedMinor.toString(),
-          reason: correctionReason.trim(),
-        },
-        createdAt: recordedAt,
-        status: "pending",
-      });
-      setPendingSalesCount((count) => count + 1);
-      setNotice(
-        "Corrección guardada localmente sin registrar salida de efectivo. Se comprobará al sincronizar.",
-      );
-    } else {
-      const paymentId = snapshot.paymentIds?.[cacheKey] ?? receipt.payment.id;
-      const { error } = await client.rpc("correct_business_payment", {
-        p_operation_id: operationId,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_payment_id: paymentId,
-        p_received: receivedMinor.toString(),
-        p_reason: correctionReason.trim(),
-        p_recorded_at: recordedAt,
-      });
-      if (error) setError(error.message);
-      else {
-        setNotice("Corrección registrada sin cambiar el efectivo de caja.");
-        await loadReceipt(receiptAccountId);
-      }
-    }
-    setCorrectionReceived("");
-    setCorrectionReason("");
+      setCorrectionReceived("");
+      setCorrectionReason("");
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2724,7 +2792,7 @@ export function Sales() {
     }
     const refunded = (receipt.refundItems ?? [])
       .filter((refund) => refund.item_id === item.id)
-      .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), 0n);
+      .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), ZERO);
     if (business.refund_mode === "disabled") {
       setError(
         "Los reembolsos están deshabilitados. Pide a una persona autorizada que habilite la opción antes de cancelar el producto.",
@@ -2744,55 +2812,57 @@ export function Sales() {
     const operationId = crypto.randomUUID();
     const recordedAt = new Date().toISOString();
     setWorking(true);
-    setError("");
-    if (!isOnline) {
-      if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-        setError("Este celular no tiene permiso vigente para cancelar productos cobrados.");
-        setWorking(false);
-        return;
+    const failure = await attempt(async () => {
+      setError("");
+      if (!isOnline) {
+        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
+          setError("Este celular no tiene permiso vigente para cancelar productos cobrados.");
+          return;
+        }
+        await salesStorage.enqueue({
+          operationId,
+          businessId: business.id,
+          deviceId: device,
+          authorizationId: authorization?.authorizationId,
+          actorId,
+          kind: "cancel_item",
+          payload: {
+            localAccountId: cacheKey,
+            localItemId: item.id,
+            reason: cancelItemReason.trim(),
+          },
+          createdAt: recordedAt,
+          status: "pending",
+        });
+        setPendingSalesCount((count) => count + 1);
+        setNotice(
+          "Cancelación guardada localmente y vinculada al reembolso. Se comprobará al sincronizar.",
+        );
+      } else {
+        const serverItemId =
+          Object.values(snapshot.items)
+            .flat()
+            .find((candidate) => candidate.id === item.id || candidate.serverId === item.id)
+            ?.serverId ?? item.id;
+        const { error } = await client.rpc("cancel_paid_business_item", {
+          p_operation_id: operationId,
+          p_business_id: business.id,
+          p_device_id: device,
+          p_actor_id: actorId,
+          p_item_id: serverItemId,
+          p_reason: cancelItemReason.trim(),
+          p_recorded_at: recordedAt,
+        });
+        if (error) setError(error.message);
+        else {
+          setNotice("Producto cancelado con vínculo al reembolso.");
+          await loadReceipt(receiptAccountId);
+        }
       }
-      await salesStorage.enqueue({
-        operationId,
-        businessId: business.id,
-        deviceId: device,
-        authorizationId: authorization?.authorizationId,
-        actorId,
-        kind: "cancel_item",
-        payload: {
-          localAccountId: cacheKey,
-          localItemId: item.id,
-          reason: cancelItemReason.trim(),
-        },
-        createdAt: recordedAt,
-        status: "pending",
-      });
-      setPendingSalesCount((count) => count + 1);
-      setNotice(
-        "Cancelación guardada localmente y vinculada al reembolso. Se comprobará al sincronizar.",
-      );
-    } else {
-      const serverItemId =
-        Object.values(snapshot.items)
-          .flat()
-          .find((candidate) => candidate.id === item.id || candidate.serverId === item.id)
-          ?.serverId ?? item.id;
-      const { error } = await client.rpc("cancel_paid_business_item", {
-        p_operation_id: operationId,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_item_id: serverItemId,
-        p_reason: cancelItemReason.trim(),
-        p_recorded_at: recordedAt,
-      });
-      if (error) setError(error.message);
-      else {
-        setNotice("Producto cancelado con vínculo al reembolso.");
-        await loadReceipt(receiptAccountId);
-      }
-    }
-    setCancelItemId("");
-    setCancelItemReason("");
+      setCancelItemId("");
+      setCancelItemReason("");
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2826,7 +2896,7 @@ export function Sales() {
       }
       setWorking(true);
       setError("");
-      try {
+      const failure = await attempt(async () => {
         const operationId = await queueSalesOperation("payment", {
           localAccountId: accountId,
           received: receivedMinor.toString(),
@@ -2874,60 +2944,67 @@ export function Sales() {
         setNotice(
           "Cobro guardado en este celular. Pendiente de sincronizar; el total sigue pagado localmente.",
         );
-      } catch (cause) {
-        setError(errorOf(cause));
+      });
+      if (failure) {
+        setError(errorOf(failure.cause));
       }
       setWorking(false);
       return;
     }
     setWorking(true);
-    setError("");
-    const { data: paymentData, error: payError } = await client.rpc("pay_business_account", {
-      p_operation_id: crypto.randomUUID(),
-      p_business_id: business.id,
-      p_device_id: device,
-      p_actor_id: actorId,
-      p_account_id: accountId,
-      p_received: receivedMinor.toString(),
-      p_recorded_at: recordedAt,
-    });
-    if (payError) setError(payError.message);
-    else {
-      const { data: receiptData, error: receiptError } = await client.rpc("get_business_receipt", {
+    const failure = await attempt(async () => {
+      setError("");
+      const { data: paymentData, error: payError } = await client.rpc("pay_business_account", {
+        p_operation_id: crypto.randomUUID(),
+        p_business_id: business.id,
+        p_device_id: device,
+        p_actor_id: actorId,
         p_account_id: accountId,
+        p_received: receivedMinor.toString(),
+        p_recorded_at: recordedAt,
       });
-      if (receiptError) setError(receiptError.message);
+      if (payError) setError(payError.message);
       else {
-        const parsedReceipt = receiptData as unknown as Receipt;
-        const hasPendingItems = items.some((item) => item.service_status === "pending");
-        const nextAccounts = hasPendingItems
-          ? accounts.map((account) =>
-              account.id === accountId ? { ...account, status: "paid" as const } : account,
-            )
-          : accounts.filter((account) => account.id !== accountId);
-        const nextPaid = [
-          { id: accountId, name: parsedReceipt.account.name, paid_at: parsedReceipt.paidAt },
-          ...paidAccounts.filter((account) => account.id !== accountId),
-        ];
-        setReceipt(parsedReceipt);
-        setReceiptAccountId(accountId);
-        setPaidAccounts(nextPaid);
-        setAccounts(nextAccounts);
-        if (!hasPendingItems) {
-          setAccountId("");
-          setItems([]);
+        const { data: receiptData, error: receiptError } = await client.rpc(
+          "get_business_receipt",
+          {
+            p_account_id: accountId,
+          },
+        );
+        if (receiptError) setError(receiptError.message);
+        else {
+          const parsedReceipt = receiptData as unknown as Receipt;
+          const hasPendingItems = items.some((item) => item.service_status === "pending");
+          const nextAccounts = hasPendingItems
+            ? accounts.map((account) =>
+                account.id === accountId ? { ...account, status: "paid" as const } : account,
+              )
+            : accounts.filter((account) => account.id !== accountId);
+          const nextPaid = [
+            { id: accountId, name: parsedReceipt.account.name, paid_at: parsedReceipt.paidAt },
+            ...paidAccounts.filter((account) => account.id !== accountId),
+          ];
+          setReceipt(parsedReceipt);
+          setReceiptAccountId(accountId);
+          setPaidAccounts(nextPaid);
+          setAccounts(nextAccounts);
+          if (!hasPendingItems) {
+            setAccountId("");
+            setItems([]);
+          }
+          setReceived("");
+          await saveSalesCache({
+            accounts: nextAccounts,
+            paidAccounts: nextPaid,
+            paymentIds: { ...(salesCache?.paymentIds ?? {}), [accountId]: paymentData.id },
+            receipts: { ...(salesCache?.receipts ?? {}), [accountId]: parsedReceipt },
+          });
+          await reload(business.id, device, actorId);
+          setNotice("Cobro registrado en efectivo.");
         }
-        setReceived("");
-        await saveSalesCache({
-          accounts: nextAccounts,
-          paidAccounts: nextPaid,
-          paymentIds: { ...(salesCache?.paymentIds ?? {}), [accountId]: paymentData.id },
-          receipts: { ...(salesCache?.receipts ?? {}), [accountId]: parsedReceipt },
-        });
-        await reload(business.id, device, actorId);
-        setNotice("Cobro registrado en efectivo.");
       }
-    }
+    });
+    if (failure) setError(errorOf(failure.cause));
     setWorking(false);
   }
 
@@ -2962,33 +3039,30 @@ export function Sales() {
       setManualChatConfigurationHash,
     );
   }, [manualChatConfigSource]);
+  const manualChatBusinessId = business?.id;
+  const mayUseManualChat = !!(
+    localPerson?.permissions["orders.write"] || localPerson?.permissions["business.configure"]
+  );
   useEffect(() => {
-    if (
-      !client ||
-      !business ||
-      !manualChatConfigurationHash ||
-      !isOnline ||
-      (!localPerson?.permissions["orders.write"] && !localPerson?.permissions["business.configure"])
-    ) {
+    if (!client || !manualChatBusinessId || !isOnline || !mayUseManualChat) {
       setManualChatSettings(null);
       return;
     }
+    let ignore = false;
     void client
-      .rpc("get_business_manual_chat_settings", { p_business_id: business.id })
+      .rpc("get_business_manual_chat_settings", { p_business_id: manualChatBusinessId })
       .then(({ data, error: settingsError }) => {
+        if (ignore) return;
         if (settingsError) {
           setError(errorOf(settingsError));
           return;
         }
         setManualChatSettings((data as ManualChatSettings[])[0] ?? null);
       });
-  }, [
-    business?.id,
-    manualChatConfigurationHash,
-    isOnline,
-    localPerson?.permissions["orders.write"],
-    localPerson?.permissions["business.configure"],
-  ]);
+    return () => {
+      ignore = true;
+    };
+  }, [manualChatBusinessId, isOnline, mayUseManualChat]);
 
   const manualChatCachedItems = Object.entries({ ...salesCache?.items, [accountId]: items });
   const manualChatOpenItems = manualChatCachedItems.flatMap(([id, rows]) =>
@@ -3046,36 +3120,33 @@ export function Sales() {
         totalMinorUnits: String(
           (salesCache?.items[account.id] ?? (account.id === accountId ? items : [])).reduce(
             (sum, item) => sum + BigInt(item.line_total_minor_units),
-            0n,
+            ZERO,
           ),
         ),
         tracksService: account.service_tracking_at_open ?? true,
         payBeforeService: account.payment_timing_at_open === "before_service",
         cashEntryMode: account.cash_entry_mode_at_open,
       })),
-      ...paidAccounts.map((account) => ({
-        id: account.serverId ?? account.id,
-        name: account.name,
-        status: "paid",
-        tableName: tables.find((table) => table.id === account.table_id)?.name ?? null,
-        totalMinorUnits: String(
-          salesCache?.items[account.id]?.reduce(
-            (sum, item) => sum + BigInt(item.line_total_minor_units),
-            0n,
-          ) ?? 0n,
-        ),
-        tracksService:
-          receipt?.account.id === (account.serverId ?? account.id)
-            ? (receipt?.account.service_tracking_at_open ?? true)
-            : true,
-        payBeforeService:
-          receipt?.account.id === (account.serverId ?? account.id) &&
-          receipt?.account.payment_timing_at_open === "before_service",
-        cashEntryMode:
-          receipt?.account.id === (account.serverId ?? account.id)
-            ? (receipt?.account.cash_entry_mode_at_open ?? business?.cash_entry_mode ?? "received")
-            : (business?.cash_entry_mode ?? "received"),
-      })),
+      ...paidAccounts.map((account) => {
+        const id = account.serverId ?? account.id;
+        const receiptAccount = receipt?.account.id === id ? receipt.account : undefined;
+        return {
+          id,
+          name: account.name,
+          status: "paid" as const,
+          tableName: tables.find((table) => table.id === account.table_id)?.name ?? null,
+          totalMinorUnits: String(
+            salesCache?.items[account.id]?.reduce(
+              (sum, item) => sum + BigInt(item.line_total_minor_units),
+              ZERO,
+            ) ?? ZERO,
+          ),
+          tracksService: receiptAccount?.service_tracking_at_open ?? true,
+          payBeforeService: receiptAccount?.payment_timing_at_open === "before_service",
+          cashEntryMode:
+            receiptAccount?.cash_entry_mode_at_open ?? business?.cash_entry_mode ?? "received",
+        };
+      }),
     ],
     items: [
       ...manualChatOpenItems,
@@ -3117,7 +3188,7 @@ export function Sales() {
                     (refund) =>
                       refund.item_id === (item.serverId ?? item.id) || refund.item_id === item.id,
                   )
-                  .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), 0n),
+                  .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), ZERO),
             )
             .map((item) => item.serverId ?? item.id),
         }
@@ -3143,7 +3214,7 @@ export function Sales() {
         "El chat requiere una sesión autorizada y conexión. No se registró la petición.",
       );
     if (!pedidosEnabled) throw new Error("Pedidos está desactivado.");
-    if (authorization.status !== "authorized" || authorization.expiresAt <= Date.now())
+    if (authorization.status !== "authorized" || authorization.expiresAt <= now())
       throw new Error("La autorización de este celular venció.");
     const { data: settingsData, error: settingsError } = await client.rpc(
       "get_business_manual_chat_settings",
@@ -3601,8 +3672,7 @@ export function Sales() {
                   manualChatSettings.evaluation_version === manualChatEvaluationVersion &&
                   manualChatSettings.configuration_hash === manualChatConfigurationHash &&
                   localPerson?.permissions["orders.write"] &&
-                  authorization.status === "authorized" &&
-                  authorization.expiresAt > Date.now(),
+                  authorization.status === "authorized",
                 )}
                 onEvaluation={saveManualChatEvaluation}
                 onEvaluationUsage={recordManualChatEvaluationUsage}
@@ -4020,7 +4090,7 @@ export function Sales() {
                     const accountItems = salesCache?.items[account.id] ?? [];
                     const accountTotal = accountItems.reduce(
                       (sum, item) => sum + BigInt(item.line_total_minor_units),
-                      0n,
+                      ZERO,
                     );
                     const tableName = tables.find((table) => table.id === account.table_id)?.name;
                     return (
@@ -4673,13 +4743,13 @@ export function Sales() {
                                     reviewTimes[`${operation.source}:${operation.operation_id}`] ??
                                     ""
                                   }
-                                  onChange={(event) =>
+                                  onChange={(event) => {
+                                    const key = `${operation.source}:${operation.operation_id}`;
                                     setReviewTimes((current) => ({
                                       ...current,
-                                      [`${operation.source}:${operation.operation_id}`]:
-                                        event.target.value,
-                                    }))
-                                  }
+                                      [key]: event.target.value,
+                                    }));
+                                  }}
                                 />
                               </Field>
                               <div className="sales-actions">
@@ -5291,15 +5361,9 @@ export function Sales() {
                     )}
                     {cancelItemId && (
                       <p className="small-note">
-                        {(receipt.refundItems ?? [])
-                          .filter((refund) => refund.item_id === cancelItemId)
-                          .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), 0n) <
-                        BigInt(
-                          receipt.items.find((item) => item.id === cancelItemId)
-                            ?.line_total_minor_units ?? "0",
-                        )
-                          ? "Primero registra el reembolso completo permitido del producto."
-                          : "El producto cuenta con reembolso completo."}
+                        {itemFullyRefunded(receipt, cancelItemId)
+                          ? "El producto cuenta con reembolso completo."
+                          : "Primero registra el reembolso completo permitido del producto."}
                       </p>
                     )}
                     <Button
