@@ -24,7 +24,7 @@ test("abre varias cuentas en una mesa y sincroniza una separación offline", asy
   await page.getByLabel("Cómo se vende").selectOption("quantity");
   await page.getByRole("button", { name: "Guardar producto" }).click();
 
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de mesas");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   const setupPin = page.getByLabel(`PIN local de ${email}`);
@@ -52,7 +52,18 @@ test("abre varias cuentas en una mesa y sincroniza una separación offline", asy
   await page.getByRole("button", { name: "Abrir cuenta" }).click();
   await page.getByLabel("Nombre de la cuenta").fill("Luis");
   await page.getByRole("button", { name: "Abrir cuenta" }).click();
-  await page.getByRole("button", { name: /^Ana · Mesa 1/ }).click();
+  const tableViews = page.getByRole("region", { name: "Atención por mesa" });
+  await expect(tableViews.getByRole("tab", { name: "Plano" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await tableViews.getByRole("tab", { name: "Ronda" }).click();
+  await expect(tableViews.getByRole("button", { name: "Atender cuenta de Ana" })).toBeVisible();
+  await tableViews.getByRole("tab", { name: "Foco" }).click();
+  await expect(tableViews.getByRole("combobox", { name: "Mesa en foco" })).toHaveValue(/.+/);
+  await expect(tableViews.getByRole("heading", { name: "Mesa 1" })).toBeVisible();
+  await tableViews.getByRole("button", { name: "Atender cuenta de Ana" }).click();
+  await expect(page.getByRole("region", { name: "Cuenta seleccionada" })).toBeFocused();
   await page.getByRole("button", { name: /Rollo de canela/ }).click();
   await page.getByLabel("Cantidad de Rollo de canela").fill("3");
   await page.getByRole("button", { name: "Añadir producto" }).click();

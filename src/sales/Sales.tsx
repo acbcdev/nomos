@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, Banknote, Plus, ReceiptText, ShoppingBag } from "lucide-react";
+import { Banknote, LayoutGrid, Plus, ReceiptText, ShoppingBag } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { currencyScale, formatMinorUnits, parseMinorUnits } from "@/business/money";
-import { BusinessNavigation } from "@/business/BusinessNavigation";
+import { BusinessFrame } from "@/business/BusinessFrame";
 import type { BusinessNavigationKey } from "@/business/business-navigation-links";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import type { LocalDeviceAuthorization } from "@/devices/local-auth";
 import { refreshDeviceAuthorization } from "@/devices/refresh-authorization";
 import { salesStorage } from "./storage";
+import { SalesTables } from "./SalesTables";
+import { describeSalesTables } from "./table-views";
 import type {
   SaleReceipt,
   SaleTable,
@@ -1822,6 +1824,24 @@ export function Sales() {
     setWorking(false);
   }
 
+  function selectSalesAccount(id: string) {
+    setAccountId(id);
+    setReceived("");
+    setReceipt(null);
+    setReceiptAccountId("");
+  }
+
+  function attendTableAccount(id: string) {
+    if (id !== accountId) selectSalesAccount(id);
+    requestAnimationFrame(() => document.getElementById("sales-current-account")?.focus());
+  }
+
+  function startTableAccount(tableId: string) {
+    setSelectedTableId(tableId);
+    setLinkedFrom(null);
+    document.getElementById("account-name")?.focus();
+  }
+
   async function createAccount(event: FormEvent) {
     event.preventDefault();
     if (!requirePedidosEnabled() || !client || !business || !actorId) return;
@@ -3462,38 +3482,34 @@ export function Sales() {
         </Alert>
       </main>
     );
-  return (
+  const content = (
     <div
       className="nomos-shell"
       data-accent={
         (authorization?.snapshot.business as { accent?: string } | undefined)?.accent ?? "menta"
       }
     >
-      <header className="brand-bar">
-        {localPerson?.permissions["business.configure"] ||
-        localPerson?.permissions["team.manage"] ||
-        localPerson?.permissions["catalog.manage"] ? (
-          <a href="/configuracion" className="business-brand">
-            <ArrowLeft aria-hidden="true" /> Configuración
-          </a>
-        ) : (
-          <span className="business-brand">Nomos</span>
-        )}
-        <BusinessNavigation
-          business={business}
-          permissions={localPerson?.permissions}
-          active={activeSalesLink}
-        />
-      </header>
-      <main className="sales-main">
+      <main id="business-content" className="sales-main">
         <header className="business-heading">
           <div>
-            <p className="eyebrow">PEDIDOS / MOSTRADOR Y PARA LLEVAR</p>
+            <p className="eyebrow">
+              {activeSalesLink === "mesas"
+                ? "MESAS / ATENCIÓN EN SALÓN"
+                : "PEDIDOS / MOSTRADOR Y PARA LLEVAR"}
+            </p>
             <h1>{business?.name ?? "Ventas"}</h1>
-            <p>Cuenta, productos y efectivo en un solo recorrido.</p>
+            <p>
+              {activeSalesLink === "mesas"
+                ? "Encuentra una mesa y continúa la atención de sus cuentas."
+                : "Cuenta, productos y efectivo en un solo recorrido."}
+            </p>
           </div>
           <span className="business-mark">
-            <ShoppingBag aria-hidden="true" />
+            {activeSalesLink === "mesas" ? (
+              <LayoutGrid aria-hidden="true" />
+            ) : (
+              <ShoppingBag aria-hidden="true" />
+            )}
           </span>
         </header>
         {!business && (
@@ -3501,7 +3517,7 @@ export function Sales() {
             <h2>Inicia sesión para vender</h2>
             <Button
               onClick={() => {
-                window.location.href = "/turno";
+                window.location.href = "/configuracion#dispositivos";
               }}
             >
               Preparar o iniciar sesión local
@@ -3513,7 +3529,7 @@ export function Sales() {
             <AlertTitle>Celular sin sesión local</AlertTitle>
             <AlertDescription>
               Prepara este celular e inicia sesión con PIN antes de vender.{" "}
-              <a href="/turno">Ir a preparación del turno</a>
+              <a href="/configuracion#dispositivos">Ir a Configuración → Dispositivos</a>
             </AlertDescription>
           </Alert>
         )}
@@ -3527,6 +3543,49 @@ export function Sales() {
                   nuevos están bloqueados.
                 </AlertDescription>
               </Alert>
+            )}
+            {business.enabled_modules.includes("mesas") && (
+              <SalesTables
+                key={business.id}
+                tables={describeSalesTables(tables, accounts, salesCache?.items ?? {}, {
+                  counter: business.counter_payment_timing,
+                  takeout: business.takeout_payment_timing,
+                })}
+                accountId={accountId}
+                preferredTableId={selectedAccount?.table_id ?? selectedTableId}
+                isOnline={isOnline}
+                working={working}
+                canOpenAccount={Boolean(cash && pedidosEnabled)}
+                accountBlockReason={
+                  pedidosEnabled
+                    ? "Abre caja para atender o abrir cuentas."
+                    : "Pedidos está desactivado. Puedes consultar las mesas."
+                }
+                onOpenAccount={startTableAccount}
+                onSelectAccount={attendTableAccount}
+                onReleaseTable={(table) => void releaseTable(table)}
+                createTableForm={
+                  <form
+                    className="inline-form tables-create-form"
+                    onSubmit={(event) => void createTable(event)}
+                  >
+                    <Field>
+                      <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
+                      <Input
+                        id="new-table-name"
+                        value={tableName}
+                        onChange={(event) => setTableName(event.target.value)}
+                        placeholder="Ej. Mesa 1"
+                        maxLength={80}
+                        required
+                      />
+                    </Field>
+                    <Button type="submit" variant="outline" disabled={working || !isOnline}>
+                      Crear mesa
+                    </Button>
+                  </form>
+                }
+              />
             )}
             {pedidosEnabled && (
               <ManualAssistant
@@ -3866,68 +3925,6 @@ export function Sales() {
                 </form>
               </section>
             )}
-            {business?.enabled_modules.includes("mesas") && (
-              <section id="mesas" className="business-card">
-                <div className="business-section-title">
-                  <div>
-                    <p className="eyebrow">02 / MESAS</p>
-                    <h2>Atención por mesa</h2>
-                  </div>
-                  <Badge variant="outline">
-                    {tables.filter((table) => table.status === "occupied").length} ocupadas
-                  </Badge>
-                </div>
-                <form onSubmit={(event) => void createTable(event)}>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
-                      <Input
-                        id="new-table-name"
-                        value={tableName}
-                        onChange={(event) => setTableName(event.target.value)}
-                        placeholder="Ej. Mesa 1"
-                        maxLength={80}
-                        required
-                      />
-                    </Field>
-                    <Button type="submit" variant="outline" disabled={working || !isOnline}>
-                      Crear mesa
-                    </Button>
-                  </FieldGroup>
-                </form>
-                <div className="sales-accounts">
-                  {tables.map((table) => (
-                    <article key={table.id} className="member-card">
-                      <strong>{table.name}</strong>
-                      <p>
-                        {table.status === "occupied" ? "Ocupada" : "Disponible"} ·{" "}
-                        {accounts
-                          .filter((account) => account.table_id === table.id)
-                          .map((account) => account.name)
-                          .join(", ") || "Sin cuentas abiertas"}
-                      </p>
-                      {table.status === "occupied" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={working || !isOnline}
-                          onClick={() => void releaseTable(table)}
-                        >
-                          Liberar mesa
-                        </Button>
-                      )}
-                    </article>
-                  ))}
-                </div>
-                {!isOnline && (
-                  <p className="small-note">
-                    Mesas guardadas en la copia offline. Las operaciones pendientes se transmiten
-                    manualmente.
-                  </p>
-                )}
-              </section>
-            )}
             {(salesCache?.transfers?.length ?? 0) > 0 && (
               <section className="business-card">
                 <h2>Traslados entre cuentas</h2>
@@ -4030,12 +4027,7 @@ export function Sales() {
                       <Button
                         key={account.id}
                         variant={account.id === accountId ? "secondary" : "outline"}
-                        onClick={() => {
-                          setAccountId(account.id);
-                          setReceived("");
-                          setReceipt(null);
-                          setReceiptAccountId("");
-                        }}
+                        onClick={() => selectSalesAccount(account.id)}
                       >
                         {account.name}
                         {tableName ? ` · ${tableName}` : ""} ·{" "}
@@ -4078,11 +4070,16 @@ export function Sales() {
               </section>
             )}
             {cash && accountId && (
-              <section className="business-card">
+              <section
+                id="sales-current-account"
+                className="business-card"
+                tabIndex={-1}
+                aria-labelledby="sales-current-account-title"
+              >
                 <div className="business-section-title">
                   <div>
                     <p className="eyebrow">03 / PRODUCTOS</p>
-                    <h2>Cuenta seleccionada</h2>
+                    <h2 id="sales-current-account-title">Cuenta seleccionada</h2>
                   </div>
                   <Badge variant="outline">{selectedAccount?.name}</Badge>
                 </div>
@@ -5337,5 +5334,17 @@ export function Sales() {
         )}
       </main>
     </div>
+  );
+  const accent = (authorization?.snapshot.business as { accent?: string } | undefined)?.accent;
+  return (
+    <BusinessFrame
+      business={business ? { ...business, accent } : null}
+      permissions={localPerson?.permissions}
+      active={activeSalesLink}
+      operator={localPerson?.email}
+      pending={business && actorId ? { count: pendingSalesCount, scope: "ventas" } : undefined}
+    >
+      {content}
+    </BusinessFrame>
   );
 }
