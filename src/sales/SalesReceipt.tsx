@@ -129,6 +129,114 @@ export function ReceiptCorrections({
   accountPaymentConflicts: AccountPaymentConflict[];
   loadReceipt: (accountId: string) => Promise<void>;
 }) {
+  const receiptProps = { ctx, receipt, receiptAccountId, loadReceipt };
+  return (
+    <section className="business-card">
+      <h2>Correcciones y devoluciones</h2>
+      <ReceiptHistory
+        ctx={ctx}
+        receipt={receipt}
+        refundReviews={refundReviews}
+        receiptRefundReview={receiptRefundReview}
+      />
+      {cash && ctx.business.refund_mode !== "disabled" && (
+        <RefundForm {...receiptProps} accountPaymentConflicts={accountPaymentConflicts} />
+      )}
+      <CorrectionForm {...receiptProps} />
+      <ItemCancellationForm {...receiptProps} />
+    </section>
+  );
+}
+
+export function ReceiptHistory({
+  ctx,
+  receipt,
+  refundReviews,
+  receiptRefundReview,
+}: {
+  ctx: SalesContext;
+  receipt: Receipt;
+  refundReviews: RefundReview[];
+  receiptRefundReview: RefundReviewHistory | undefined;
+}) {
+  const { business } = ctx;
+
+  return (
+    <>
+      {(receipt.refunds?.length ?? 0) > 0 && (
+        <div className="sales-history">
+          <p className="eyebrow">REEMBOLSOS REGISTRADOS</p>
+          {refundReviews.some((review) => review.payment_id === receipt.payment.id) && (
+            <p role="status">Reembolsos de más de un celular: requieren revisión humana.</p>
+          )}
+          {receipt.refunds?.map((refund) => (
+            <p key={refund.id}>
+              {formatMinorUnits(
+                BigInt(refund.amount_minor_units),
+                business.currency,
+                business.locale,
+              )}{" "}
+              · {refund.reason} · {refund.actor} ({refund.permission}) · Celular {refund.device_id}{" "}
+              · Operado {new Date(refund.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
+              {new Date(refund.created_at).toLocaleString(business.locale)}
+              {receiptRefundReview?.outcome === "duplicate" &&
+              receiptRefundReview.duplicate_refund_id === refund.id
+                ? " · Duplicado conciliado, excluido del saldo de caja"
+                : ""}
+            </p>
+          ))}
+        </div>
+      )}
+      {(receipt.corrections?.length ?? 0) > 0 && (
+        <div className="sales-history">
+          <p className="eyebrow">CORRECCIONES DEL REGISTRO</p>
+          {receipt.corrections?.map((correction) => (
+            <p key={`${correction.created_at}-${correction.received_minor_units}`}>
+              Recibido corregido:{" "}
+              {formatMinorUnits(
+                BigInt(correction.received_minor_units),
+                business.currency,
+                business.locale,
+              )}{" "}
+              · {correction.reason} · {correction.actor} ({correction.permission}) · Celular{" "}
+              {correction.device_id} · Operado{" "}
+              {new Date(correction.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
+              {new Date(correction.created_at).toLocaleString(business.locale)}
+            </p>
+          ))}
+        </div>
+      )}
+      {(receipt.cancellations?.length ?? 0) > 0 && (
+        <div className="sales-history">
+          <p className="eyebrow">PRODUCTOS CANCELADOS</p>
+          {receipt.cancellations?.map((cancellation) => (
+            <p key={cancellation.id ?? cancellation.item_id}>
+              {receipt.items.find((item) => item.id === cancellation.item_id)?.product_name} ·{" "}
+              {cancellation.reason} · {cancellation.actor} ({cancellation.permission}) · Celular{" "}
+              {cancellation.device_id} · Operado{" "}
+              {new Date(cancellation.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
+              {new Date(cancellation.created_at).toLocaleString(business.locale)}
+            </p>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function RefundForm({
+  ctx,
+  receipt,
+  receiptAccountId,
+  loadReceipt,
+  accountPaymentConflicts,
+}: {
+  ctx: SalesContext;
+  receipt: Receipt;
+  receiptAccountId: string;
+  loadReceipt: (accountId: string) => Promise<void>;
+  accountPaymentConflicts: AccountPaymentConflict[];
+}) {
   const {
     client,
     business,
@@ -137,7 +245,6 @@ export function ReceiptCorrections({
     authorization,
     isOnline,
     localPerson,
-    decimalSeparator,
     working,
     perform,
     fail,
@@ -149,10 +256,6 @@ export function ReceiptCorrections({
   const [refundItemId, setRefundItemId] = useState("");
   const [refundQuantity, setRefundQuantity] = useState("1");
   const [refundReason, setRefundReason] = useState("");
-  const [correctionReceived, setCorrectionReceived] = useState("");
-  const [correctionReason, setCorrectionReason] = useState("");
-  const [cancelItemId, setCancelItemId] = useState("");
-  const [cancelItemReason, setCancelItemReason] = useState("");
 
   async function submitRefund(event: FormEvent) {
     event.preventDefault();
@@ -250,6 +353,109 @@ export function ReceiptCorrections({
       }
     });
   }
+  return (
+    <form onSubmit={(event) => void submitRefund(event)}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="refund-item">Qué se devuelve</FieldLabel>
+          <select
+            id="refund-item"
+            value={refundItemId}
+            onChange={(event) => setRefundItemId(event.target.value)}
+          >
+            <option value="">Cobro total pendiente de devolución</option>
+            {business.refund_mode === "total_and_items" &&
+              receipt.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.product_name}
+                  {item.sale_mode === "amount"
+                    ? " · línea completa"
+                    : item.quantity
+                      ? ` · hasta ${item.quantity}`
+                      : ""}
+                </option>
+              ))}
+          </select>
+        </Field>
+        {refundItemId &&
+          receipt.items.find((item) => item.id === refundItemId)?.sale_mode === "quantity" && (
+            <Field>
+              <FieldLabel htmlFor="refund-quantity">Cantidad</FieldLabel>
+              <Input
+                id="refund-quantity"
+                type="number"
+                min="1"
+                max={receipt.items.find((item) => item.id === refundItemId)?.quantity ?? 1}
+                value={refundQuantity}
+                onChange={(event) => setRefundQuantity(event.target.value)}
+              />
+            </Field>
+          )}
+        <Field>
+          <FieldLabel htmlFor="refund-reason">Motivo del reembolso</FieldLabel>
+          <Input
+            id="refund-reason"
+            value={refundReason}
+            onChange={(event) => setRefundReason(event.target.value)}
+            maxLength={500}
+            required
+          />
+        </Field>
+        {!isOnline && (
+          <p className="small-note">
+            El cobro está guardado en este celular; otro celular podría haberlo reembolsado. Se
+            comprobará al sincronizar.
+          </p>
+        )}
+        <Button
+          type="submit"
+          disabled={
+            working ||
+            (receipt.syncStatus === "pending" && isOnline) ||
+            accountPaymentConflicts.some(
+              (conflict) =>
+                conflict.payment_id === receipt.payment.id && conflict.status === "pending",
+            )
+          }
+        >
+          Reembolsar en efectivo
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+export function CorrectionForm({
+  ctx,
+  receipt,
+  receiptAccountId,
+  loadReceipt,
+}: {
+  ctx: SalesContext;
+  receipt: Receipt;
+  receiptAccountId: string;
+  loadReceipt: (accountId: string) => Promise<void>;
+}) {
+  const {
+    client,
+    business,
+    device,
+    actorId,
+    authorization,
+    isOnline,
+    localPerson,
+    decimalSeparator,
+    working,
+    perform,
+    fail,
+    confirm,
+    requirePedidosEnabled,
+    offlineAllowed,
+    countQueuedOperation,
+  } = ctx;
+  const [correctionReceived, setCorrectionReceived] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
+
   async function submitCorrection(event: FormEvent) {
     event.preventDefault();
     if (!requirePedidosEnabled()) return;
@@ -323,6 +529,76 @@ export function ReceiptCorrections({
       setCorrectionReason("");
     });
   }
+  return (
+    <form onSubmit={(event) => void submitCorrection(event)}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="correction-received">
+            Efectivo recibido correcto ({business.currency})
+          </FieldLabel>
+          <Input
+            id="correction-received"
+            inputMode="decimal"
+            value={correctionReceived}
+            onChange={(event) => setCorrectionReceived(event.target.value)}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="correction-reason">Motivo de la corrección</FieldLabel>
+          <Input
+            id="correction-reason"
+            value={correctionReason}
+            onChange={(event) => setCorrectionReason(event.target.value)}
+            maxLength={500}
+            required
+          />
+        </Field>
+        <p className="small-note">
+          La corrección conserva el cobro original y no registra una salida de caja.
+        </p>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={working || (receipt.syncStatus === "pending" && isOnline)}
+        >
+          Corregir el registro
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+export function ItemCancellationForm({
+  ctx,
+  receipt,
+  receiptAccountId,
+  loadReceipt,
+}: {
+  ctx: SalesContext;
+  receipt: Receipt;
+  receiptAccountId: string;
+  loadReceipt: (accountId: string) => Promise<void>;
+}) {
+  const {
+    client,
+    business,
+    device,
+    actorId,
+    authorization,
+    isOnline,
+    localPerson,
+    working,
+    perform,
+    fail,
+    confirm,
+    requirePedidosEnabled,
+    offlineAllowed,
+    countQueuedOperation,
+  } = ctx;
+  const [cancelItemId, setCancelItemId] = useState("");
+  const [cancelItemReason, setCancelItemReason] = useState("");
+
   async function submitItemCancellation(event: FormEvent) {
     event.preventDefault();
     if (!requirePedidosEnabled()) return;
@@ -405,225 +681,59 @@ export function ReceiptCorrections({
     });
   }
   return (
-    <section className="business-card">
-      <h2>Correcciones y devoluciones</h2>
-      {(receipt.refunds?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">REEMBOLSOS REGISTRADOS</p>
-          {refundReviews.some((review) => review.payment_id === receipt.payment.id) && (
-            <p role="status">Reembolsos de más de un celular: requieren revisión humana.</p>
-          )}
-          {receipt.refunds?.map((refund) => (
-            <p key={refund.id}>
-              {formatMinorUnits(
-                BigInt(refund.amount_minor_units),
-                business.currency,
-                business.locale,
-              )}{" "}
-              · {refund.reason} · {refund.actor} ({refund.permission}) · Celular {refund.device_id}{" "}
-              · Operado {new Date(refund.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(refund.created_at).toLocaleString(business.locale)}
-              {receiptRefundReview?.outcome === "duplicate" &&
-              receiptRefundReview.duplicate_refund_id === refund.id
-                ? " · Duplicado conciliado, excluido del saldo de caja"
-                : ""}
-            </p>
-          ))}
-        </div>
-      )}
-      {(receipt.corrections?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">CORRECCIONES DEL REGISTRO</p>
-          {receipt.corrections?.map((correction) => (
-            <p key={`${correction.created_at}-${correction.received_minor_units}`}>
-              Recibido corregido:{" "}
-              {formatMinorUnits(
-                BigInt(correction.received_minor_units),
-                business.currency,
-                business.locale,
-              )}{" "}
-              · {correction.reason} · {correction.actor} ({correction.permission}) · Celular{" "}
-              {correction.device_id} · Operado{" "}
-              {new Date(correction.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(correction.created_at).toLocaleString(business.locale)}
-            </p>
-          ))}
-        </div>
-      )}
-      {(receipt.cancellations?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">PRODUCTOS CANCELADOS</p>
-          {receipt.cancellations?.map((cancellation) => (
-            <p key={cancellation.id ?? cancellation.item_id}>
-              {receipt.items.find((item) => item.id === cancellation.item_id)?.product_name} ·{" "}
-              {cancellation.reason} · {cancellation.actor} ({cancellation.permission}) · Celular{" "}
-              {cancellation.device_id} · Operado{" "}
-              {new Date(cancellation.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(cancellation.created_at).toLocaleString(business.locale)}
-            </p>
-          ))}
-        </div>
-      )}
-      {cash && business.refund_mode !== "disabled" && (
-        <form onSubmit={(event) => void submitRefund(event)}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="refund-item">Qué se devuelve</FieldLabel>
-              <select
-                id="refund-item"
-                value={refundItemId}
-                onChange={(event) => setRefundItemId(event.target.value)}
-              >
-                <option value="">Cobro total pendiente de devolución</option>
-                {business.refund_mode === "total_and_items" &&
-                  receipt.items.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.product_name}
-                      {item.sale_mode === "amount"
-                        ? " · línea completa"
-                        : item.quantity
-                          ? ` · hasta ${item.quantity}`
-                          : ""}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            {refundItemId &&
-              receipt.items.find((item) => item.id === refundItemId)?.sale_mode === "quantity" && (
-                <Field>
-                  <FieldLabel htmlFor="refund-quantity">Cantidad</FieldLabel>
-                  <Input
-                    id="refund-quantity"
-                    type="number"
-                    min="1"
-                    max={receipt.items.find((item) => item.id === refundItemId)?.quantity ?? 1}
-                    value={refundQuantity}
-                    onChange={(event) => setRefundQuantity(event.target.value)}
-                  />
-                </Field>
-              )}
-            <Field>
-              <FieldLabel htmlFor="refund-reason">Motivo del reembolso</FieldLabel>
-              <Input
-                id="refund-reason"
-                value={refundReason}
-                onChange={(event) => setRefundReason(event.target.value)}
-                maxLength={500}
-                required
-              />
-            </Field>
-            {!isOnline && (
-              <p className="small-note">
-                El cobro está guardado en este celular; otro celular podría haberlo reembolsado. Se
-                comprobará al sincronizar.
-              </p>
-            )}
-            <Button
-              type="submit"
-              disabled={
-                working ||
-                (receipt.syncStatus === "pending" && isOnline) ||
-                accountPaymentConflicts.some(
-                  (conflict) =>
-                    conflict.payment_id === receipt.payment.id && conflict.status === "pending",
-                )
-              }
-            >
-              Reembolsar en efectivo
-            </Button>
-          </FieldGroup>
-        </form>
-      )}
-      <form onSubmit={(event) => void submitCorrection(event)}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="correction-received">
-              Efectivo recibido correcto ({business.currency})
-            </FieldLabel>
-            <Input
-              id="correction-received"
-              inputMode="decimal"
-              value={correctionReceived}
-              onChange={(event) => setCorrectionReceived(event.target.value)}
-              required
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="correction-reason">Motivo de la corrección</FieldLabel>
-            <Input
-              id="correction-reason"
-              value={correctionReason}
-              onChange={(event) => setCorrectionReason(event.target.value)}
-              maxLength={500}
-              required
-            />
-          </Field>
+    <form onSubmit={(event) => void submitItemCancellation(event)}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="cancel-paid-item">Cancelar un producto cobrado</FieldLabel>
+          <select
+            id="cancel-paid-item"
+            value={cancelItemId}
+            onChange={(event) => setCancelItemId(event.target.value)}
+          >
+            <option value="">Selecciona un producto</option>
+            {receipt.items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.product_name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="cancel-paid-reason">Motivo de cancelación</FieldLabel>
+          <Input
+            id="cancel-paid-reason"
+            value={cancelItemReason}
+            onChange={(event) => setCancelItemReason(event.target.value)}
+            maxLength={500}
+            required
+          />
+        </Field>
+        {business.refund_mode === "disabled" && (
           <p className="small-note">
-            La corrección conserva el cobro original y no registra una salida de caja.
+            No se puede cancelar un producto pagado mientras los reembolsos estén deshabilitados.
           </p>
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={working || (receipt.syncStatus === "pending" && isOnline)}
-          >
-            Corregir el registro
-          </Button>
-        </FieldGroup>
-      </form>
-      <form onSubmit={(event) => void submitItemCancellation(event)}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="cancel-paid-item">Cancelar un producto cobrado</FieldLabel>
-            <select
-              id="cancel-paid-item"
-              value={cancelItemId}
-              onChange={(event) => setCancelItemId(event.target.value)}
-            >
-              <option value="">Selecciona un producto</option>
-              {receipt.items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.product_name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="cancel-paid-reason">Motivo de cancelación</FieldLabel>
-            <Input
-              id="cancel-paid-reason"
-              value={cancelItemReason}
-              onChange={(event) => setCancelItemReason(event.target.value)}
-              maxLength={500}
-              required
-            />
-          </Field>
-          {business.refund_mode === "disabled" && (
-            <p className="small-note">
-              No se puede cancelar un producto pagado mientras los reembolsos estén deshabilitados.
-            </p>
-          )}
-          {cancelItemId && (
-            <p className="small-note">
-              {itemFullyRefunded(receipt, cancelItemId)
-                ? "El producto cuenta con reembolso completo."
-                : "Primero registra el reembolso completo permitido del producto."}
-            </p>
-          )}
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={
-              working ||
-              business.refund_mode === "disabled" ||
-              receipt.syncStatus === "pending" ||
-              !cancelItemId ||
-              !receipt.refundItems?.some((refund) => refund.item_id === cancelItemId)
-            }
-          >
-            Cancelar producto cobrado
-          </Button>
-        </FieldGroup>
-      </form>
-    </section>
+        )}
+        {cancelItemId && (
+          <p className="small-note">
+            {itemFullyRefunded(receipt, cancelItemId)
+              ? "El producto cuenta con reembolso completo."
+              : "Primero registra el reembolso completo permitido del producto."}
+          </p>
+        )}
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={
+            working ||
+            business.refund_mode === "disabled" ||
+            receipt.syncStatus === "pending" ||
+            !cancelItemId ||
+            !receipt.refundItems?.some((refund) => refund.item_id === cancelItemId)
+          }
+        >
+          Cancelar producto cobrado
+        </Button>
+      </FieldGroup>
+    </form>
   );
 }

@@ -38,49 +38,12 @@ export function Sales() {
       }
     >
       <main id="business-content" className="sales-main">
-        <header className="business-heading">
-          <div>
-            <p className="eyebrow">
-              {activeSalesLink === "mesas"
-                ? "MESAS / ATENCIÓN EN SALÓN"
-                : "PEDIDOS / MOSTRADOR Y PARA LLEVAR"}
-            </p>
-            <h1>{business?.name ?? "Ventas"}</h1>
-            <p>
-              {activeSalesLink === "mesas"
-                ? "Encuentra una mesa y continúa la atención de sus cuentas."
-                : "Cuenta, productos y efectivo en un solo recorrido."}
-            </p>
-          </div>
-          <span className="business-mark">
-            {activeSalesLink === "mesas" ? (
-              <LayoutGrid aria-hidden="true" />
-            ) : (
-              <ShoppingBag aria-hidden="true" />
-            )}
-          </span>
-        </header>
-        {!business && (
-          <section className="business-card">
-            <h2>Inicia sesión para vender</h2>
-            <Button
-              onClick={() => {
-                window.location.href = "/configuracion#dispositivos";
-              }}
-            >
-              Preparar o iniciar sesión local
-            </Button>
-          </section>
-        )}
-        {session && business && (!authorization || !actorId) && (
-          <Alert>
-            <AlertTitle>Celular sin sesión local</AlertTitle>
-            <AlertDescription>
-              Prepara este celular e inicia sesión con PIN antes de vender.{" "}
-              <a href="/configuracion#dispositivos">Ir a Configuración → Dispositivos</a>
-            </AlertDescription>
-          </Alert>
-        )}
+        <SalesHeading tables={activeSalesLink === "mesas"} name={business?.name} />
+        <SessionPrompt
+          signedIn={Boolean(session)}
+          hasBusiness={Boolean(business)}
+          ready={Boolean(authorization && actorId)}
+        />
         {business && authorization && actorId && <SalesSections sales={sales} />}
         {notice && (
           <Alert role="status" data-tone="success">
@@ -107,5 +70,62 @@ export function Sales() {
     >
       {content}
     </BusinessFrame>
+  );
+}
+
+function SalesHeading({ tables, name }: { tables: boolean; name: string | undefined }) {
+  return (
+    <header className="business-heading">
+      <div>
+        <p className="eyebrow">
+          {tables ? "MESAS / ATENCIÓN EN SALÓN" : "PEDIDOS / MOSTRADOR Y PARA LLEVAR"}
+        </p>
+        <h1>{name ?? "Ventas"}</h1>
+        <p>
+          {tables
+            ? "Encuentra una mesa y continúa la atención de sus cuentas."
+            : "Cuenta, productos y efectivo en un solo recorrido."}
+        </p>
+      </div>
+      <span className="business-mark">
+        {tables ? <LayoutGrid aria-hidden="true" /> : <ShoppingBag aria-hidden="true" />}
+      </span>
+    </header>
+  );
+}
+
+function SessionPrompt({
+  signedIn,
+  hasBusiness,
+  ready,
+}: {
+  signedIn: boolean;
+  hasBusiness: boolean;
+  ready: boolean;
+}) {
+  return (
+    <>
+      {!hasBusiness && (
+        <section className="business-card">
+          <h2>Inicia sesión para vender</h2>
+          <Button
+            onClick={() => {
+              window.location.href = "/configuracion#dispositivos";
+            }}
+          >
+            Preparar o iniciar sesión local
+          </Button>
+        </section>
+      )}
+      {signedIn && hasBusiness && !ready && (
+        <Alert>
+          <AlertTitle>Celular sin sesión local</AlertTitle>
+          <AlertDescription>
+            Prepara este celular e inicia sesión con PIN antes de vender.{" "}
+            <a href="/configuracion#dispositivos">Ir a Configuración → Dispositivos</a>
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
   );
 }

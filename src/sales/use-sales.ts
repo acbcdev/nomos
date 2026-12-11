@@ -1657,7 +1657,6 @@ export function useSales() {
     tables,
     timeReviewHistory,
     timeReviews,
-    total,
     totalLabel,
     transferDestinationId,
     transferItemId,

@@ -19,6 +19,7 @@ import {
   type UnverifiedOperationReview,
   type UnverifiedOperationHistory,
 } from "./sales-types";
+import type { Sales } from "./SalesSections";
 
 export function UnverifiedReviews({
   ctx,
@@ -837,6 +838,81 @@ export function PaymentConflicts({
           )}
         </article>
       ))}
+    </section>
+  );
+}
+
+/** Which review queues this person sees; the card shows when any applies and the device is online. */
+function reviewVisibility(sales: Sales, permissions: Record<string, boolean> | undefined) {
+  const review = Boolean(permissions?.["operations.review"]);
+  const cashOpen = Boolean(permissions?.["cash.open"]);
+  const pending = sales.pendingCashReviews.length > 0;
+  const show = {
+    unverified:
+      review && (sales.unverifiedReviews.length > 0 || sales.unverifiedReviewHistory.length > 0),
+    time: review && (sales.timeReviews.length > 0 || sales.timeReviewHistory.length > 0),
+    pendingCash: (cashOpen || review) && pending,
+    cashHistory: review && sales.cashReviewHistory.length > 0,
+    refund: review && (sales.refundReviews.length > 0 || sales.refundReviewHistory.length > 0),
+  };
+  const visible =
+    show.unverified || show.time || show.cashHistory || show.refund || (cashOpen && pending);
+  return { show, visible };
+}
+
+export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+  const {
+    cash,
+    unverifiedReviews,
+    unverifiedReviewHistory,
+    timeReviews,
+    timeReviewHistory,
+    setTimeReviews,
+    setTimeReviewHistory,
+    pendingCashReviews,
+    cashReviewHistory,
+    refundReviews,
+    refundReviewHistory,
+    setRefundReviews,
+    setRefundReviewHistory,
+  } = sales;
+  const { show, visible } = reviewVisibility(sales, ctx.localPerson?.permissions);
+  if (!ctx.isOnline || !visible) return null;
+  return (
+    <section className="business-card">
+      <h2>Por revisar</h2>
+      {show.unverified && (
+        <UnverifiedReviews
+          ctx={ctx}
+          unverifiedReviews={unverifiedReviews}
+          unverifiedReviewHistory={unverifiedReviewHistory}
+        />
+      )}
+      {show.time && (
+        <TimeReviews
+          ctx={ctx}
+          timeReviews={timeReviews}
+          timeReviewHistory={timeReviewHistory}
+          hasCash={Boolean(cash)}
+          onReviewed={(queue, history) => {
+            setTimeReviews(queue);
+            setTimeReviewHistory(history);
+          }}
+        />
+      )}
+      {show.pendingCash && <CashReviews ctx={ctx} pendingCashReviews={pendingCashReviews} />}
+      {show.cashHistory && <CashReviewHistory ctx={ctx} cashReviewHistory={cashReviewHistory} />}
+      {show.refund && (
+        <RefundReviews
+          ctx={ctx}
+          refundReviews={refundReviews}
+          refundReviewHistory={refundReviewHistory}
+          onReviewed={(queue, history) => {
+            setRefundReviews(queue);
+            setRefundReviewHistory(history);
+          }}
+        />
+      )}
     </section>
   );
 }
