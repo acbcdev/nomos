@@ -58,8 +58,8 @@ for (const firstReconnectOrder of ["A→B", "B→A"] as const)
         await page.getByLabel("Nombre del ingrediente").fill("Harina");
         await page.getByRole("button", { name: "Añadir a Inventario" }).click();
         await expect(page.getByText("Harina", { exact: true })).toBeVisible();
-        await page.goto("/turno");
-      } else await page.goto("/turno");
+        await page.goto("/configuracion#dispositivos");
+      } else await page.goto("/configuracion#dispositivos");
       await expect(page.getByLabel("Nombre de este celular")).toBeVisible();
       await page.getByLabel("Nombre de este celular").fill(name);
       await page.getByRole("button", { name: "Preparar turno en este celular" }).click();

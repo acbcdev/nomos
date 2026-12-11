@@ -27,7 +27,7 @@ test("links and consumes a saved recipe after Notes is disabled", async ({ page 
   await expect(
     page.getByText("Producto guardado. Su precio queda visible en el catálogo."),
   ).toBeVisible();
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de cocina");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   const setupPin = page.getByLabel(`PIN local de ${email}`);

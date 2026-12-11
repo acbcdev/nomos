@@ -47,7 +47,7 @@ test("reconciles two offline payments against one shared account", async ({
   await firstPage.getByLabel("Precio de venta (USD)").fill("1.00");
   await firstPage.getByLabel("Cómo se vende").selectOption("quantity");
   await firstPage.getByRole("button", { name: "Guardar producto" }).click();
-  await firstPage.goto("/turno");
+  await firstPage.goto("/configuracion#dispositivos");
   await firstPage.getByLabel("Nombre de este celular").fill("Simulador A");
   await firstPage.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await expect(
@@ -57,7 +57,7 @@ test("reconciles two offline payments against one shared account", async ({
 
   const second = await browser.newContext(device);
   const secondPage = await second.newPage();
-  await secondPage.goto("/turno");
+  await secondPage.goto("/configuracion#dispositivos");
   await secondPage.getByLabel("Correo").fill(email);
   await secondPage.getByLabel("Contraseña").fill(password);
   await secondPage.getByRole("button", { name: "Iniciar sesión" }).click();

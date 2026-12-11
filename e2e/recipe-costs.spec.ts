@@ -24,12 +24,14 @@ test("estimates recipe cost from the latest explicit compatible purchase", async
   await expect(inventory).toBeChecked();
   await page.getByLabel("Consultar costos").check();
   await expect(page.getByLabel("Consultar costos")).toBeChecked();
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de costos");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await page.getByLabel(`PIN local de ${email}`).fill("042681");
   await page.getByRole("button", { name: "Guardar PIN" }).click();
-  await expect(page.getByRole("status")).toContainText("PIN guardado solo en este celular");
+  await expect(
+    page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
+  ).toContainText("PIN guardado solo en este celular");
   await page.getByLabel("Entrar con PIN en este celular").fill("042681");
   await page.getByRole("button", { name: "Iniciar sesión local" }).click();
   await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible();

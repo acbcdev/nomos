@@ -25,7 +25,7 @@ test("prepares and delivers partial quantities online and offline", async ({ pag
   await page.getByLabel("Cómo se vende").selectOption("quantity");
   await page.getByRole("button", { name: "Guardar producto" }).click();
 
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de preparación");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   const setupPin = page.getByLabel(`PIN local de ${email}`);
@@ -140,7 +140,7 @@ test("sells takeout without a preparation queue when tracking is disabled", asyn
   await page.getByLabel("Cómo se vende").selectOption("quantity");
   await page.getByRole("button", { name: "Guardar producto" }).click();
 
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador sin seguimiento");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   const setupPin = page.getByLabel(`PIN local de ${email}`);

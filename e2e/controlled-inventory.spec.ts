@@ -23,7 +23,7 @@ test("controls finished product stock through a simulated device shift", async (
   await page.getByLabel("Precio de venta (USD)").fill("1.25");
   await page.getByLabel("Cómo se vende").selectOption("quantity");
   await page.getByRole("button", { name: "Guardar producto" }).click();
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de mostrador");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await page.getByLabel(`PIN local de ${email}`).fill("042681");

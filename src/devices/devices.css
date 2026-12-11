@@ -1,30 +1,10 @@
-.device-shell {
-  --border: #d0d1c7;
-}
-.device-main {
-  max-width: 1040px !important;
-  padding: 12px 0 56px;
-}
-.device-main .business-card {
-  margin-top: 16px;
-}
-.device-main .business-card [data-slot="field-group"] {
+.device-settings {
   display: grid;
   gap: 16px;
+  scroll-margin-top: 100px;
 }
-.device-main .business-card [data-slot="field"] {
-  gap: 7px;
-}
-.device-main .business-card h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: clamp(22px, 3vw, 28px);
-  letter-spacing: -0.8px;
-}
-.device-main .business-card h2 svg {
-  width: 23px;
-  height: 23px;
+.device-settings .business-card [data-slot="field-group"] {
+  gap: 16px;
 }
 .device-users {
   min-width: 0;
@@ -62,7 +42,7 @@
   font-size: 11px;
   overflow-wrap: anywhere;
 }
-.device-main .business-card .small-note {
+.device-settings .business-card .small-note {
   margin: 12px 0;
 }
 .pin-row {
@@ -133,10 +113,14 @@
 }
 .device-footnote {
   padding: 14px 0;
-  color: #adb5ae;
+  color: var(--muted-foreground);
   font-size: 12px;
 }
 @media (max-width: 700px) {
+  .local-login {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   .pin-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

@@ -36,12 +36,14 @@ test("switching local people preserves each person on offline operations", async
     await teammateCard.getByLabel("Operar Pedidos").check();
     await expect(page.getByRole("status")).toContainText("Permiso actualizado");
 
-    await page.goto("/turno");
+    await page.goto("/configuracion#dispositivos");
     await expect(page.getByRole("checkbox", { name: new RegExp(teammateEmail) })).toBeVisible();
     await page.getByRole("checkbox", { name: new RegExp(teammateEmail) }).check();
     await page.getByLabel("Nombre de este celular").fill("Simulador de cambio de persona");
     await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
-    await expect(page.getByRole("status")).toContainText("Turno preparado");
+    await expect(
+      page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
+    ).toContainText("Turno preparado");
 
     for (const email of [ownerEmail, teammateEmail]) {
       const pinRow = page.locator(".pin-row").filter({ hasText: email });
@@ -49,7 +51,9 @@ test("switching local people preserves each person on offline operations", async
         .getByLabel(`PIN local de ${email}`)
         .fill(email === ownerEmail ? "042681" : "135790");
       await pinRow.getByRole("button", { name: "Guardar PIN" }).click();
-      await expect(page.getByRole("status")).toContainText("PIN guardado solo en este celular");
+      await expect(
+        page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
+      ).toContainText("PIN guardado solo en este celular");
     }
 
     await page.getByLabel("Entrar con PIN en este celular").fill("042681");
@@ -62,7 +66,7 @@ test("switching local people preserves each person on offline operations", async
     await expect(page.getByText("Pendiente de la primera persona")).toBeVisible();
 
     await ownerContext.setOffline(false);
-    await page.goto("/turno");
+    await page.goto("/configuracion#dispositivos");
     await page.getByRole("button", { name: "Cambiar persona" }).click();
     await page.getByLabel("Entrar con PIN en este celular").fill("135790");
     await page.getByRole("button", { name: "Iniciar sesión local" }).click();

@@ -53,7 +53,13 @@ const links: {
     label: "Configuración",
     href: "/configuracion",
     module: null,
-    permissions: ["business.configure", "team.manage", "catalog.manage"],
+    permissions: [
+      "business.configure",
+      "team.manage",
+      "catalog.manage",
+      "devices.authorize",
+      "devices.revoke",
+    ],
   },
 ];
 

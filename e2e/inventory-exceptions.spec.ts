@@ -25,7 +25,7 @@ test("records authorized inventory differences and a physical return through a s
   await page.getByRole("button", { name: "Guardar producto" }).click();
   await page.getByRole("checkbox", { name: "Registrar mermas y devoluciones físicas" }).check();
   await expect(page.getByText("Permiso actualizado.")).toBeVisible();
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await page.getByLabel("Nombre de este celular").fill("Simulador de mostrador");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await page.getByLabel(`PIN local de ${email}`).fill("042681");

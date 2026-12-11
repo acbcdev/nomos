@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, Check, CircleAlert, PackagePlus, Save, Users } from "lucide-react";
+import { Check, CircleAlert, PackagePlus, Save, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { DeviceSettings } from "@/devices/DeviceSettings";
 import { inventoryStorage } from "@/inventory/storage";
-import { BusinessNavigation } from "./BusinessNavigation";
+import { BusinessFrame } from "./BusinessFrame";
 import { currencyScale, formatMinorUnits, parseMinorUnits } from "./money";
 import "./business.css";
 
@@ -230,6 +231,15 @@ export function BusinessSetup() {
       alive = false;
     };
   }, [session, notice]);
+
+  async function refreshPendingDevices() {
+    if (!client || !business || !canConfigure) return;
+    const { data, error: syncError } = await client.rpc("list_business_device_sync_status", {
+      p_business_id: business.id,
+    });
+    if (syncError) setError(syncError.message);
+    else setPendingDevices(data);
+  }
 
   async function authenticate(create: boolean, event?: FormEvent) {
     event?.preventDefault();
@@ -451,25 +461,12 @@ export function BusinessSetup() {
       </main>
     );
 
-  return (
+  const content = (
     <div className="nomos-shell business-shell" data-accent={business?.accent ?? "menta"}>
-      <header className="brand-bar">
-        <a href="/" className="business-brand">
-          <ArrowLeft aria-hidden="true" /> Nomos
-        </a>
-        <Badge variant="outline">Configuración del negocio</Badge>
-      </header>
-      {business && (
-        <BusinessNavigation
-          business={business}
-          permissions={myPermissions}
-          active="configuracion"
-        />
-      )}
-      <main className="business-main">
+      <main id="business-content" className="business-main">
         <header className="business-heading">
           <div>
-            <p className="eyebrow">CONFIGURACIÓN / EQUIPO / CATÁLOGO</p>
+            <p className="eyebrow">CONFIGURACIÓN / EQUIPO / DISPOSITIVOS</p>
             <h1>Un negocio, con sus reglas.</h1>
             <p>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</p>
           </div>
@@ -557,6 +554,7 @@ export function BusinessSetup() {
               {canConfigure && <a href="#business-settings">Negocio</a>}
               {canManageTeam && <a href="#business-team">Equipo</a>}
               {canManageCatalog && <a href="#business-catalog">Catálogo</a>}
+              <a href="#dispositivos">Dispositivos</a>
             </nav>
             {canConfigure && (
               <form
@@ -571,9 +569,6 @@ export function BusinessSetup() {
                     <h2>Identidad y operación</h2>
                   </div>
                   <div>
-                    <a className="turn-link" href="/turno">
-                      Preparar celulares ↗
-                    </a>
                     <Button type="submit" disabled={working}>
                       <Save data-icon="inline-start" aria-hidden="true" />
                       Guardar cambios
@@ -586,7 +581,7 @@ export function BusinessSetup() {
                     <AlertDescription>
                       Los cambios sensibles esperan sincronización.{" "}
                       {pendingDevices.map((item) => item.name).join(", ")}. Para excluir un celular
-                      perdido, decláralo en Preparar celulares.
+                      perdido, decláralo en <a href="#dispositivos">Dispositivos</a>.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1001,17 +996,28 @@ export function BusinessSetup() {
                 </div>
               </section>
             )}
-            {!canConfigure && !canManageTeam && !canManageCatalog && (
-              <section className="business-card">
-                <h2>Acceso de consulta</h2>
-                <p>
-                  No tienes permisos de configuración, equipo ni catálogo. Una persona autorizada
-                  puede asignarlos desde esta pantalla.
-                </p>
-              </section>
-            )}
+            {!canConfigure &&
+              !canManageTeam &&
+              !canManageCatalog &&
+              !myPermissions["devices.authorize"] &&
+              !myPermissions["devices.revoke"] && (
+                <section className="business-card">
+                  <h2>Acceso de consulta</h2>
+                  <p>
+                    No tienes permisos de configuración, equipo ni catálogo. Una persona autorizada
+                    puede asignarlos desde esta pantalla.
+                  </p>
+                </section>
+              )}
           </>
         )}
+        <DeviceSettings
+          client={client}
+          business={business}
+          userId={session?.user.id}
+          permissions={myPermissions}
+          onDevicesChanged={() => void refreshPendingDevices()}
+        />
         {notice && (
           <Alert role="status" data-tone="success">
             <AlertTitle>Guardado</AlertTitle>
@@ -1027,5 +1033,10 @@ export function BusinessSetup() {
         )}
       </main>
     </div>
+  );
+  return (
+    <BusinessFrame business={business} permissions={myPermissions} active="configuracion">
+      {content}
+    </BusinessFrame>
   );
 }

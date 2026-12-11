@@ -24,7 +24,7 @@ for (const scenario of [
     await page.getByRole("button", { name: "Añadir a Inventario" }).click();
     await expect(page.getByText("Harina", { exact: true })).toBeVisible();
 
-    await page.goto("/turno");
+    await page.goto("/configuracion#dispositivos");
     const schedule = await page.evaluate((hours) => {
       const turnEnds = new Date(Date.now() + hours * 60 * 60 * 1000);
       const local = new Date(turnEnds.getTime() - turnEnds.getTimezoneOffset() * 60_000);
@@ -44,7 +44,9 @@ for (const scenario of [
     await expect(page.getByText("Puede operar según permisos")).toBeVisible();
     await page.getByLabel(`PIN local de ${email}`).fill("042681");
     await page.getByRole("button", { name: "Guardar PIN" }).click();
-    await expect(page.getByRole("status")).toContainText("PIN guardado solo en este celular");
+    await expect(
+      page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
+    ).toContainText("PIN guardado solo en este celular");
     await page.getByLabel("Entrar con PIN en este celular").fill("042681");
     await page.getByRole("button", { name: "Iniciar sesión local" }).click();
     await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible();

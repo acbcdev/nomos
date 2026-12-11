@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+
+async function openModuleNavigation(page: Page) {
+  const trigger = page.getByRole("button", { name: "Abrir navegación" });
+  if (await trigger.isVisible()) await trigger.click();
+  return page.getByRole("navigation", { name: "Módulos disponibles" });
+}
+
+async function closeModuleNavigation(page: Page) {
+  if (await page.getByRole("dialog", { name: "Navegación" }).isVisible()) {
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  }
+}
 
 test("configura módulos, identidad y un producto con precio consultable", async ({
   page,
@@ -45,21 +57,27 @@ test("configura módulos, identidad y un producto con precio consultable", async
       "Configuración del negocio guardada. Los celulares deben sincronizar antes de operar con las reglas nuevas.",
     ),
   ).toBeVisible();
-  const moduleNavigation = page.getByRole("navigation", { name: "Módulos disponibles" });
+  const moduleNavigation = await openModuleNavigation(page);
+  await moduleNavigation.getByRole("button", { name: "Operación" }).click();
   await expect(moduleNavigation.getByRole("link", { name: "Pedidos" })).toBeVisible();
   await expect(moduleNavigation.getByRole("link", { name: "Mesas" })).toBeVisible();
   await expect(moduleNavigation.getByRole("link", { name: "Gastos" })).toBeVisible();
   await expect(moduleNavigation.getByRole("link", { name: "Inventario" })).toHaveCount(0);
+  await closeModuleNavigation(page);
   await expect(expenses).toBeChecked();
   await expenses.uncheck();
   await saveConfiguration();
   await expect(page.getByText("Configuración del negocio guardada.")).toBeVisible();
+  await openModuleNavigation(page);
   await expect(moduleNavigation.getByRole("link", { name: "Gastos" })).toHaveCount(0);
+  await closeModuleNavigation(page);
   await expenses.check();
   await expect(expenses).toBeChecked();
   await saveConfiguration();
   await expect(page.getByText("Configuración del negocio guardada.")).toBeVisible();
+  await openModuleNavigation(page);
   await expect(moduleNavigation.getByRole("link", { name: "Gastos" })).toBeVisible();
+  await closeModuleNavigation(page);
 
   await page.getByLabel("Producto").fill("Pan de masa madre");
   await page.getByLabel("Precio de venta (USD)").fill("12.50");
@@ -74,9 +92,13 @@ test("configura módulos, identidad y un producto con precio consultable", async
     fullPage: true,
   });
 
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   await expect(page.getByRole("heading", { name: "Preparar este dispositivo" })).toBeVisible();
-  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await expect(
+    page
+      .getByRole("group", { name: "Personas que podrán iniciar sesión con PIN" })
+      .getByRole("checkbox", { name: new RegExp(account) }),
+  ).toBeChecked();
   await page.getByLabel("Nombre de este celular").fill("Celular de mostrador");
   await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
   await expect(page.getByText("Turno preparado.")).toBeVisible();
@@ -93,7 +115,7 @@ test("configura módulos, identidad y un producto con precio consultable", async
       fullPage: true,
     });
   }
-  await page.goto("/turno");
+  await page.goto("/configuracion#dispositivos");
   const setupPin = page.getByLabel(`PIN local de ${account}`);
   await setupPin.pressSequentially("042681");
   await expect(setupPin).toHaveValue("042681");
@@ -178,22 +200,25 @@ test("configura módulos, identidad y un producto con precio consultable", async
   await expect(page.getByText("Disponible sin conexión")).toBeVisible();
   await page.goto("/ventas");
   await expect(page.getByRole("heading", { name: "Abrir caja del turno" })).toBeVisible();
-  const salesNavigation = page.getByRole("navigation", { name: "Módulos disponibles" });
+  const salesNavigation = await openModuleNavigation(page);
   await expect(salesNavigation.getByRole("link", { name: "Pedidos" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await salesNavigation.getByRole("link", { name: "Mesas" }).click();
   await expect(page).toHaveURL(/#mesas$/);
+  await openModuleNavigation(page);
   await expect(salesNavigation.getByRole("link", { name: "Mesas" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await salesNavigation.getByRole("link", { name: "Pedidos" }).click();
+  await openModuleNavigation(page);
   await expect(salesNavigation.getByRole("link", { name: "Pedidos" })).toHaveAttribute(
     "aria-current",
     "page",
   );
+  await closeModuleNavigation(page);
   await page.getByLabel("Fondo inicial (USD)").fill("10.00");
   const openCashRequest = page
     .waitForRequest((request) => request.url().includes("/rpc/open_business_cash"), {
