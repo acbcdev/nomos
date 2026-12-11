@@ -308,7 +308,7 @@ export function SelectedAccount({
       )}
       {selected && selectedAccount?.status !== "paid" && (
         <AddItemForm
-          key={accountId}
+          key={`add-${accountId}`}
           ctx={ctx}
           product={selected}
           available={selectedCapacity?.available_quantity}
@@ -389,7 +389,7 @@ export function SelectedAccount({
       </div>
       {items.length > 0 && selectedAccount?.status !== "paid" && (
         <PayForm
-          key={accountId}
+          key={`pay-${accountId}`}
           ctx={ctx}
           cashEntryMode={cashEntryMode}
           totalLabel={totalLabel}
