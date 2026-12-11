@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -6,15 +7,33 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { formatMinorUnits } from "@/business/money";
-import { ZERO, type SalesContext } from "./sales-types";
-import type { SalesState } from "./SalesSections";
+import type { PaymentTiming } from "@/business/business-types";
+import {
+  ZERO,
+  type Account,
+  type BusinessTable,
+  type Line,
+  type PaidAccount,
+  type Product,
+  type SalesContext,
+} from "./sales-types";
+import type { SalesSnapshot } from "./storage";
 import { SalesTables } from "./SalesTables";
 import { describeSalesTables } from "./table-views";
 
+type ServiceMode = "counter" | "takeout";
+type LineServiceStatus = "delivered" | "pending";
+type Movement = "prepared" | "delivered";
+
 /** Transfers between accounts, newest first. */
-export function SalesTransfers({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+export function SalesTransfers({
+  ctx,
+  salesCache,
+}: {
+  ctx: SalesContext;
+  salesCache: SalesSnapshot | null;
+}) {
   const { business } = ctx;
-  const { salesCache } = sales;
   return (
     <section className="business-card">
       <h2>Traslados entre cuentas</h2>
@@ -37,25 +56,45 @@ export function SalesTransfers({ ctx, sales }: { ctx: SalesContext; sales: Sales
 }
 
 /** Opens a counter, takeout or table account and lists open and paid accounts. */
-export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+export function OpenSale({
+  ctx,
+  accounts,
+  paidAccounts,
+  tables,
+  salesCache,
+  accountId,
+  selectedTableId,
+  accountNameRequest,
+  onChooseTable,
+  onSelectAccount,
+  onOpenReceipt,
+  onOpenAccount,
+}: {
+  ctx: SalesContext;
+  accounts: Account[];
+  paidAccounts: PaidAccount[];
+  tables: BusinessTable[];
+  salesCache: SalesSnapshot | null;
+  accountId: string;
+  selectedTableId: string;
+  accountNameRequest: { name: string } | null;
+  onChooseTable: (tableId: string) => void;
+  onSelectAccount: (accountId: string) => void;
+  onOpenReceipt: (accountId: string) => Promise<void>;
+  onOpenAccount: (draft: { name: string; serviceMode: ServiceMode }) => Promise<void>;
+}) {
   const { business, working } = ctx;
-  const {
-    accountId,
-    accountName,
-    accounts,
-    createAccount,
-    loadReceipt,
-    paidAccounts,
-    salesCache,
-    selectSalesAccount,
-    selectedTableId,
-    serviceMode,
-    setAccountName,
-    setLineServiceStatus,
-    setSelectedTableId,
-    setServiceMode,
-    tables,
-  } = sales;
+  const [accountName, setAccountName] = useState("Mostrador");
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("counter");
+  const [shownRequest, setShownRequest] = useState(accountNameRequest);
+  if (shownRequest !== accountNameRequest) {
+    setShownRequest(accountNameRequest);
+    if (accountNameRequest) setAccountName(accountNameRequest.name);
+  }
+  function open(event: FormEvent) {
+    event.preventDefault();
+    void onOpenAccount({ name: accountName, serviceMode });
+  }
   return (
     <section className="business-card">
       <div className="business-section-title">
@@ -64,7 +103,7 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
           <h2>Abrir una venta</h2>
         </div>
       </div>
-      <form onSubmit={(event) => void createAccount(event)}>
+      <form onSubmit={open}>
         <FieldGroup>
           <Field>
             <label className="sales-label" htmlFor="account-name">
@@ -85,7 +124,7 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
               <select
                 id="sale-table"
                 value={selectedTableId}
-                onChange={(event) => setSelectedTableId(event.target.value)}
+                onChange={(event) => onChooseTable(event.target.value)}
               >
                 <option value="">Sin mesa</option>
                 {tables.map((table) => (
@@ -101,27 +140,13 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
             <select
               id="service-mode"
               value={serviceMode}
-              onChange={(event) => {
-                const mode = event.target.value as "counter" | "takeout";
-                setServiceMode(mode);
-                setLineServiceStatus(
-                  (mode === "counter"
-                    ? business.counter_payment_timing
-                    : business.takeout_payment_timing) === "before_service"
-                    ? "pending"
-                    : "delivered",
-                );
-              }}
+              onChange={(event) => setServiceMode(event.target.value as ServiceMode)}
             >
               <option value="counter">Mostrador</option>
               <option value="takeout">Para llevar</option>
             </select>
           </Field>
-          <Button
-            type="button"
-            disabled={working}
-            onClick={(event) => void createAccount(event as unknown as FormEvent)}
-          >
+          <Button type="button" disabled={working} onClick={open}>
             <Plus data-icon="inline-start" /> Abrir cuenta
           </Button>
         </FieldGroup>
@@ -138,7 +163,7 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
             <Button
               key={account.id}
               variant={account.id === accountId ? "secondary" : "outline"}
-              onClick={() => selectSalesAccount(account.id)}
+              onClick={() => onSelectAccount(account.id)}
             >
               {account.name}
               {tableName ? ` · ${tableName}` : ""} ·{" "}
@@ -164,7 +189,11 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
         <div className="sales-history">
           <p className="eyebrow">RECIBOS ANTERIORES</p>
           {paidAccounts.map((account) => (
-            <Button key={account.id} variant="outline" onClick={() => void loadReceipt(account.id)}>
+            <Button
+              key={account.id}
+              variant="outline"
+              onClick={() => void onOpenReceipt(account.id)}
+            >
               {account.name}
               {tables.find((table) => table.id === account.table_id)
                 ? ` · ${tables.find((table) => table.id === account.table_id)?.name}`
@@ -178,20 +207,66 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState 
   );
 }
 
-/** Selected account header, product shortcuts and capacity notices. */
-export function AccountProducts({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { business } = ctx;
-  const {
-    accountHasOtherDeviceControlledSales,
-    products,
-    selected,
-    selectedAccount,
-    selectedCapacity,
-    selectedProduct,
-    setSelectedProduct,
-  } = sales;
+/** The open account: products, lines, service, transfers, payment and cancellation. */
+export function SelectedAccount({
+  ctx,
+  products,
+  items,
+  accounts,
+  accountId,
+  selectedAccount,
+  salesCache,
+  accountHasOtherDeviceControlledSales,
+  paymentTiming,
+  cashEntryMode,
+  totalLabel,
+  exactPaymentInput,
+  onAddItem,
+  onMarkService,
+  onMoveItem,
+  onPay,
+  onCancel,
+}: {
+  ctx: SalesContext;
+  products: Product[];
+  items: Line[];
+  accounts: Account[];
+  accountId: string;
+  selectedAccount: Account | undefined;
+  salesCache: SalesSnapshot | null;
+  accountHasOtherDeviceControlledSales: boolean;
+  paymentTiming: PaymentTiming;
+  cashEntryMode: string;
+  totalLabel: string;
+  exactPaymentInput: string;
+  onAddItem: (line: {
+    product: Product;
+    quantity: string;
+    amount: string;
+    lineServiceStatus: LineServiceStatus;
+  }) => Promise<boolean | undefined>;
+  onMarkService: (item: Line, movement: Movement, quantity: string) => Promise<void>;
+  onMoveItem: (item: Line, destinationId: string, quantity: string) => Promise<boolean | undefined>;
+  onPay: (received: string) => Promise<boolean | undefined>;
+  onCancel: (reason: string) => Promise<boolean | undefined>;
+}) {
+  const { business, working } = ctx;
+  const [selectedProduct, setSelectedProduct] = useState("");
+  const [serviceQuantity, setServiceQuantity] = useState("1");
+  const [transferItemId, setTransferItemId] = useState("");
+  const [transferQuantity, setTransferQuantity] = useState("1");
+  const selected = products.find((product) => product.id === selectedProduct);
+  const selectedCapacity = salesCache?.capacities?.find(
+    (capacity) => capacity.product_id === selectedProduct,
+  );
+  const awaitingPayment = paymentTiming === "before_service" && selectedAccount?.status !== "paid";
   return (
-    <>
+    <section
+      id="sales-current-account"
+      className="business-card"
+      tabIndex={-1}
+      aria-labelledby="sales-current-account-title"
+    >
       <div className="business-section-title">
         <div>
           <p className="eyebrow">03 / PRODUCTOS</p>
@@ -231,260 +306,41 @@ export function AccountProducts({ ctx, sales }: { ctx: SalesContext; sales: Sale
           cupos.
         </p>
       )}
-    </>
-  );
-}
-
-/** Adds a product line to the selected account. */
-export function AddItemForm({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { business, working } = ctx;
-  const {
-    addItem,
-    amount,
-    lineServiceStatus,
-    paymentTiming,
-    quantity,
-    selected,
-    selectedAccount,
-    selectedCapacity,
-    setAmount,
-    setLineServiceStatus,
-    setQuantity,
-  } = sales;
-  return (
-    <>
       {selected && selectedAccount?.status !== "paid" && (
-        <form className="sales-add" onSubmit={(event) => void addItem(event)}>
-          <FieldGroup>
-            {selected.sale_mode === "quantity" ? (
-              <Field>
-                <FieldLabel htmlFor="product-quantity">Cantidad de {selected.name}</FieldLabel>
-                <Input
-                  id="product-quantity"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={quantity}
-                  onChange={(event) => setQuantity(event.target.value)}
-                />
-              </Field>
-            ) : (
-              <Field>
-                <FieldLabel htmlFor="product-amount">
-                  Importe de {selected.name} ({business.currency})
-                </FieldLabel>
-                <Input
-                  id="product-amount"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                  placeholder="Ej. 2000"
-                />
-              </Field>
-            )}
-            <Field>
-              <FieldLabel htmlFor="item-service-status">Estado del producto</FieldLabel>
-              <select
-                id="item-service-status"
-                value={lineServiceStatus}
-                onChange={(event) =>
-                  setLineServiceStatus(event.target.value as "delivered" | "pending")
-                }
-              >
-                <option value="delivered" disabled={paymentTiming === "before_service"}>
-                  Ya entregado
-                </option>
-                <option value="pending">Por preparar</option>
-              </select>
-              <p className="small-note">
-                {paymentTiming === "before_service"
-                  ? "Cobra antes de entregar; los productos quedan por preparar."
-                  : "Entrega todos los productos antes de cobrar."}
-              </p>
-            </Field>
-            <Button
-              type="button"
-              disabled={
-                working ||
-                Boolean(selectedCapacity && selectedCapacity.available_quantity < Number(quantity))
-              }
-              onClick={(event) => void addItem(event as unknown as FormEvent)}
-            >
-              Añadir producto
-            </Button>
-          </FieldGroup>
-        </form>
+        <AddItemForm
+          key={accountId}
+          ctx={ctx}
+          product={selected}
+          available={selectedCapacity?.available_quantity}
+          paymentTiming={paymentTiming}
+          initialStatus={
+            selectedAccount?.payment_timing_at_open === "before_service" ? "pending" : "delivered"
+          }
+          onAddItem={onAddItem}
+        />
       )}
-    </>
-  );
-}
-
-/** Moves lines between table accounts. */
-export function TableTransfer({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { working } = ctx;
-  const {
-    accounts,
-    items,
-    moveItem,
-    selectedAccount,
-    setTransferDestinationId,
-    setTransferQuantity,
-    transferDestinationId,
-    transferItemId,
-    transferQuantity,
-  } = sales;
-  return (
-    <>
       {selectedAccount?.status === "open" && selectedAccount.table_id && (
-        <div className="member-card">
-          <h3>Separar productos sin cobrar</h3>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="transfer-destination">Cuenta de destino</FieldLabel>
-              <select
-                id="transfer-destination"
-                value={transferDestinationId}
-                onChange={(event) => setTransferDestinationId(event.target.value)}
-              >
-                <option value="">Selecciona cuenta</option>
-                {accounts
-                  .filter(
-                    (account) =>
-                      account.status !== "paid" &&
-                      account.id !== selectedAccount.id &&
-                      account.table_id === selectedAccount.table_id,
-                  )
-                  .map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            {items.find((item) => item.id === transferItemId)?.sale_mode === "quantity" && (
-              <Field>
-                <FieldLabel htmlFor="transfer-quantity">Cantidad a trasladar</FieldLabel>
-                <Input
-                  id="transfer-quantity"
-                  type="number"
-                  min="1"
-                  max={items.find((item) => item.id === transferItemId)?.quantity ?? 1}
-                  value={transferQuantity}
-                  onChange={(event) => setTransferQuantity(event.target.value)}
-                />
-              </Field>
-            )}
-            <p className="small-note">
-              El importe registrado se reparte entre origen y destino. El último traslado conserva
-              el saldo exacto.
-            </p>
-            <Button
-              type="button"
-              disabled={working || !transferItemId || !transferDestinationId}
-              onClick={() => {
-                const item = items.find((candidate) => candidate.id === transferItemId);
-                if (item) void moveItem(item);
-              }}
-            >
-              Trasladar producto
-            </Button>
-          </FieldGroup>
-        </div>
+        <TableTransfer
+          ctx={ctx}
+          accounts={accounts}
+          items={items}
+          selectedAccount={selectedAccount}
+          transferItemId={transferItemId}
+          transferQuantity={transferQuantity}
+          onQuantityChange={setTransferQuantity}
+          onMoveItem={onMoveItem}
+        />
       )}
-    </>
-  );
-}
-
-/** Marks lines prepared or delivered when service tracking is on. */
-export function ServiceMovements({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { working } = ctx;
-  const {
-    items,
-    markDelivered,
-    markPrepared,
-    paymentTiming,
-    selectedAccount,
-    serviceQuantity,
-    setServiceQuantity,
-  } = sales;
-  return (
-    <>
       {selectedAccount?.service_tracking_at_open && (
-        <div className="member-card">
-          <h3>Preparación de esta cuenta</h3>
-          <p>
-            Marca cantidades listas y registra cada entrega por separado. Sin conexión, los cambios
-            quedan locales hasta sincronizar.
-          </p>
-          <Field>
-            <FieldLabel htmlFor="service-quantity">Cantidad del movimiento</FieldLabel>
-            <Input
-              id="service-quantity"
-              type="number"
-              min="1"
-              step="1"
-              value={serviceQuantity}
-              onChange={(event) => setServiceQuantity(event.target.value)}
-            />
-          </Field>
-          {items.map((item) => {
-            const units = item.quantity ?? 1;
-            const ready = item.ready_quantity ?? 0;
-            const delivered =
-              item.delivered_quantity ?? (item.service_status === "delivered" ? units : 0);
-            const pending = units - ready - delivered;
-            return (
-              <article key={`service-${item.id}`} className="member-card">
-                <strong>{item.product_name}</strong>
-                <p>
-                  Pendientes {Math.max(0, pending)} · Listas {ready} · Entregadas {delivered}
-                  {pending < 0 ? ` · Excedente ${Math.abs(pending)}` : ""}
-                </p>
-                <div className="sales-actions">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={working || pending <= 0}
-                    onClick={() => void markPrepared(item)}
-                  >
-                    Marcar listas
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      working ||
-                      ready < Number(serviceQuantity) ||
-                      (paymentTiming === "before_service" && selectedAccount?.status !== "paid")
-                    }
-                    onClick={() => void markDelivered(item)}
-                  >
-                    Marcar entregadas
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        <ServiceMovements
+          ctx={ctx}
+          items={items}
+          serviceQuantity={serviceQuantity}
+          awaitingPayment={awaitingPayment}
+          onQuantityChange={setServiceQuantity}
+          onMark={(item, movement) => void onMarkService(item, movement, serviceQuantity)}
+        />
       )}
-    </>
-  );
-}
-
-/** Lines and total of the selected account. */
-export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { business, working } = ctx;
-  const {
-    items,
-    markDelivered,
-    paymentTiming,
-    selectedAccount,
-    setTransferItemId,
-    setTransferQuantity,
-    totalLabel,
-  } = sales;
-  return (
-    <>
       <Separator />
       <ul className="sales-lines">
         {items.map((item) => (
@@ -505,11 +361,8 @@ export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: SalesSt
               <Button
                 size="sm"
                 variant="outline"
-                disabled={
-                  working ||
-                  (paymentTiming === "before_service" && selectedAccount?.status !== "paid")
-                }
-                onClick={() => void markDelivered(item)}
+                disabled={working || awaitingPayment}
+                onClick={() => void onMarkService(item, "delivered", serviceQuantity)}
               >
                 Marcar entregado
               </Button>
@@ -534,121 +387,385 @@ export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: SalesSt
         <span>Total</span>
         <strong>{totalLabel}</strong>
       </div>
-    </>
+      {items.length > 0 && selectedAccount?.status !== "paid" && (
+        <PayForm
+          key={accountId}
+          ctx={ctx}
+          cashEntryMode={cashEntryMode}
+          totalLabel={totalLabel}
+          exactPaymentInput={exactPaymentInput}
+          onPay={onPay}
+        />
+      )}
+      {items.length === 0 && <CancelEmptyAccount ctx={ctx} onCancel={onCancel} />}
+    </section>
+  );
+}
+
+/** Adds a product line to the selected account. */
+function AddItemForm({
+  ctx,
+  product,
+  available,
+  paymentTiming,
+  initialStatus,
+  onAddItem,
+}: {
+  ctx: SalesContext;
+  product: Product;
+  available: number | undefined;
+  paymentTiming: PaymentTiming;
+  initialStatus: LineServiceStatus;
+  onAddItem: (line: {
+    product: Product;
+    quantity: string;
+    amount: string;
+    lineServiceStatus: LineServiceStatus;
+  }) => Promise<boolean | undefined>;
+}) {
+  const { business, working } = ctx;
+  const [quantity, setQuantity] = useState("1");
+  const [amount, setAmount] = useState("");
+  const [lineServiceStatus, setLineServiceStatus] = useState(initialStatus);
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (await onAddItem({ product, quantity, amount, lineServiceStatus })) {
+      setAmount("");
+      setQuantity("1");
+    }
+  }
+  return (
+    <form className="sales-add" onSubmit={(event) => void add(event)}>
+      <FieldGroup>
+        {product.sale_mode === "quantity" ? (
+          <Field>
+            <FieldLabel htmlFor="product-quantity">Cantidad de {product.name}</FieldLabel>
+            <Input
+              id="product-quantity"
+              type="number"
+              min="1"
+              step="1"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+            />
+          </Field>
+        ) : (
+          <Field>
+            <FieldLabel htmlFor="product-amount">
+              Importe de {product.name} ({business.currency})
+            </FieldLabel>
+            <Input
+              id="product-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="Ej. 2000"
+            />
+          </Field>
+        )}
+        <Field>
+          <FieldLabel htmlFor="item-service-status">Estado del producto</FieldLabel>
+          <select
+            id="item-service-status"
+            value={lineServiceStatus}
+            onChange={(event) => setLineServiceStatus(event.target.value as LineServiceStatus)}
+          >
+            <option value="delivered" disabled={paymentTiming === "before_service"}>
+              Ya entregado
+            </option>
+            <option value="pending">Por preparar</option>
+          </select>
+          <p className="small-note">
+            {paymentTiming === "before_service"
+              ? "Cobra antes de entregar; los productos quedan por preparar."
+              : "Entrega todos los productos antes de cobrar."}
+          </p>
+        </Field>
+        <Button
+          type="button"
+          disabled={working || (available !== undefined && available < Number(quantity))}
+          onClick={(event) => void add(event)}
+        >
+          Añadir producto
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+/** Moves lines between accounts of the same table. */
+function TableTransfer({
+  ctx,
+  accounts,
+  items,
+  selectedAccount,
+  transferItemId,
+  transferQuantity,
+  onQuantityChange,
+  onMoveItem,
+}: {
+  ctx: SalesContext;
+  accounts: Account[];
+  items: Line[];
+  selectedAccount: Account;
+  transferItemId: string;
+  transferQuantity: string;
+  onQuantityChange: (quantity: string) => void;
+  onMoveItem: (item: Line, destinationId: string, quantity: string) => Promise<boolean | undefined>;
+}) {
+  const { working } = ctx;
+  const [destinationId, setDestinationId] = useState("");
+  const transferItem = items.find((item) => item.id === transferItemId);
+  async function move() {
+    if (transferItem && (await onMoveItem(transferItem, destinationId, transferQuantity)))
+      setDestinationId("");
+  }
+  return (
+    <div className="member-card">
+      <h3>Separar productos sin cobrar</h3>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="transfer-destination">Cuenta de destino</FieldLabel>
+          <select
+            id="transfer-destination"
+            value={destinationId}
+            onChange={(event) => setDestinationId(event.target.value)}
+          >
+            <option value="">Selecciona cuenta</option>
+            {accounts
+              .filter(
+                (account) =>
+                  account.status !== "paid" &&
+                  account.id !== selectedAccount.id &&
+                  account.table_id === selectedAccount.table_id,
+              )
+              .map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+          </select>
+        </Field>
+        {transferItem?.sale_mode === "quantity" && (
+          <Field>
+            <FieldLabel htmlFor="transfer-quantity">Cantidad a trasladar</FieldLabel>
+            <Input
+              id="transfer-quantity"
+              type="number"
+              min="1"
+              max={transferItem.quantity ?? 1}
+              value={transferQuantity}
+              onChange={(event) => onQuantityChange(event.target.value)}
+            />
+          </Field>
+        )}
+        <p className="small-note">
+          El importe registrado se reparte entre origen y destino. El último traslado conserva el
+          saldo exacto.
+        </p>
+        <Button
+          type="button"
+          disabled={working || !transferItemId || !destinationId}
+          onClick={() => void move()}
+        >
+          Trasladar producto
+        </Button>
+      </FieldGroup>
+    </div>
+  );
+}
+
+/** Marks lines prepared or delivered when service tracking is on. */
+function ServiceMovements({
+  ctx,
+  items,
+  serviceQuantity,
+  awaitingPayment,
+  onQuantityChange,
+  onMark,
+}: {
+  ctx: SalesContext;
+  items: Line[];
+  serviceQuantity: string;
+  awaitingPayment: boolean;
+  onQuantityChange: (quantity: string) => void;
+  onMark: (item: Line, movement: Movement) => void;
+}) {
+  const { working } = ctx;
+  return (
+    <div className="member-card">
+      <h3>Preparación de esta cuenta</h3>
+      <p>
+        Marca cantidades listas y registra cada entrega por separado. Sin conexión, los cambios
+        quedan locales hasta sincronizar.
+      </p>
+      <Field>
+        <FieldLabel htmlFor="service-quantity">Cantidad del movimiento</FieldLabel>
+        <Input
+          id="service-quantity"
+          type="number"
+          min="1"
+          step="1"
+          value={serviceQuantity}
+          onChange={(event) => onQuantityChange(event.target.value)}
+        />
+      </Field>
+      {items.map((item) => {
+        const units = item.quantity ?? 1;
+        const ready = item.ready_quantity ?? 0;
+        const delivered =
+          item.delivered_quantity ?? (item.service_status === "delivered" ? units : 0);
+        const pending = units - ready - delivered;
+        return (
+          <article key={`service-${item.id}`} className="member-card">
+            <strong>{item.product_name}</strong>
+            <p>
+              Pendientes {Math.max(0, pending)} · Listas {ready} · Entregadas {delivered}
+              {pending < 0 ? ` · Excedente ${Math.abs(pending)}` : ""}
+            </p>
+            <div className="sales-actions">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={working || pending <= 0}
+                onClick={() => onMark(item, "prepared")}
+              >
+                Marcar listas
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={working || ready < Number(serviceQuantity) || awaitingPayment}
+                onClick={() => onMark(item, "delivered")}
+              >
+                Marcar entregadas
+              </Button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
 /** Collects payment for the selected account. */
-export function PayForm({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+function PayForm({
+  ctx,
+  cashEntryMode,
+  totalLabel,
+  exactPaymentInput,
+  onPay,
+}: {
+  ctx: SalesContext;
+  cashEntryMode: string;
+  totalLabel: string;
+  exactPaymentInput: string;
+  onPay: (received: string) => Promise<boolean | undefined>;
+}) {
   const { business, working } = ctx;
-  const {
-    cashEntryMode,
-    exactPaymentInput,
-    items,
-    pay,
-    received,
-    selectedAccount,
-    setReceived,
-    totalLabel,
-  } = sales;
+  const [received, setReceived] = useState("");
+  async function pay(event: FormEvent) {
+    event.preventDefault();
+    if (await onPay(received)) setReceived("");
+  }
   return (
-    <>
-      {items.length > 0 && selectedAccount?.status !== "paid" && (
-        <form className="sales-pay" onSubmit={(event) => void pay(event)}>
-          <FieldGroup>
-            {cashEntryMode === "exact" ? (
-              <p className="small-note">
-                Cobro rápido configurado: recibe exactamente {totalLabel}.
-              </p>
-            ) : (
-              <Field>
-                <FieldLabel htmlFor="cash-received">
-                  Efectivo recibido ({business.currency})
-                </FieldLabel>
-                <Input
-                  id="cash-received"
-                  inputMode="decimal"
-                  value={received}
-                  onChange={(event) => setReceived(event.target.value)}
-                  placeholder={totalLabel}
-                  required
-                />
-              </Field>
-            )}
-            <div className="sales-actions">
-              {cashEntryMode === "received" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setReceived(exactPaymentInput)}
-                >
-                  Efectivo exacto · {totalLabel}
-                </Button>
-              )}
-              <Button
-                type="button"
-                disabled={working}
-                onClick={(event) => void pay(event as unknown as FormEvent)}
-              >
-                Cobrar cuenta completa
-              </Button>
-            </div>
-          </FieldGroup>
-        </form>
-      )}
-    </>
+    <form className="sales-pay" onSubmit={(event) => void pay(event)}>
+      <FieldGroup>
+        {cashEntryMode === "exact" ? (
+          <p className="small-note">Cobro rápido configurado: recibe exactamente {totalLabel}.</p>
+        ) : (
+          <Field>
+            <FieldLabel htmlFor="cash-received">Efectivo recibido ({business.currency})</FieldLabel>
+            <Input
+              id="cash-received"
+              inputMode="decimal"
+              value={received}
+              onChange={(event) => setReceived(event.target.value)}
+              placeholder={totalLabel}
+              required
+            />
+          </Field>
+        )}
+        <div className="sales-actions">
+          {cashEntryMode === "received" && (
+            <Button type="button" variant="outline" onClick={() => setReceived(exactPaymentInput)}>
+              Efectivo exacto · {totalLabel}
+            </Button>
+          )}
+          <Button type="button" disabled={working} onClick={(event) => void pay(event)}>
+            Cobrar cuenta completa
+          </Button>
+        </div>
+      </FieldGroup>
+    </form>
   );
 }
 
 /** Cancels an account that has no lines. */
-export function CancelEmptyAccount({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+function CancelEmptyAccount({
+  ctx,
+  onCancel,
+}: {
+  ctx: SalesContext;
+  onCancel: (reason: string) => Promise<boolean | undefined>;
+}) {
   const { working } = ctx;
-  const { cancelEmptyAccount, cancelReason, items, setCancelReason } = sales;
+  const [reason, setReason] = useState("");
+  async function cancel() {
+    if (await onCancel(reason)) setReason("");
+  }
   return (
-    <>
-      {items.length === 0 && (
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="cancel-reason">Motivo de cancelación sin cobro</FieldLabel>
-            <Input
-              id="cancel-reason"
-              value={cancelReason}
-              onChange={(event) => setCancelReason(event.target.value)}
-              maxLength={500}
-            />
-          </Field>
-          <Button
-            variant="outline"
-            disabled={working || !cancelReason.trim()}
-            onClick={() => void cancelEmptyAccount()}
-          >
-            Cancelar cuenta sin cobro
-          </Button>
-        </FieldGroup>
-      )}
-    </>
+    <FieldGroup>
+      <Field>
+        <FieldLabel htmlFor="cancel-reason">Motivo de cancelación sin cobro</FieldLabel>
+        <Input
+          id="cancel-reason"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          maxLength={500}
+        />
+      </Field>
+      <Button variant="outline" disabled={working || !reason.trim()} onClick={() => void cancel()}>
+        Cancelar cuenta sin cobro
+      </Button>
+    </FieldGroup>
   );
 }
 
 /** Table map with account shortcuts and the new-table form. */
-export function SalesTablesSection({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+export function SalesTablesSection({
+  ctx,
+  tables,
+  accounts,
+  salesCache,
+  accountId,
+  preferredTableId,
+  canOpenAccount,
+  pedidosEnabled,
+  onOpenAccount,
+  onSelectAccount,
+  onReleaseTable,
+  onCreateTable,
+}: {
+  ctx: SalesContext;
+  tables: BusinessTable[];
+  accounts: Account[];
+  salesCache: SalesSnapshot | null;
+  accountId: string;
+  preferredTableId: string;
+  canOpenAccount: boolean;
+  pedidosEnabled: boolean;
+  onOpenAccount: (tableId: string) => void;
+  onSelectAccount: (accountId: string) => void;
+  onReleaseTable: (table: BusinessTable) => Promise<void>;
+  onCreateTable: (name: string) => Promise<boolean | undefined>;
+}) {
   const { business, isOnline, working } = ctx;
-  const {
-    tables,
-    accounts,
-    salesCache,
-    accountId,
-    selectedAccount,
-    selectedTableId,
-    cash,
-    pedidosEnabled,
-    startTableAccount,
-    attendTableAccount,
-    releaseTable,
-    createTable,
-    tableName,
-    setTableName,
-  } = sales;
+  const [tableName, setTableName] = useState("");
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    if (await onCreateTable(tableName)) setTableName("");
+  }
   return (
     <SalesTables
       key={business.id}
@@ -657,23 +774,20 @@ export function SalesTablesSection({ ctx, sales }: { ctx: SalesContext; sales: S
         takeout: business.takeout_payment_timing,
       })}
       accountId={accountId}
-      preferredTableId={selectedAccount?.table_id ?? selectedTableId}
+      preferredTableId={preferredTableId}
       isOnline={isOnline}
       working={working}
-      canOpenAccount={Boolean(cash && pedidosEnabled)}
+      canOpenAccount={canOpenAccount}
       accountBlockReason={
         pedidosEnabled
           ? "Abre caja para atender o abrir cuentas."
           : "Pedidos está desactivado. Puedes consultar las mesas."
       }
-      onOpenAccount={startTableAccount}
-      onSelectAccount={attendTableAccount}
-      onReleaseTable={(table) => void releaseTable(table)}
+      onOpenAccount={onOpenAccount}
+      onSelectAccount={onSelectAccount}
+      onReleaseTable={(table) => void onReleaseTable(table)}
       createTableForm={
-        <form
-          className="inline-form tables-create-form"
-          onSubmit={(event) => void createTable(event)}
-        >
+        <form className="inline-form tables-create-form" onSubmit={(event) => void create(event)}>
           <Field>
             <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
             <Input

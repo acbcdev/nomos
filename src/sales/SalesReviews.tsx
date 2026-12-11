@@ -13,13 +13,13 @@ import {
   type PendingCashReview,
   type RefundReview,
   type RefundReviewHistory,
+  type ReviewQueues,
   type SalesContext,
   type TimeReview,
   type TimeReviewHistory,
   type UnverifiedOperationReview,
   type UnverifiedOperationHistory,
 } from "./sales-types";
-import type { SalesState } from "./SalesSections";
 
 export function UnverifiedReviews({
   ctx,
@@ -843,40 +843,47 @@ export function PaymentConflicts({
 }
 
 /** Which review queues this person sees; the card shows when any applies and the device is online. */
-function reviewVisibility(sales: SalesState, permissions: Record<string, boolean> | undefined) {
+function reviewVisibility(queues: ReviewQueues, permissions: Record<string, boolean> | undefined) {
   const review = Boolean(permissions?.["operations.review"]);
   const cashOpen = Boolean(permissions?.["cash.open"]);
-  const pending = sales.pendingCashReviews.length > 0;
+  const pending = queues.pendingCashReviews.length > 0;
   const show = {
     unverified:
-      review && (sales.unverifiedReviews.length > 0 || sales.unverifiedReviewHistory.length > 0),
-    time: review && (sales.timeReviews.length > 0 || sales.timeReviewHistory.length > 0),
+      review && (queues.unverifiedReviews.length > 0 || queues.unverifiedReviewHistory.length > 0),
+    time: review && (queues.timeReviews.length > 0 || queues.timeReviewHistory.length > 0),
     pendingCash: (cashOpen || review) && pending,
-    cashHistory: review && sales.cashReviewHistory.length > 0,
-    refund: review && (sales.refundReviews.length > 0 || sales.refundReviewHistory.length > 0),
+    cashHistory: review && queues.cashReviewHistory.length > 0,
+    refund: review && (queues.refundReviews.length > 0 || queues.refundReviewHistory.length > 0),
   };
   const visible =
     show.unverified || show.time || show.cashHistory || show.refund || (cashOpen && pending);
   return { show, visible };
 }
 
-export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
+export function SalesReviews({
+  ctx,
+  queues,
+  hasCash,
+  onTimeReviewed,
+  onRefundReviewed,
+}: {
+  ctx: SalesContext;
+  queues: ReviewQueues;
+  hasCash: boolean;
+  onTimeReviewed: (queue: TimeReview[], history: TimeReviewHistory[]) => void;
+  onRefundReviewed: (queue: RefundReview[], history: RefundReviewHistory[]) => void;
+}) {
   const {
-    cash,
     unverifiedReviews,
     unverifiedReviewHistory,
     timeReviews,
     timeReviewHistory,
-    setTimeReviews,
-    setTimeReviewHistory,
     pendingCashReviews,
     cashReviewHistory,
     refundReviews,
     refundReviewHistory,
-    setRefundReviews,
-    setRefundReviewHistory,
-  } = sales;
-  const { show, visible } = reviewVisibility(sales, ctx.localPerson?.permissions);
+  } = queues;
+  const { show, visible } = reviewVisibility(queues, ctx.localPerson?.permissions);
   if (!ctx.isOnline || !visible) return null;
   return (
     <section className="business-card">
@@ -893,11 +900,8 @@ export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: SalesSt
           ctx={ctx}
           timeReviews={timeReviews}
           timeReviewHistory={timeReviewHistory}
-          hasCash={Boolean(cash)}
-          onReviewed={(queue, history) => {
-            setTimeReviews(queue);
-            setTimeReviewHistory(history);
-          }}
+          hasCash={hasCash}
+          onReviewed={onTimeReviewed}
         />
       )}
       {show.pendingCash && <CashReviews ctx={ctx} pendingCashReviews={pendingCashReviews} />}
@@ -907,10 +911,7 @@ export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: SalesSt
           ctx={ctx}
           refundReviews={refundReviews}
           refundReviewHistory={refundReviewHistory}
-          onReviewed={(queue, history) => {
-            setRefundReviews(queue);
-            setRefundReviewHistory(history);
-          }}
+          onReviewed={onRefundReviewed}
         />
       )}
     </section>

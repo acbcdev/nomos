@@ -336,3 +336,15 @@ export type SalesContext = {
   recountPendingSales: () => Promise<void>;
   markReviewQueueChanged: () => void;
 };
+
+/** Review queues and histories shown under "Por revisar". */
+export type ReviewQueues = {
+  unverifiedReviews: UnverifiedOperationReview[];
+  unverifiedReviewHistory: UnverifiedOperationHistory[];
+  timeReviews: TimeReview[];
+  timeReviewHistory: TimeReviewHistory[];
+  pendingCashReviews: PendingCashReview[];
+  cashReviewHistory: CashReviewHistory[];
+  refundReviews: RefundReview[];
+  refundReviewHistory: RefundReviewHistory[];
+};

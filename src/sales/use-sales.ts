@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Session } from "@supabase/supabase-js";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
@@ -38,6 +37,8 @@ import {
   type UnverifiedOperationReview,
   type UnverifiedOperationHistory,
   type Receipt,
+  type ReviewQueues,
+  type SalesContext,
   getDeviceId,
   errorOf,
   minorUnitsInput,
@@ -50,6 +51,18 @@ import { useOnline } from "@/lib/use-online";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const client = url && key ? createBackendClient(url, key) : null;
+
+/** Cash entry and payment timing frozen on the account, falling back to the business settings. */
+function accountRules(account: Account | undefined, business: Business | null) {
+  const serviceTiming =
+    (account?.service_mode ?? "counter") === "counter"
+      ? business?.counter_payment_timing
+      : business?.takeout_payment_timing;
+  return {
+    cashEntryMode: account?.cash_entry_mode_at_open ?? business?.cash_entry_mode ?? "received",
+    paymentTiming: account?.payment_timing_at_open ?? serviceTiming ?? "before_service",
+  };
+}
 
 /** Shared Sales state: loading, offline cache, sync and the actions that change accounts. */
 export function useSales() {
@@ -89,21 +102,9 @@ export function useSales() {
   useEffect(() => {
     accountIdRef.current = accountId;
   }, [accountId]);
-  const [accountName, setAccountName] = useState("Mostrador");
-  const [tableName, setTableName] = useState("");
   const [selectedTableId, setSelectedTableId] = useState("");
-  const [transferDestinationId, setTransferDestinationId] = useState("");
-  const [transferItemId, setTransferItemId] = useState("");
-  const [transferQuantity, setTransferQuantity] = useState("1");
-  const [serviceMode, setServiceMode] = useState<"counter" | "takeout">("counter");
-  const [lineServiceStatus, setLineServiceStatus] = useState<"delivered" | "pending">("delivered");
-  const [cancelReason, setCancelReason] = useState("");
-  const [linkedFrom, setLinkedFrom] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [serviceQuantity, setServiceQuantity] = useState("1");
-  const [amount, setAmount] = useState("");
-  const [received, setReceived] = useState("");
+  const linkedFrom = useRef<string | null>(null);
+  const [accountNameRequest, setAccountNameRequest] = useState<{ name: string } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [receiptAccountId, setReceiptAccountId] = useState("");
   const [error, setError] = useState("");
@@ -119,10 +120,6 @@ export function useSales() {
     return () => window.removeEventListener("hashchange", updateActiveLink);
   }, []);
   const actorId = authorization ? getLocalActiveUser(authorization.businessId) : null;
-  const selected = products.find((product) => product.id === selectedProduct);
-  const selectedCapacity = salesCache?.capacities?.find(
-    (capacity) => capacity.product_id === selectedProduct,
-  );
   const accountHasOtherDeviceControlledSales = items.some(
     (item) =>
       item.created_device_id &&
@@ -130,14 +127,7 @@ export function useSales() {
       salesCache?.capacities?.some((capacity) => capacity.product_id === item.product_id),
   );
   const selectedAccount = accounts.find((account) => account.id === accountId);
-  const cashEntryMode =
-    selectedAccount?.cash_entry_mode_at_open ?? business?.cash_entry_mode ?? "received";
-  const paymentTiming =
-    selectedAccount?.payment_timing_at_open ??
-    ((selectedAccount?.service_mode ?? serviceMode) === "counter"
-      ? business?.counter_payment_timing
-      : business?.takeout_payment_timing) ??
-    "before_service";
+  const { cashEntryMode, paymentTiming } = accountRules(selectedAccount, business);
   const localPerson = authorization?.authorizedUsers.find((person) => person.id === actorId);
   const receiptRefundReview = receipt
     ? refundReviewHistory.find((entry) => entry.payment_id === receipt.payment.id)
@@ -697,7 +687,6 @@ export function useSales() {
 
   function selectSalesAccount(id: string) {
     setAccountId(id);
-    setReceived("");
     setReceipt(null);
     setReceiptAccountId("");
   }
@@ -709,16 +698,23 @@ export function useSales() {
 
   function startTableAccount(tableId: string) {
     setSelectedTableId(tableId);
-    setLinkedFrom(null);
+    linkedFrom.current = null;
     document.getElementById("account-name")?.focus();
   }
 
-  async function createAccount(event: FormEvent) {
-    event.preventDefault();
+  async function createAccount({
+    name,
+    serviceMode,
+  }: {
+    name: string;
+    serviceMode: "counter" | "takeout";
+  }) {
     if (!requirePedidosEnabled() || !client || !business || !actorId) return;
-    const inheritedTable = linkedFrom
-      ? paidAccounts.find((account) => account.id === linkedFrom || account.serverId === linkedFrom)
-          ?.table_id
+    const linkedFromId = linkedFrom.current;
+    const inheritedTable = linkedFromId
+      ? paidAccounts.find(
+          (account) => account.id === linkedFromId || account.serverId === linkedFromId,
+        )?.table_id
       : null;
     const tableId = selectedTableId || inheritedTable || null;
     if (!isOnline) {
@@ -733,7 +729,7 @@ export function useSales() {
       const id = crypto.randomUUID();
       const account: Account = {
         id,
-        name: accountName.trim(),
+        name: name.trim(),
         service_mode: serviceMode,
         cash_entry_mode_at_open: business.cash_entry_mode,
         payment_timing_at_open:
@@ -753,7 +749,7 @@ export function useSales() {
           localAccountId: id,
           name: account.name,
           serviceMode,
-          linkedFrom,
+          linkedFrom: linkedFromId,
           tableId,
         });
         if (!operationId) throw new Error("No se pudo guardar la venta en este celular.");
@@ -761,13 +757,9 @@ export function useSales() {
         setAccounts(nextAccounts);
         setAccountId(id);
         setItems([]);
-        setReceived("");
         setReceipt(null);
         setReceiptAccountId("");
-        setLinkedFrom(null);
-        setLineServiceStatus(
-          account.payment_timing_at_open === "before_service" ? "pending" : "delivered",
-        );
+        linkedFrom.current = null;
         await saveSalesCache({
           accounts: nextAccounts,
           tables: tableId
@@ -800,9 +792,9 @@ export function useSales() {
         p_business_id: business.id,
         p_device_id: device,
         p_actor_id: actorId,
-        p_name: accountName.trim(),
+        p_name: name.trim(),
         p_service_mode: serviceMode,
-        p_linked_from: linkedFrom,
+        p_linked_from: linkedFromId,
         p_table_id: tableId,
       });
       if (createError) setError(createError.message);
@@ -815,15 +807,11 @@ export function useSales() {
         setAccounts(nextAccounts);
         setAccountId(data.id);
         setItems([]);
-        setReceived("");
         setReceipt(null);
         setReceiptAccountId("");
-        setLinkedFrom(null);
+        linkedFrom.current = null;
         setSelectedTableId(opened.table_id ?? "");
         setTables(nextTables);
-        setLineServiceStatus(
-          opened.payment_timing_at_open === "before_service" ? "pending" : "delivered",
-        );
         await saveSalesCache({
           accounts: nextAccounts,
           tables: nextTables,
@@ -836,8 +824,8 @@ export function useSales() {
     setWorking(false);
   }
 
-  async function createTable(event: FormEvent) {
-    event.preventDefault();
+  async function createTable(name: string) {
+    let done = false;
     if (!client || !business || !isOnline) {
       setError("Crear una mesa requiere conexión.");
       return;
@@ -847,7 +835,7 @@ export function useSales() {
       setError("");
       const { data, error: createError } = await client.rpc("create_business_table", {
         p_business_id: business.id,
-        p_name: tableName.trim(),
+        p_name: name.trim(),
       });
       if (createError) setError(createError.message);
       else {
@@ -855,13 +843,14 @@ export function useSales() {
         const nextTables = [...tables, created];
         setTables(nextTables);
         setSelectedTableId(created.id);
-        setTableName("");
+        done = true;
         await saveSalesCache({ tables: nextTables });
         setNotice(`${created.name} creada. Puedes abrir varias cuentas en ella.`);
       }
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
+    return done;
   }
 
   async function releaseTable(table: BusinessTable) {
@@ -889,7 +878,8 @@ export function useSales() {
     setWorking(false);
   }
 
-  async function cancelEmptyAccount() {
+  async function cancelEmptyAccount(reason: string) {
+    let done = false;
     if (!requirePedidosEnabled()) return;
     if (!client || !business || !actorId || !accountId) return;
     if (!isOnline) {
@@ -902,14 +892,14 @@ export function useSales() {
       const failure = await attempt(async () => {
         const operationId = await queueSalesOperation("cancel", {
           localAccountId: accountId,
-          reason: cancelReason.trim(),
+          reason: reason.trim(),
         });
         if (!operationId) throw new Error("No se pudo guardar la cancelación en este celular.");
         const nextAccounts = accounts.filter((account) => account.id !== accountId);
         setAccounts(nextAccounts);
         setAccountId("");
         setItems([]);
-        setCancelReason("");
+        done = true;
         await saveSalesCache({ accounts: nextAccounts });
         setNotice("Cancelación sin cobro guardada en este celular. Pendiente de sincronizar.");
       });
@@ -928,23 +918,34 @@ export function useSales() {
         p_device_id: device,
         p_actor_id: actorId,
         p_account_id: accountId,
-        p_reason: cancelReason.trim(),
+        p_reason: reason.trim(),
       });
       if (cancelError) setError(cancelError.message);
       else {
         setAccounts((current) => current.filter((account) => account.id !== accountId));
         setAccountId("");
         setItems([]);
-        setCancelReason("");
+        done = true;
         setNotice("Cuenta cancelada sin cobro. Saldo: 0.");
       }
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
+    return done;
   }
 
-  async function addItem(event: FormEvent) {
-    event.preventDefault();
+  async function addItem({
+    product: selected,
+    quantity,
+    amount,
+    lineServiceStatus,
+  }: {
+    product: Product;
+    quantity: string;
+    amount: string;
+    lineServiceStatus: "delivered" | "pending";
+  }) {
+    let done = false;
     if (
       !requirePedidosEnabled() ||
       !client ||
@@ -1036,8 +1037,7 @@ export function useSales() {
         };
         const nextItems = [...items, item];
         setItems(nextItems);
-        setAmount("");
-        setQuantity("1");
+        done = true;
         const capacities = salesCache?.capacities?.map((entry) =>
           entry.product_id === selected.id
             ? {
@@ -1095,21 +1095,25 @@ export function useSales() {
             capacities: capResult.data as SalesCapacity[],
           });
         }
-        setAmount("");
-        setQuantity("1");
+        done = true;
       }
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
+    return done;
   }
 
-  async function markServiceMovement(item: Line, movement: "prepared" | "delivered") {
+  async function markServiceMovement(
+    item: Line,
+    movement: "prepared" | "delivered",
+    quantity: string,
+  ) {
     if (!requirePedidosEnabled() || !client || !business || !actorId || !selectedAccount) return;
     if (!selectedAccount.service_tracking_at_open && movement === "prepared") {
       setError("Esta cuenta se registró sin seguimiento de preparación.");
       return;
     }
-    const movementQuantity = item.sale_mode === "amount" ? null : Number(serviceQuantity);
+    const movementQuantity = item.sale_mode === "amount" ? null : Number(quantity);
     if (
       item.sale_mode === "quantity" &&
       (!Number.isSafeInteger(movementQuantity) || movementQuantity! < 1)
@@ -1222,14 +1226,8 @@ export function useSales() {
     setWorking(false);
   }
 
-  async function markDelivered(item: Line) {
-    await markServiceMovement(item, "delivered");
-  }
-  async function markPrepared(item: Line) {
-    await markServiceMovement(item, "prepared");
-  }
-
-  async function moveItem(item: Line) {
+  async function moveItem(item: Line, destinationId: string, quantity: string) {
+    let done = false;
     if (
       !requirePedidosEnabled() ||
       !client ||
@@ -1240,8 +1238,7 @@ export function useSales() {
     )
       return;
     const destination = accounts.find(
-      (account) =>
-        account.id === transferDestinationId || account.serverId === transferDestinationId,
+      (account) => account.id === destinationId || account.serverId === destinationId,
     );
     if (
       !destination ||
@@ -1255,7 +1252,7 @@ export function useSales() {
     }
     let quantityToMove: number | null = null;
     if (item.sale_mode === "quantity") {
-      quantityToMove = Number(transferQuantity);
+      quantityToMove = Number(quantity);
       if (!Number.isSafeInteger(quantityToMove) || quantityToMove < 1) {
         setError("Indica una cantidad entera mayor que cero.");
         return;
@@ -1351,7 +1348,7 @@ export function useSales() {
         setNotice(
           `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}. Ambos saldos se conservaron.`,
         );
-        setTransferDestinationId("");
+        done = true;
         return;
       }
       const sourceServerItemId = item.serverId ?? (isOnline ? item.id : "");
@@ -1380,6 +1377,79 @@ export function useSales() {
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
+    return done;
+  }
+
+  const reviewQueues: ReviewQueues = {
+    unverifiedReviews,
+    unverifiedReviewHistory,
+    timeReviews,
+    timeReviewHistory,
+    pendingCashReviews,
+    cashReviewHistory,
+    refundReviews,
+    refundReviewHistory,
+  };
+
+  function showTimeReviews(queue: TimeReview[], history: TimeReviewHistory[]) {
+    setTimeReviews(queue);
+    setTimeReviewHistory(history);
+  }
+
+  function showRefundReviews(queue: RefundReview[], history: RefundReviewHistory[]) {
+    setRefundReviews(queue);
+    setRefundReviewHistory(history);
+  }
+
+  function toggleParticipant(deviceId: string, participates: boolean) {
+    setParticipatingDeviceIds((current) =>
+      participates ? [...current, deviceId] : current.filter((id) => id !== deviceId),
+    );
+  }
+
+  function chooseTable(tableId: string) {
+    setSelectedTableId(tableId);
+  }
+
+  async function perform(task: () => Promise<void>) {
+    setWorking(true);
+    const failure = await attempt(task);
+    if (failure) setError(errorOf(failure.cause));
+    setWorking(false);
+  }
+
+  /** Feedback and sync actions every section shares, once a local person may operate. */
+  const ctx: SalesContext | null =
+    client && business && authorization && actorId
+      ? {
+          client,
+          business,
+          device,
+          actorId,
+          authorization,
+          isOnline,
+          localPerson,
+          decimalSeparator,
+          working,
+          perform,
+          fail: setError,
+          confirm: setNotice,
+          refresh: () => reload(business.id, device, actorId),
+          requirePedidosEnabled,
+          offlineAllowed,
+          countQueuedOperation: () => setPendingSalesCount((count) => count + 1),
+          recountPendingSales: async () =>
+            setPendingSalesCount((await salesStorage.pending(business.id)).length),
+          markReviewQueueChanged: () => setReviewQueueRevision((current) => current + 1),
+        }
+      : null;
+
+  function continueFromReceipt() {
+    if (!receipt) return;
+    linkedFrom.current = receiptAccountId;
+    setSelectedTableId(receipt.account.table_id ?? "");
+    setAccountNameRequest({ name: `${receipt.account.name} · continuación` });
+    setNotice("Escribe y abre la nueva cuenta vinculada al consumo anterior.");
   }
 
   async function loadReceipt(id: string) {
@@ -1412,8 +1482,8 @@ export function useSales() {
     }
   }
 
-  async function pay(event: FormEvent) {
-    event.preventDefault();
+  async function pay(received: string) {
+    let done = false;
     if (!requirePedidosEnabled() || !client || !business || !actorId || !accountId) return;
     if (
       paymentTiming === "after_service" &&
@@ -1481,7 +1551,7 @@ export function useSales() {
           setAccountId("");
           setItems([]);
         }
-        setReceived("");
+        done = true;
         await saveSalesCache({
           accounts: nextAccounts,
           paidAccounts: nextPaid,
@@ -1538,7 +1608,7 @@ export function useSales() {
             setAccountId("");
             setItems([]);
           }
-          setReceived("");
+          done = true;
           await saveSalesCache({
             accounts: nextAccounts,
             paidAccounts: nextPaid,
@@ -1552,43 +1622,40 @@ export function useSales() {
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
+    return done;
   }
 
   return {
     accountHasOtherDeviceControlledSales,
     accountId,
-    accountName,
+    accountNameRequest,
     accountPaymentConflicts,
     accounts,
     activeSalesLink,
     actorId,
     addItem,
-    amount,
     attendTableAccount,
     authorization,
     business,
     cancelEmptyAccount,
-    cancelReason,
     cash,
     cashEntryMode,
-    cashReviewHistory,
     cashSummary,
+    chooseTable,
+    continueFromReceipt,
     createAccount,
     createTable,
-    decimalSeparator,
+    ctx,
     device,
     error,
     exactPaymentInput,
     isOnline,
     items,
-    lineServiceStatus,
     loadReceipt,
     localPerson,
-    markDelivered,
-    markPrepared,
+    markServiceMovement,
     moveItem,
     notice,
-    offlineAllowed,
     openCash,
     paidAccounts,
     participantDevices,
@@ -1596,66 +1663,26 @@ export function useSales() {
     pay,
     paymentTiming,
     pedidosEnabled,
-    pendingCashReviews,
     pendingSalesCount,
     products,
-    quantity,
     receipt,
     receiptAccountId,
     receiptRefundReview,
-    received,
-    refundReviewHistory,
     refundReviews,
     releaseTable,
     reload,
-    requirePedidosEnabled,
+    reviewQueues,
     salesCache,
     selectSalesAccount,
-    selected,
     selectedAccount,
-    selectedCapacity,
-    selectedProduct,
     selectedTableId,
-    serviceMode,
-    serviceQuantity,
     session,
-    setAccountName,
-    setAmount,
-    setCancelReason,
-    setError,
-    setLineServiceStatus,
-    setLinkedFrom,
-    setNotice,
-    setParticipatingDeviceIds,
-    setPendingSalesCount,
-    setQuantity,
-    setReceived,
-    setRefundReviewHistory,
-    setRefundReviews,
-    setReviewQueueRevision,
-    setSelectedProduct,
-    setSelectedTableId,
-    setServiceMode,
-    setServiceQuantity,
-    setTableName,
-    setTimeReviewHistory,
-    setTimeReviews,
-    setTransferDestinationId,
-    setTransferItemId,
-    setTransferQuantity,
-    setWorking,
+    showRefundReviews,
+    showTimeReviews,
     startTableAccount,
     syncSales,
-    tableName,
     tables,
-    timeReviewHistory,
-    timeReviews,
+    toggleParticipant,
     totalLabel,
-    transferDestinationId,
-    transferItemId,
-    transferQuantity,
-    unverifiedReviewHistory,
-    unverifiedReviews,
-    working,
   };
 }

@@ -1,149 +1,65 @@
-import type { Dispatch, SetStateAction } from "react";
-import { client, type useSales } from "./use-sales";
+import { type useSales } from "./use-sales";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { salesStorage } from "./storage";
-import { type Business, type Receipt, type SalesContext, errorOf } from "./sales-types";
+import { type Receipt, type SalesContext } from "./sales-types";
 import { PaymentConflicts, SalesReviews } from "./SalesReviews";
-import {
-  AccountLines,
-  AccountProducts,
-  AddItemForm,
-  CancelEmptyAccount,
-  OpenSale,
-  PayForm,
-  SalesTransfers,
-  SalesTablesSection,
-  ServiceMovements,
-  TableTransfer,
-} from "./SalesAccount";
+import { OpenSale, SalesTablesSection, SalesTransfers, SelectedAccount } from "./SalesAccount";
 import { ReceiptCorrections, SalesReceipt } from "./SalesReceipt";
 import { CashMovement, CashStatus, CashSummaryCard, CloseCash, OpenCash } from "./SalesCash";
 import { SalesManualChat } from "./SalesManualChat";
 import "./sales.css";
-import { attempt } from "@/lib/utils";
-
-type SalesContextInput = Omit<
-  SalesContext,
-  | "client"
-  | "business"
-  | "actorId"
-  | "authorization"
-  | "perform"
-  | "fail"
-  | "confirm"
-  | "refresh"
-  | "countQueuedOperation"
-  | "recountPendingSales"
-  | "markReviewQueueChanged"
-> & {
-  client: SalesContext["client"] | null;
-  business: Business | null;
-  actorId: string | null;
-  authorization: SalesContext["authorization"] | null;
-  setWorking: (working: boolean) => void;
-  setError: (message: string) => void;
-  setNotice: (message: string) => void;
-  reload: (businessId: string, deviceId?: string, actorId?: string | null) => Promise<void>;
-  setPendingSalesCount: Dispatch<SetStateAction<number>>;
-  setReviewQueueRevision: Dispatch<SetStateAction<number>>;
-};
-
-/** Binds the shared feedback and sync actions once a local person may operate. */
-function salesContext({
-  client,
-  business,
-  actorId,
-  authorization,
-  setWorking,
-  setError,
-  setNotice,
-  reload,
-  setPendingSalesCount,
-  setReviewQueueRevision,
-  ...rest
-}: SalesContextInput): SalesContext | null {
-  if (!client || !business || !authorization || !actorId) return null;
-  async function perform(task: () => Promise<void>) {
-    setWorking(true);
-    const failure = await attempt(task);
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-  return {
-    ...rest,
-    client,
-    business,
-    actorId,
-    authorization,
-    perform,
-    fail: setError,
-    confirm: setNotice,
-    refresh: () => reload(business.id, rest.device, actorId),
-    countQueuedOperation: () => setPendingSalesCount((count) => count + 1),
-    recountPendingSales: async () =>
-      setPendingSalesCount((await salesStorage.pending(business.id)).length),
-    markReviewQueueChanged: () => setReviewQueueRevision((current) => current + 1),
-  };
-}
 
 export type SalesState = ReturnType<typeof useSales>;
 
 /** Everything a local person can operate once this device has an authorized session. */
 export function SalesSections({ sales }: { sales: SalesState }) {
   const {
+    accountHasOtherDeviceControlledSales,
     accountId,
+    accountNameRequest,
     accountPaymentConflicts,
     accounts,
     actorId,
-    authorization,
-    business,
+    addItem,
+    attendTableAccount,
+    cancelEmptyAccount,
     cash,
+    cashEntryMode,
     cashSummary,
-    decimalSeparator,
+    chooseTable,
+    createAccount,
+    createTable,
+    ctx,
     device,
+    exactPaymentInput,
     isOnline,
     items,
     loadReceipt,
     localPerson,
-    offlineAllowed,
+    markServiceMovement,
+    moveItem,
     paidAccounts,
     participantDevices,
     participatingDeviceIds,
+    pay,
+    paymentTiming,
     pedidosEnabled,
     products,
     receipt,
     receiptAccountId,
+    releaseTable,
     reload,
-    requirePedidosEnabled,
+    reviewQueues,
     salesCache,
-    setError,
-    setNotice,
-    setPendingSalesCount,
-    setReviewQueueRevision,
-    setWorking,
+    selectSalesAccount,
+    selectedAccount,
+    selectedTableId,
+    showRefundReviews,
+    showTimeReviews,
+    startTableAccount,
     tables,
-    working,
+    totalLabel,
   } = sales;
-  const ctx = salesContext({
-    client,
-    business,
-    device,
-    actorId,
-    authorization,
-    isOnline,
-    localPerson,
-    decimalSeparator,
-    working,
-    setWorking,
-    setError,
-    setNotice,
-    reload,
-    requirePedidosEnabled,
-    offlineAllowed,
-    setPendingSalesCount,
-    setReviewQueueRevision,
-  });
-  if (!ctx || !business || !authorization) return null;
+  if (!ctx) return null;
   return (
     <>
       {!pedidosEnabled && (
@@ -155,11 +71,26 @@ export function SalesSections({ sales }: { sales: SalesState }) {
           </AlertDescription>
         </Alert>
       )}
-      {business.enabled_modules.includes("mesas") && <SalesTablesSection ctx={ctx} sales={sales} />}
+      {ctx.business.enabled_modules.includes("mesas") && (
+        <SalesTablesSection
+          ctx={ctx}
+          tables={tables}
+          accounts={accounts}
+          salesCache={salesCache}
+          accountId={accountId}
+          preferredTableId={selectedAccount?.table_id ?? selectedTableId}
+          canOpenAccount={Boolean(cash && pedidosEnabled)}
+          pedidosEnabled={pedidosEnabled}
+          onOpenAccount={startTableAccount}
+          onSelectAccount={attendTableAccount}
+          onReleaseTable={releaseTable}
+          onCreateTable={createTable}
+        />
+      )}
       <SalesManualChat
         client={ctx.client}
-        business={business}
-        authorization={authorization}
+        business={ctx.business}
+        authorization={ctx.authorization}
         actorId={actorId}
         pedidosEnabled={pedidosEnabled}
         products={products}
@@ -178,30 +109,58 @@ export function SalesSections({ sales }: { sales: SalesState }) {
         cashSummary={cashSummary}
         isOnline={isOnline}
         localPerson={localPerson}
-        onError={setError}
+        onError={ctx.fail}
         loadReceipt={loadReceipt}
         reload={reload}
       />
       <CashSections ctx={ctx} sales={sales} />
-      {(salesCache?.transfers?.length ?? 0) > 0 && <SalesTransfers ctx={ctx} sales={sales} />}
-      {cash && <OpenSale ctx={ctx} sales={sales} />}
-      {cash && accountId && (
-        <section
-          id="sales-current-account"
-          className="business-card"
-          tabIndex={-1}
-          aria-labelledby="sales-current-account-title"
-        >
-          <AccountProducts ctx={ctx} sales={sales} />
-          <AddItemForm ctx={ctx} sales={sales} />
-          <TableTransfer ctx={ctx} sales={sales} />
-          <ServiceMovements ctx={ctx} sales={sales} />
-          <AccountLines ctx={ctx} sales={sales} />
-          <PayForm ctx={ctx} sales={sales} />
-          <CancelEmptyAccount ctx={ctx} sales={sales} />
-        </section>
+      {(salesCache?.transfers?.length ?? 0) > 0 && (
+        <SalesTransfers ctx={ctx} salesCache={salesCache} />
       )}
-      <SalesReviews ctx={ctx} sales={sales} />
+      {cash && (
+        <OpenSale
+          ctx={ctx}
+          accounts={accounts}
+          paidAccounts={paidAccounts}
+          tables={tables}
+          salesCache={salesCache}
+          accountId={accountId}
+          selectedTableId={selectedTableId}
+          accountNameRequest={accountNameRequest}
+          onChooseTable={chooseTable}
+          onSelectAccount={selectSalesAccount}
+          onOpenReceipt={loadReceipt}
+          onOpenAccount={createAccount}
+        />
+      )}
+      {cash && accountId && (
+        <SelectedAccount
+          ctx={ctx}
+          products={products}
+          items={items}
+          accounts={accounts}
+          accountId={accountId}
+          selectedAccount={selectedAccount}
+          salesCache={salesCache}
+          accountHasOtherDeviceControlledSales={accountHasOtherDeviceControlledSales}
+          paymentTiming={paymentTiming}
+          cashEntryMode={cashEntryMode}
+          totalLabel={totalLabel}
+          exactPaymentInput={exactPaymentInput}
+          onAddItem={addItem}
+          onMarkService={markServiceMovement}
+          onMoveItem={moveItem}
+          onPay={pay}
+          onCancel={cancelEmptyAccount}
+        />
+      )}
+      <SalesReviews
+        ctx={ctx}
+        queues={reviewQueues}
+        hasCash={Boolean(cash)}
+        onTimeReviewed={showTimeReviews}
+        onRefundReviewed={showRefundReviews}
+      />
       {isOnline &&
         localPerson?.permissions["operations.review"] &&
         accountPaymentConflicts.length > 0 && (
@@ -226,7 +185,7 @@ function CashSections({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) 
     pendingSalesCount,
     participantDevices,
     participatingDeviceIds,
-    setParticipatingDeviceIds,
+    toggleParticipant,
     openCash,
     syncSales,
   } = sales;
@@ -237,11 +196,7 @@ function CashSections({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) 
           ctx={ctx}
           participantDevices={participantDevices}
           participatingDeviceIds={participatingDeviceIds}
-          onParticipantChange={(deviceId, participates) =>
-            setParticipatingDeviceIds((current) =>
-              participates ? [...current, deviceId] : current.filter((id) => id !== deviceId),
-            )
-          }
+          onParticipantChange={toggleParticipant}
           onOpen={openCash}
         />
       )}
@@ -292,10 +247,7 @@ function ReceiptSections({
     refundReviews,
     receiptRefundReview,
     accountPaymentConflicts,
-    setLinkedFrom,
-    setSelectedTableId,
-    setAccountName,
-    setNotice,
+    continueFromReceipt,
   } = sales;
   return (
     <>
@@ -304,12 +256,7 @@ function ReceiptSections({
         receipt={receipt}
         receiptAccountId={receiptAccountId}
         loadReceipt={loadReceipt}
-        onLinkAccount={() => {
-          setLinkedFrom(receiptAccountId);
-          setSelectedTableId(receipt.account.table_id ?? "");
-          setAccountName(`${receipt.account.name} · continuación`);
-          setNotice("Escribe y abre la nueva cuenta vinculada al consumo anterior.");
-        }}
+        onLinkAccount={continueFromReceipt}
       />
       <ReceiptCorrections
         ctx={ctx}
