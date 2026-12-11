@@ -1145,10 +1145,6 @@ export function useSales() {
             return { ...line, ready_quantity: (line.ready_quantity ?? 0) + units };
           const delivered = (line.delivered_quantity ?? 0) + units;
           return {
-            setRefundReviewHistory,
-            setRefundReviews,
-            setTimeReviewHistory,
-            setTimeReviews,
             ...line,
             ready_quantity: (line.ready_quantity ?? 0) - units,
             delivered_quantity: delivered,
