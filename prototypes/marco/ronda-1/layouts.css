@@ -1,0 +1,207 @@
+/* Shared Estudio chassis. The three views only change the structure inside it. */
+.estudio {
+  --radius: 14px;
+  --layout-gap: 18px;
+  --gutter: clamp(18px, 3.6vw, 58px);
+  --panel-padding: 20px;
+}
+.estudio-sidebar {
+  padding: 18px 14px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--line);
+}
+.estudio-sidebar .brand {
+  padding-left: 4px;
+}
+.estudio-sidebar .brand-icon {
+  border-radius: 11px;
+}
+.estudio-menu {
+  flex: 1;
+  margin: 36px 0 24px;
+}
+.estudio-menu .micro {
+  margin: 0 11px 6px;
+}
+.estudio-menu .area-links + .micro {
+  margin-top: 24px;
+}
+.estudio .area-link {
+  min-height: 40px;
+  border-radius: 8px;
+}
+.estudio .area-link[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 2px;
+  background: var(--accent-ink);
+  border-radius: 2px;
+}
+.estudio .area-link {
+  position: relative;
+}
+.estudio-sidebar-foot .profile {
+  margin-top: 12px;
+  padding: 14px 4px 0;
+  border-top: 1px solid var(--line);
+}
+.estudio .workspace {
+  padding-top: clamp(18px, 3.2vw, 46px);
+}
+.studio-home {
+  width: 100%;
+  margin-inline: auto;
+}
+.studio-heading {
+  margin-bottom: 20px;
+}
+.studio-heading h1 {
+  margin: 8px 0 0;
+  font-size: clamp(32px, 3.7vw, 52px);
+  font-weight: 720;
+  line-height: 1.03;
+  letter-spacing: -0.067em;
+  text-wrap: balance;
+}
+.studio-date {
+  color: var(--subtle);
+  font-size: 12px;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.studio-heading .primary-action {
+  margin-bottom: 2px;
+}
+.studio-stats {
+  border-block: 1px solid var(--line);
+  margin-bottom: var(--layout-gap);
+}
+.studio-stats dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.studio-stats dl > div {
+  min-width: 0;
+  padding: 14px 16px;
+}
+.studio-stats dl > div:first-child {
+  padding-left: 0;
+}
+.studio-stats dl > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.studio-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--subtle);
+  font-size: 11px;
+  font-weight: 780;
+}
+.studio-stats dt svg {
+  color: var(--accent-ink);
+}
+.studio-stats dd {
+  margin: 4px 0 0;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.studio-stats dd small {
+  color: var(--subtle);
+  font-weight: 650;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.studio-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-gap);
+}
+.studio-home .panel-heading {
+  padding-block: 15px;
+}
+.studio-home .panel-heading h2 {
+  font-size: 18px;
+}
+.studio-home .account-row {
+  min-height: 55px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-home .account-labels {
+  background: var(--surface-raised);
+  border-block: 1px solid var(--line);
+}
+.studio-home .account-list > :last-child .account-row {
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+}
+.studio-home .alerts-panel .notice summary {
+  min-height: 54px;
+}
+.studio-home .alert-foot {
+  padding-block: 9px;
+}
+
+.studio-home,
+.workspace:has(> .studio-home) > .demo-footer {
+  max-width: 940px;
+  margin-inline: auto;
+}
+
+@media (min-width: 1051px) {
+  .estudio {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+  .estudio-sidebar {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 920px) {
+  .estudio {
+    --panel-padding: 15px;
+    --layout-gap: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .estudio {
+    --gutter: 12px;
+  }
+  .studio-date {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .studio-heading {
+    gap: 12px;
+  }
+  .studio-stats dl > div {
+    padding: 9px 6px;
+  }
+  .studio-stats dt {
+    gap: 4px;
+    font-size: 10px;
+  }
+  .studio-stats dt svg {
+    width: 13px;
+  }
+  .studio-stats dd {
+    font-size: 19px;
+  }
+  .studio-stats dd small {
+    display: block;
+    font-size: 10px;
+  }
+}

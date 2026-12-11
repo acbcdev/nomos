@@ -1,0 +1,36 @@
+/* Editorial voice shared by every variant: serif for words, sans for data. */
+.v-shell {
+  /* ponytail: system serif stack; production needs a bundled face (e.g. Source Serif). */
+  --serif: "Iowan Old Style", "Charter", "Sitka Text", Cambria, Georgia, serif;
+}
+.v-shell .n-head h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.v-shell :is(.n-section-head, .n-dialog-head) h2 {
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.e-summary {
+  max-width: 34ch;
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.e-summary b {
+  font-weight: 400;
+  color: var(--ink);
+}
+.e-summary .n-amount {
+  font-weight: 400;
+}
+@media (max-width: 53.75rem) {
+  .e-summary {
+    font-size: 1.1875rem;
+  }
+}

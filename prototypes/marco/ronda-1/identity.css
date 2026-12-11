@@ -1,0 +1,426 @@
+/* Fixed brand roles coexist with the configurable action/selection color from theme.css. */
+[data-identity] {
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --serif: ui-serif, Georgia, Cambria, serif;
+  --canvas: var(--material-canvas);
+  --surface: var(--material-surface);
+  --surface-raised: var(--material-raised);
+  --control: var(--material-control);
+  --line: var(--material-line);
+  --ink: var(--material-ink);
+  --subtle: var(--material-subtle);
+}
+[data-identity] .palette-preview {
+  --surface-raised: var(--material-raised);
+  --ink: var(--material-ink);
+}
+[data-identity] .brand-icon {
+  background: var(--signature);
+  color: var(--signature-on);
+}
+[data-identity] .brand strong {
+  font-size: 19px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+[data-identity] .brand small {
+  margin-top: 5px;
+}
+.nav-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 23px;
+}
+.folio {
+  display: none;
+}
+.panel-stamp {
+  display: none;
+}
+[data-identity] .account-status {
+  font-weight: 750;
+}
+@media (max-width: 480px) {
+  [data-identity] .topbar .brand strong {
+    font-size: 16px;
+  }
+  [data-identity] .topbar .brand svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Tinta: registration rules, circular seals and editorial type. */
+[data-identity="tinta"] {
+  --signature: #782948;
+  --signature-on: #fff4f0;
+  --material-canvas: #f8f2e9;
+  --material-surface: #fffbf4;
+  --material-raised: #f6ede1;
+  --material-control: #f0e6d9;
+  --material-line: #d9c8bb;
+  --material-ink: #2d211f;
+  --material-subtle: #675449;
+  --radius: 3px;
+  --layout-gap: 20px;
+}
+[data-identity="tinta"][data-theme="dark"] {
+  --signature: #eca9c0;
+  --signature-on: #36202c;
+  --material-canvas: #211a1b;
+  --material-surface: #2b2223;
+  --material-raised: #342929;
+  --material-control: #3d3030;
+  --material-line: #5d4745;
+  --material-ink: #f4e8df;
+  --material-subtle: #ccbaad;
+}
+[data-identity="tinta"] .estudio-sidebar {
+  background: var(--material-raised);
+  border-right: 1px solid var(--material-line);
+  box-shadow:
+    inset -4px 0 var(--material-canvas),
+    inset -5px 0 var(--material-line);
+}
+[data-identity="tinta"] .brand-icon {
+  border-radius: 50%;
+}
+[data-identity="tinta"] .brand strong,
+[data-identity="tinta"] h1,
+[data-identity="tinta"] .panel-heading h2,
+[data-identity="tinta"] .dialog-heading h2,
+[data-identity="tinta"] .studio-stats dd {
+  font-family: var(--serif);
+  font-weight: 550;
+  letter-spacing: -0.047em;
+}
+[data-identity="tinta"] .brand strong {
+  font-size: 22px;
+}
+[data-identity="tinta"] .studio-heading h1 {
+  font-size: clamp(35px, 5vw, 64px);
+}
+[data-identity="tinta"] .studio-home .panel-heading h2 {
+  font-size: 25px;
+}
+[data-identity="tinta"]
+  :is(
+    .micro,
+    .account-labels,
+    .account-name small,
+    .account-total,
+    .studio-date,
+    .folio,
+    .demo-footer
+  ) {
+  font-family: var(--mono);
+}
+[data-identity="tinta"] .studio-date {
+  line-height: 1.5;
+}
+[data-identity="tinta"] .studio-date > svg {
+  display: none;
+}
+[data-identity="tinta"] .folio {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--signature);
+  font-size: 10px;
+}
+[data-identity="tinta"] .area-link {
+  border-radius: 2px;
+}
+[data-identity="tinta"] .area-link[aria-current]::before {
+  background: var(--signature);
+}
+[data-identity="tinta"] .studio-stats {
+  border-top: 3px double var(--material-line);
+  border-bottom: 1px dashed var(--material-line);
+}
+[data-identity="tinta"] .account-labels {
+  border-bottom-style: dashed;
+}
+[data-identity="tinta"] .panel {
+  border-top: 2px solid var(--signature);
+}
+[data-identity="tinta"] .account-row .glyph {
+  border-radius: 50%;
+}
+[data-identity="tinta"]
+  :is(.primary-action, .demo-button, .filters, .filters button, .connection-button) {
+  border-radius: 3px;
+}
+[data-identity="tinta"] .account-status {
+  border-radius: 2px;
+}
+[data-identity="tinta"] .account-status::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 4px 1px 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+[data-identity="tinta"] .demo-dialog:not(.mobile-drawer) {
+  border-radius: 6px;
+  border-top: 3px solid var(--signature);
+}
+
+/* Trama: interlocking strokes, rounded pockets, a fixed petrol side surface. */
+[data-identity="trama"] {
+  --signature: #15453b;
+  --signature-on: #f0fff7;
+  --material-canvas: #e8f1ee;
+  --material-surface: #f8fdfa;
+  --material-raised: #e2efea;
+  --material-control: #dceae4;
+  --material-line: #bdcfc7;
+  --material-ink: #142d27;
+  --material-subtle: #405c53;
+  --radius: 22px;
+  --layout-gap: 18px;
+}
+[data-identity="trama"][data-theme="dark"] {
+  --signature: #ace3cc;
+  --signature-on: #112e27;
+  --material-canvas: #12251f;
+  --material-surface: #192f29;
+  --material-raised: #203a32;
+  --material-control: #2b493e;
+  --material-line: #406357;
+  --material-ink: #e4f5ed;
+  --material-subtle: #bed6ca;
+}
+[data-identity="trama"] .estudio-sidebar {
+  --line: #426b5d;
+  --ink: #e8f7f0;
+  --subtle: #c1ded1;
+  --focus: #ceeade;
+  --control: #264f45;
+  --wash: color-mix(in srgb, var(--seed) 20%, #d0eee3);
+  --accent-ink: #173e34;
+  background: #173d34;
+  color: var(--ink);
+}
+[data-identity="trama"] .estudio-sidebar .brand-icon {
+  background: #d0eee3;
+  color: #173e34;
+}
+[data-identity="trama"] .brand-icon {
+  border-radius: 42% 36% 42% 36%;
+}
+[data-identity="trama"] .brand strong {
+  font-size: 20px;
+  font-weight: 850;
+}
+[data-identity="trama"] .area-link {
+  min-height: 42px;
+  border-radius: 16px;
+}
+[data-identity="trama"] .area-link[aria-current]::before {
+  content: none;
+}
+[data-identity="trama"] .nav-glyph {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--control);
+}
+[data-identity="trama"] .area-link[aria-current] .nav-glyph {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+[data-identity="trama"] .estudio-sidebar .avatar {
+  border-radius: 12px;
+}
+[data-identity="trama"] .studio-heading h1 {
+  font-size: clamp(36px, 5vw, 63px);
+  letter-spacing: -0.078em;
+  font-weight: 830;
+}
+[data-identity="trama"] .studio-date {
+  letter-spacing: 0.025em;
+}
+[data-identity="trama"] .studio-stats {
+  border: 0;
+}
+[data-identity="trama"] .studio-stats dl {
+  gap: 7px;
+}
+[data-identity="trama"] .studio-stats dl > div {
+  border: 1px solid var(--material-line);
+  border-radius: 18px 10px 18px 10px;
+  background: var(--material-raised);
+  padding-inline: clamp(7px, 1.7vw, 17px);
+}
+[data-identity="trama"] .studio-stats dt svg {
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--material-surface);
+  color: var(--signature);
+}
+[data-identity="trama"] .panel {
+  box-shadow: var(--subtle-elevation);
+}
+[data-identity="trama"] .account-row .glyph {
+  border-radius: 12px 6px 12px 6px;
+}
+[data-identity="trama"] .account-labels {
+  background: var(--material-raised);
+}
+[data-identity="trama"] .filters {
+  padding: 4px;
+}
+[data-identity="trama"] .account-status {
+  border-radius: 8px 3px 8px 3px;
+}
+[data-identity="trama"] .studio-flow .alerts-panel {
+  border-inline-start: 4px solid var(--signature);
+}
+
+/* Corte: a sharply cut corner, cobalt rulers and technical registration. */
+[data-identity="corte"] {
+  --signature: #2949db;
+  --signature-on: #fff;
+  --material-canvas: #edf0f9;
+  --material-surface: #fcfdff;
+  --material-raised: #e7ecfa;
+  --material-control: #dfe6f5;
+  --material-line: #b9c5dd;
+  --material-ink: #151f34;
+  --material-subtle: #475673;
+  --radius: 0px;
+  --layout-gap: 16px;
+}
+[data-identity="corte"][data-theme="dark"] {
+  --signature: #a8baff;
+  --signature-on: #161f45;
+  --material-canvas: #161d2d;
+  --material-surface: #1d2638;
+  --material-raised: #222f48;
+  --material-control: #2b3a55;
+  --material-line: #4e6083;
+  --material-ink: #ebf0ff;
+  --material-subtle: #b6c4e0;
+}
+[data-identity="corte"] .estudio-sidebar {
+  border-top: 3px solid var(--signature);
+}
+[data-identity="corte"] :is(.brand-icon, .account-row .glyph) {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+[data-identity="corte"] .brand strong {
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  font-weight: 900;
+  font-size: 17px;
+}
+[data-identity="corte"] .studio-heading h1 {
+  text-transform: uppercase;
+  font-size: clamp(29px, 4.3vw, 56px);
+  letter-spacing: -0.052em;
+  font-weight: 880;
+}
+[data-identity="corte"]
+  :is(
+    .micro,
+    .studio-date,
+    .account-labels,
+    .account-total,
+    .account-name small,
+    .studio-stats dd,
+    .panel-stamp,
+    .demo-footer
+  ) {
+  font-family: var(--mono);
+}
+[data-identity="corte"] .studio-date > svg {
+  color: var(--signature);
+}
+[data-identity="corte"] .area-link {
+  border-radius: 0;
+}
+[data-identity="corte"] .area-link[aria-current]::before {
+  inset: 0 auto 0 0;
+  background: var(--signature);
+  border-radius: 0;
+}
+[data-identity="corte"] .studio-stats {
+  border-block: 1px solid var(--material-line);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--material-line) 0 1px,
+    transparent 1px 8px
+  );
+  background-position: left bottom;
+  background-size: auto 4px;
+  background-repeat: repeat-x;
+}
+[data-identity="corte"] .panel {
+  position: relative;
+  border-top-color: var(--signature);
+}
+[data-identity="corte"] .panel::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: -1px -1px auto auto;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  background: linear-gradient(
+    45deg,
+    transparent 46%,
+    var(--signature) 47% 55%,
+    var(--material-canvas) 56%
+  );
+}
+[data-identity="corte"] .panel-stamp {
+  display: inline-block;
+  vertical-align: 2px;
+  margin-right: 7px;
+  color: var(--signature);
+  font-size: 10px;
+  letter-spacing: 0.045em;
+}
+[data-identity="corte"]
+  :is(
+    .primary-action,
+    .demo-button,
+    .filters,
+    .filters button,
+    .connection-button,
+    .account-status
+  ) {
+  border-radius: 0;
+}
+[data-identity="corte"] .account-status {
+  box-shadow: inset 2px 0 currentColor;
+  padding-inline-start: 7px;
+}
+[data-identity="corte"] .icon-button {
+  border-radius: 0;
+}
+[data-identity="corte"] .demo-dialog {
+  border-radius: 0;
+  border-top: 2px solid var(--signature);
+}
+@media (max-width: 480px) {
+  [data-identity="trama"] .studio-stats dt svg {
+    padding: 1px;
+  }
+  [data-identity="tinta"] .studio-home .panel-heading h2 {
+    font-size: 21px;
+  }
+  [data-identity="corte"] .studio-heading h1 {
+    letter-spacing: -0.065em;
+  }
+}

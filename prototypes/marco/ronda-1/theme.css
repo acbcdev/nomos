@@ -1,0 +1,339 @@
+/* The HEX is a seed. Components use paired roles, rather than treating it as text or a surface. */
+.shell,
+.palette-preview {
+  color-scheme: light;
+  --canvas: color-mix(in srgb, var(--seed) 5%, #f8f8f7);
+  --surface: color-mix(in srgb, var(--seed) 1%, white);
+  --surface-raised: color-mix(in srgb, var(--seed) 5%, #fbfaf9);
+  --control: color-mix(in srgb, var(--seed) 8%, #f4f3f2);
+  --line: color-mix(in srgb, var(--seed) 12%, #dedbd8);
+  --outline: color-mix(in srgb, var(--seed) 23%, #807c79);
+  --ink: color-mix(in srgb, var(--seed) 12%, #181716);
+  --subtle: color-mix(in srgb, var(--seed) 14%, #55514f);
+  --accent: var(--seed);
+  --on-accent: var(--on-seed);
+  --wash: color-mix(in srgb, var(--seed) 16%, #faf7f5);
+  --accent-ink: color-mix(in srgb, var(--seed) 36%, #171615);
+  --focus: var(--accent-ink);
+  --rail: color-mix(in srgb, var(--seed) 13%, #212221);
+  --rail-control: color-mix(in srgb, var(--seed) 24%, #353633);
+  --rail-outline: color-mix(in srgb, var(--seed) 20%, #545652);
+  --on-rail: color-mix(in srgb, var(--seed) 23%, #f3f1ed);
+  --success-dot: #287350;
+  --success-ink: #235844;
+  --success-container: #e6f4ed;
+  --warning-dot: #92551b;
+  --warning-ink: #754713;
+  --warning-container: #fcf0d9;
+  --info-ink: #564278;
+  --info-container: #eeebfa;
+  --error-ink: #982d29;
+  --scrim: #13171575;
+  --subtle-elevation: 0 1px 3px #1f161214;
+  --elevation: 0 8px 24px #1f161226;
+}
+
+:where(html):has(.shell[data-theme="dark"]) {
+  color-scheme: dark;
+  background: #141413;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: color-mix(in srgb, var(--seed) 5%, #131312);
+  --surface: color-mix(in srgb, var(--seed) 8%, #222120);
+  --surface-raised: color-mix(in srgb, var(--seed) 9%, #2a2827);
+  --control: color-mix(in srgb, var(--seed) 12%, #31302e);
+  --line: color-mix(in srgb, var(--seed) 16%, #484543);
+  --outline: color-mix(in srgb, var(--seed) 22%, #9e9793);
+  --ink: color-mix(in srgb, var(--seed) 6%, #f7f4f0);
+  --subtle: color-mix(in srgb, var(--seed) 12%, #d2ceca);
+  --accent: color-mix(in srgb, var(--seed) 31%, #fff);
+  --on-accent: #171615;
+  --wash: color-mix(in srgb, var(--seed) 23%, #383534);
+  --accent-ink: color-mix(in srgb, var(--seed) 17%, #f7f3ee);
+  --rail: color-mix(in srgb, var(--seed) 11%, #0e0e0e);
+  --rail-control: color-mix(in srgb, var(--seed) 21%, #292826);
+  --rail-outline: color-mix(in srgb, var(--seed) 22%, #4a4745);
+  --on-rail: color-mix(in srgb, var(--seed) 22%, #f6f3ef);
+  --success-dot: #9ad9b7;
+  --success-ink: #b4e8cc;
+  --success-container: #233b30;
+  --warning-dot: #edbc76;
+  --warning-ink: #f6cc93;
+  --warning-container: #48341f;
+  --info-ink: #dcd0fb;
+  --info-container: #37304b;
+  --error-ink: #ffb4ab;
+  --scrim: #0009;
+  --subtle-elevation: 0 1px 3px #0004;
+  --elevation: 0 8px 24px #0006;
+}
+
+/* Controls share filled, tonal and outlined roles while each shell keeps its own layout. */
+.shell .primary-action {
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-accent) 46%, transparent);
+}
+.shell .demo-button {
+  min-height: 44px;
+  border-color: var(--outline);
+  border-radius: 999px;
+  padding-inline: 15px;
+}
+.shell .connection-button {
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.shell .area-link[aria-current] {
+  background: var(--wash);
+  color: var(--accent-ink);
+}
+.shell .filters {
+  border-radius: 999px;
+}
+.shell .filters button {
+  min-height: 34px;
+  border-radius: 999px;
+}
+.shell .filters button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.shell .account-status {
+  border-radius: 999px;
+}
+.shell .demo-dialog {
+  border-radius: 24px;
+}
+.shell .mobile-drawer {
+  border-radius: 0 24px 24px 0;
+}
+.shell .connection-detail {
+  background: var(--surface-raised);
+}
+
+.settings .page-heading {
+  margin-bottom: 20px;
+}
+.settings .page-heading h1 {
+  font-size: clamp(32px, 3.6vw, 48px);
+  letter-spacing: -0.05em;
+}
+.settings-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--layout-gap);
+}
+.settings-layout .panel {
+  border-radius: max(16px, var(--radius));
+}
+.summary-rows {
+  margin: 0;
+}
+.summary-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px var(--panel-padding);
+  border-top: 1px solid var(--line);
+}
+.summary-rows small {
+  display: block;
+  margin-top: 2px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+.summary-rows dd {
+  margin: 0;
+  max-width: 50%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.appearance-heading {
+  justify-content: flex-start;
+}
+.appearance-heading .glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.theme-field {
+  border: 0;
+  margin: 0 var(--panel-padding);
+  padding: 0 0 17px;
+  min-width: 0;
+}
+.theme-field legend,
+.accent-control label {
+  padding: 0;
+  margin: 0 0 8px;
+  display: block;
+  font-weight: 800;
+}
+.theme-options {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  max-width: 100%;
+}
+.theme-options label {
+  display: grid;
+  position: relative;
+  cursor: pointer;
+}
+.theme-options label + label {
+  border-inline-start: 1px solid var(--outline);
+}
+.theme-options label:first-child .theme-option {
+  border-radius: 999px 0 0 999px;
+}
+.theme-options label:last-child .theme-option {
+  border-radius: 0 999px 999px 0;
+}
+.theme-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.theme-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.theme-options input:checked + span {
+  background: var(--wash);
+  color: var(--accent-ink);
+}
+.theme-options input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.appearance-help,
+.appearance-feedback,
+#accent-error {
+  margin-top: 7px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+.appearance-form {
+  border-top: 1px solid var(--line);
+  padding: 17px var(--panel-padding) var(--panel-padding);
+}
+.accent-setting {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+.appearance-field {
+  position: relative;
+  max-width: 180px;
+}
+.appearance-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px 8px 36px;
+  border: 1px solid var(--outline);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    650 0.95rem ui-monospace,
+    monospace;
+}
+.appearance-field input[aria-invalid="true"] {
+  border-color: var(--error-ink);
+}
+.seed-dot {
+  position: absolute;
+  top: 15px;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--outline);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.palette-preview {
+  margin: 0;
+}
+.palette-preview figcaption {
+  margin-bottom: 8px;
+  font-weight: 800;
+}
+.palette-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+}
+.palette-swatches span {
+  display: grid;
+  place-items: center;
+  min-height: 54px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.palette-swatches span:first-child {
+  border-radius: 11px 0 0 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.palette-swatches span:nth-child(2) {
+  background: var(--wash);
+  color: var(--accent-ink);
+}
+.palette-swatches span:last-child {
+  border-radius: 0 11px 11px 0;
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+.appearance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 17px;
+}
+.appearance-feedback:empty {
+  margin: 0;
+}
+.appearance-feedback:not(:empty) {
+  font-weight: 750;
+  color: var(--accent-ink);
+}
+#accent-error {
+  color: var(--error-ink);
+}
+
+@media (min-width: 1260px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  }
+}
+@media (min-width: 1450px), (min-width: 700px) and (max-width: 1259px) {
+  .accent-setting {
+    grid-template-columns: minmax(150px, 1fr) minmax(170px, 1fr);
+  }
+}
+@media (max-width: 370px) {
+  .theme-option {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+}
+@media (hover: hover) {
+  .theme-options input:not(:checked) + span:hover {
+    background: var(--control);
+  }
+  .shell .connection-button:hover {
+    background: var(--control);
+  }
+}

@@ -1,0 +1,148 @@
+/* Shared shell: Silencio's text sidebar, paper/ink tokens for both themes. */
+.v-shell {
+  --bg: #f6f4ed;
+  --surface: #fdfcf8;
+  --ink: #252524;
+  --muted: #69655d;
+  --faint: #8e897f;
+  --line: #e4e0d6;
+  --wash: #eeeae1;
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+}
+.v-shell[data-theme="dark"] {
+  --bg: #1f1e1c;
+  --surface: #292826;
+  --ink: #efece5;
+  --muted: #aaa59b;
+  --faint: #827d74;
+  --line: #363431;
+  --wash: #2b2a27;
+}
+
+.s-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 2.5rem 2rem 2rem;
+  border-right: 1px solid var(--line);
+}
+.s-wordmark {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.s-wordmark small {
+  display: block;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.s-group {
+  margin: 3rem 0 0.5rem;
+  font-size: var(--t-xs);
+  color: var(--faint);
+}
+.s-group + .n-nav + .s-group {
+  margin-top: 2rem;
+}
+.s-side .n-nav {
+  display: flex;
+  flex-direction: column;
+}
+.s-side .n-link {
+  position: relative;
+  padding: 0.3125rem 0;
+  color: var(--muted);
+  transition: color 150ms ease;
+}
+.s-side .n-link[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.s-side .n-link[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: -2rem;
+  top: 50%;
+  width: 1rem;
+  height: 1px;
+  background: var(--ink);
+}
+@media (hover: hover) {
+  .s-side .n-link:hover {
+    color: var(--ink);
+  }
+}
+.s-side .n-profile {
+  margin-top: auto;
+}
+
+.s-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1.25rem 2.5rem 0;
+}
+.s-top .s-wordmark {
+  display: none;
+}
+.s-main {
+  max-width: 55rem;
+  margin-inline: auto;
+  padding: 3rem 4rem 7.5rem;
+}
+.v-shell .n-head h1 {
+  font-size: 2.75rem;
+}
+.v-shell .n-section {
+  margin-bottom: 4.5rem;
+}
+.v-shell .n-row {
+  padding-inline: 0.5rem;
+  margin-inline: -0.5rem;
+  width: calc(100% + 1rem);
+}
+.v-shell .n-notes li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 53.75rem) {
+  .v-shell {
+    grid-template-columns: 1fr;
+  }
+  .s-side {
+    display: none;
+  }
+  .v-shell .n-menu-button {
+    display: grid;
+    margin-left: -0.625rem;
+  }
+  .s-top {
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .s-top .s-wordmark {
+    display: block;
+    margin-right: auto;
+  }
+  .s-top .s-wordmark small {
+    display: none;
+  }
+  .s-main {
+    padding: 2rem 1.25rem 7.5rem;
+  }
+  .v-shell .n-head h1 {
+    font-size: 2.125rem;
+  }
+}
+@media (max-width: 30rem) {
+  .v-shell .n-status-pending {
+    display: none;
+  }
+}
