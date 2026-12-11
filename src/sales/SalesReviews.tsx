@@ -19,7 +19,7 @@ import {
   type UnverifiedOperationReview,
   type UnverifiedOperationHistory,
 } from "./sales-types";
-import type { Sales } from "./SalesSections";
+import type { SalesState } from "./SalesSections";
 
 export function UnverifiedReviews({
   ctx,
@@ -843,7 +843,7 @@ export function PaymentConflicts({
 }
 
 /** Which review queues this person sees; the card shows when any applies and the device is online. */
-function reviewVisibility(sales: Sales, permissions: Record<string, boolean> | undefined) {
+function reviewVisibility(sales: SalesState, permissions: Record<string, boolean> | undefined) {
   const review = Boolean(permissions?.["operations.review"]);
   const cashOpen = Boolean(permissions?.["cash.open"]);
   const pending = sales.pendingCashReviews.length > 0;
@@ -860,7 +860,7 @@ function reviewVisibility(sales: Sales, permissions: Record<string, boolean> | u
   return { show, visible };
 }
 
-export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function SalesReviews({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const {
     cash,
     unverifiedReviews,

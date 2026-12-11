@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { formatMinorUnits } from "@/business/money";
 import { ZERO, type SalesContext } from "./sales-types";
-import type { Sales } from "./SalesSections";
+import type { SalesState } from "./SalesSections";
 import { SalesTables } from "./SalesTables";
 import { describeSalesTables } from "./table-views";
 
 /** Transfers between accounts, newest first. */
-export function SalesTransfers({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function SalesTransfers({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business } = ctx;
   const { salesCache } = sales;
   return (
@@ -37,7 +37,7 @@ export function SalesTransfers({ ctx, sales }: { ctx: SalesContext; sales: Sales
 }
 
 /** Opens a counter, takeout or table account and lists open and paid accounts. */
-export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business, working } = ctx;
   const {
     accountId,
@@ -179,7 +179,7 @@ export function OpenSale({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
 }
 
 /** Selected account header, product shortcuts and capacity notices. */
-export function AccountProducts({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function AccountProducts({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business } = ctx;
   const {
     accountHasOtherDeviceControlledSales,
@@ -236,7 +236,7 @@ export function AccountProducts({ ctx, sales }: { ctx: SalesContext; sales: Sale
 }
 
 /** Adds a product line to the selected account. */
-export function AddItemForm({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function AddItemForm({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business, working } = ctx;
   const {
     addItem,
@@ -320,7 +320,7 @@ export function AddItemForm({ ctx, sales }: { ctx: SalesContext; sales: Sales })
 }
 
 /** Moves lines between table accounts. */
-export function TableTransfer({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function TableTransfer({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { working } = ctx;
   const {
     accounts,
@@ -396,7 +396,7 @@ export function TableTransfer({ ctx, sales }: { ctx: SalesContext; sales: Sales 
 }
 
 /** Marks lines prepared or delivered when service tracking is on. */
-export function ServiceMovements({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function ServiceMovements({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { working } = ctx;
   const {
     items,
@@ -472,7 +472,7 @@ export function ServiceMovements({ ctx, sales }: { ctx: SalesContext; sales: Sal
 }
 
 /** Lines and total of the selected account. */
-export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business, working } = ctx;
   const {
     items,
@@ -539,7 +539,7 @@ export function AccountLines({ ctx, sales }: { ctx: SalesContext; sales: Sales }
 }
 
 /** Collects payment for the selected account. */
-export function PayForm({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function PayForm({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business, working } = ctx;
   const {
     cashEntryMode,
@@ -601,7 +601,7 @@ export function PayForm({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
 }
 
 /** Cancels an account that has no lines. */
-export function CancelEmptyAccount({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function CancelEmptyAccount({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { working } = ctx;
   const { cancelEmptyAccount, cancelReason, items, setCancelReason } = sales;
   return (
@@ -631,7 +631,7 @@ export function CancelEmptyAccount({ ctx, sales }: { ctx: SalesContext; sales: S
 }
 
 /** Table map with account shortcuts and the new-table form. */
-export function SalesTablesSection({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+export function SalesTablesSection({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { business, isOnline, working } = ctx;
   const {
     tables,

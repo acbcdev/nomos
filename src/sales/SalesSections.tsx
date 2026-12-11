@@ -86,10 +86,10 @@ function salesContext({
   };
 }
 
-export type Sales = ReturnType<typeof useSales>;
+export type SalesState = ReturnType<typeof useSales>;
 
 /** Everything a local person can operate once this device has an authorized session. */
-export function SalesSections({ sales }: { sales: Sales }) {
+export function SalesSections({ sales }: { sales: SalesState }) {
   const {
     accountId,
     accountPaymentConflicts,
@@ -217,7 +217,7 @@ export function SalesSections({ sales }: { sales: Sales }) {
 }
 
 /** Opening, status, summary, movements and closing of the shared cash register. */
-function CashSections({ ctx, sales }: { ctx: SalesContext; sales: Sales }) {
+function CashSections({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
   const { localPerson } = ctx;
   const {
     cash,
@@ -282,7 +282,7 @@ function ReceiptSections({
   receipt,
 }: {
   ctx: SalesContext;
-  sales: Sales;
+  sales: SalesState;
   receipt: Receipt;
 }) {
   const {

@@ -1265,20 +1265,17 @@ export function useSales() {
         return;
       }
     }
-    let allocation: {
-      movedAmount: bigint;
-      remainingAmount: bigint;
-      remainingQuantity: number | null;
-    };
-    try {
+    let allocation!: ReturnType<typeof allocateTransfer>;
+    const allocationFailure = await attempt(async () => {
       allocation = allocateTransfer(
         item.sale_mode,
         item.quantity,
         BigInt(item.line_total_minor_units),
         quantityToMove,
       );
-    } catch (cause) {
-      setError(errorOf(cause));
+    });
+    if (allocationFailure) {
+      setError(errorOf(allocationFailure.cause));
       return;
     }
     setWorking(true);
