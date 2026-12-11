@@ -41,6 +41,7 @@ import {
   getDeviceId,
   errorOf,
   minorUnitsInput,
+  cachedReceiptKey,
 } from "./sales-types";
 import "./sales.css";
 import { attempt, now } from "@/lib/utils";
@@ -105,13 +106,6 @@ export function useSales() {
   const [received, setReceived] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [receiptAccountId, setReceiptAccountId] = useState("");
-  const [refundItemId, setRefundItemId] = useState("");
-  const [refundQuantity, setRefundQuantity] = useState("1");
-  const [refundReason, setRefundReason] = useState("");
-  const [correctionReceived, setCorrectionReceived] = useState("");
-  const [correctionReason, setCorrectionReason] = useState("");
-  const [cancelItemId, setCancelItemId] = useState("");
-  const [cancelItemReason, setCancelItemReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
@@ -1395,13 +1389,6 @@ export function useSales() {
     setWorking(false);
   }
 
-  function cachedReceiptKey(snapshot: SalesSnapshot, id: string) {
-    return Object.entries(snapshot.receipts ?? {}).find(
-      ([key, candidate]) =>
-        key === id || candidate.account.id === id || snapshot.accountIds?.[key] === id,
-    )?.[0];
-  }
-
   async function loadReceipt(id: string) {
     if (!client) return;
     if (!isOnline) {
@@ -1430,276 +1417,6 @@ export function useSales() {
         paymentIds: { ...(salesCache?.paymentIds ?? {}), [id]: parsed.payment.id },
       });
     }
-  }
-
-  async function submitRefund(event: FormEvent) {
-    event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (
-      !client ||
-      !business ||
-      !authorization ||
-      !actorId ||
-      !receipt ||
-      business.refund_mode === "disabled"
-    )
-      return;
-    if (
-      accountPaymentConflicts.some(
-        (conflict) => conflict.payment_id === receipt.payment.id && conflict.status === "pending",
-      )
-    ) {
-      setError("Resuelve primero el conflicto de cobro de esta cuenta.");
-      return;
-    }
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      setError("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    const refundItem = refundItemId ? receipt.items.find((item) => item.id === refundItemId) : null;
-    const quantity = refundItem?.sale_mode === "quantity" ? Number(refundQuantity) : null;
-    if (
-      refundItem?.sale_mode === "quantity" &&
-      (!Number.isSafeInteger(quantity) || quantity! < 1)
-    ) {
-      setError("Indica una cantidad válida.");
-      return;
-    }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          setError("Este celular no tiene permiso vigente para reembolsar.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "refund",
-          payload: {
-            localAccountId: cacheKey,
-            serverAccountId: receipt.account.id,
-            paymentId: receipt.payment.id,
-            localItemId: refundItem?.id ?? null,
-            serverItemId: refundItem?.id ?? null,
-            quantity,
-            reason: refundReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        setPendingSalesCount((count) => count + 1);
-        setNotice(
-          "Reembolso guardado localmente. Puede que otro celular ya haya reembolsado el cobro; se comprobará al sincronizar.",
-        );
-        setRefundReason("");
-        setRefundItemId("");
-        return;
-      }
-      const paymentId =
-        snapshot.paymentIds?.[cacheKey] ??
-        (receipt.payment.id === cacheKey ? undefined : receipt.payment.id);
-      if (!paymentId) {
-        setError("El cobro original aún no está sincronizado; sincroniza antes de reembolsar.");
-        return;
-      }
-      const serverItemId = refundItem
-        ? (Object.values(snapshot.items)
-            .flat()
-            .find((item) => item.id === refundItem.id || item.serverId === refundItem.id)
-            ?.serverId ?? refundItem.id)
-        : null;
-      const { error } = await client.rpc("create_business_refund", {
-        p_operation_id: operationId,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_payment_id: paymentId,
-        p_item_id: serverItemId,
-        p_quantity: quantity,
-        p_reason: refundReason.trim(),
-        p_recorded_at: recordedAt,
-      });
-      if (error) setError(error.message);
-      else {
-        setNotice("Reembolso registrado en la caja abierta y vinculado al cobro original.");
-        setRefundReason("");
-        setRefundItemId("");
-        await loadReceipt(receiptAccountId);
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function submitCorrection(event: FormEvent) {
-    event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!client || !business || !authorization || !actorId || !receipt) return;
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      setError("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const receivedMinor = parseMinorUnits(
-      correctionReceived,
-      currencyScale(business.currency, business.locale),
-      decimalSeparator,
-    );
-    if (
-      receivedMinor === null ||
-      receivedMinor < BigInt(receipt.payment.total_minor_units) ||
-      !correctionReason.trim()
-    ) {
-      setError("El efectivo corregido debe cubrir el total e incluir un motivo.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          setError("Este celular no tiene permiso vigente para corregir cobros.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "correction",
-          payload: {
-            localAccountId: cacheKey,
-            received: receivedMinor.toString(),
-            reason: correctionReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        setPendingSalesCount((count) => count + 1);
-        setNotice(
-          "Corrección guardada localmente sin registrar salida de efectivo. Se comprobará al sincronizar.",
-        );
-      } else {
-        const paymentId = snapshot.paymentIds?.[cacheKey] ?? receipt.payment.id;
-        const { error } = await client.rpc("correct_business_payment", {
-          p_operation_id: operationId,
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_payment_id: paymentId,
-          p_received: receivedMinor.toString(),
-          p_reason: correctionReason.trim(),
-          p_recorded_at: recordedAt,
-        });
-        if (error) setError(error.message);
-        else {
-          setNotice("Corrección registrada sin cambiar el efectivo de caja.");
-          await loadReceipt(receiptAccountId);
-        }
-      }
-      setCorrectionReceived("");
-      setCorrectionReason("");
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-  }
-
-  async function submitItemCancellation(event: FormEvent) {
-    event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!client || !business || !authorization || !actorId || !receipt || !cancelItemId) return;
-    const item = receipt.items.find((line) => line.id === cancelItemId);
-    if (!item) {
-      setError("Selecciona el producto pagado que se va a cancelar.");
-      return;
-    }
-    const refunded = (receipt.refundItems ?? [])
-      .filter((refund) => refund.item_id === item.id)
-      .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), ZERO);
-    if (business.refund_mode === "disabled") {
-      setError(
-        "Los reembolsos están deshabilitados. Pide a una persona autorizada que habilite la opción antes de cancelar el producto.",
-      );
-      return;
-    }
-    if (refunded < BigInt(item.line_total_minor_units)) {
-      setError("Reembolsa el producto completo según la configuración antes de cancelarlo.");
-      return;
-    }
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      setError("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          setError("Este celular no tiene permiso vigente para cancelar productos cobrados.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "cancel_item",
-          payload: {
-            localAccountId: cacheKey,
-            localItemId: item.id,
-            reason: cancelItemReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        setPendingSalesCount((count) => count + 1);
-        setNotice(
-          "Cancelación guardada localmente y vinculada al reembolso. Se comprobará al sincronizar.",
-        );
-      } else {
-        const serverItemId =
-          Object.values(snapshot.items)
-            .flat()
-            .find((candidate) => candidate.id === item.id || candidate.serverId === item.id)
-            ?.serverId ?? item.id;
-        const { error } = await client.rpc("cancel_paid_business_item", {
-          p_operation_id: operationId,
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_item_id: serverItemId,
-          p_reason: cancelItemReason.trim(),
-          p_recorded_at: recordedAt,
-        });
-        if (error) setError(error.message);
-        else {
-          setNotice("Producto cancelado con vínculo al reembolso.");
-          await loadReceipt(receiptAccountId);
-        }
-      }
-      setCancelItemId("");
-      setCancelItemReason("");
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
   }
 
   async function pay(event: FormEvent) {
@@ -1858,15 +1575,11 @@ export function useSales() {
     authorization,
     business,
     cancelEmptyAccount,
-    cancelItemId,
-    cancelItemReason,
     cancelReason,
     cash,
     cashEntryMode,
     cashReviewHistory,
     cashSummary,
-    correctionReason,
-    correctionReceived,
     createAccount,
     createTable,
     decimalSeparator,
@@ -1898,9 +1611,6 @@ export function useSales() {
     receiptAccountId,
     receiptRefundReview,
     received,
-    refundItemId,
-    refundQuantity,
-    refundReason,
     refundReviewHistory,
     refundReviews,
     releaseTable,
@@ -1918,11 +1628,7 @@ export function useSales() {
     session,
     setAccountName,
     setAmount,
-    setCancelItemId,
-    setCancelItemReason,
     setCancelReason,
-    setCorrectionReason,
-    setCorrectionReceived,
     setError,
     setLineServiceStatus,
     setLinkedFrom,
@@ -1931,9 +1637,6 @@ export function useSales() {
     setPendingSalesCount,
     setQuantity,
     setReceived,
-    setRefundItemId,
-    setRefundQuantity,
-    setRefundReason,
     setRefundReviewHistory,
     setRefundReviews,
     setReviewQueueRevision,
@@ -1949,9 +1652,6 @@ export function useSales() {
     setTransferQuantity,
     setWorking,
     startTableAccount,
-    submitCorrection,
-    submitItemCancellation,
-    submitRefund,
     syncSales,
     tableName,
     tables,
