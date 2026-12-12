@@ -449,6 +449,7 @@ export function Notes() {
     }
   }
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- fetch on mount; setters run after awaits
     void load().catch((cause) => setError(errorText(cause)));
   }, []);
   const submit: Submit = async (action) => {
