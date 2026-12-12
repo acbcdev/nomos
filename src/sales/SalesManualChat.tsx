@@ -499,7 +499,7 @@ export function SalesManualChat(
     pedidosEnabled,
     onError,
   } = props;
-  const [manualChatSettings, setManualChatSettings] = useState<ManualChatSettings | null>(null);
+  const [loadedChatSettings, setManualChatSettings] = useState<ManualChatSettings | null>(null);
   const [hashed, setHashed] = useState("");
   const manualChatConfigSource = business
     ? JSON.stringify({
@@ -532,11 +532,10 @@ export function SalesManualChat(
   const mayUseManualChat = !!(
     localPerson?.permissions["orders.write"] || localPerson?.permissions["business.configure"]
   );
+  const canLoadChatSettings = !!(client && manualChatBusinessId && isOnline && mayUseManualChat);
+  const manualChatSettings = canLoadChatSettings ? loadedChatSettings : null;
   useEffect(() => {
-    if (!client || !manualChatBusinessId || !isOnline || !mayUseManualChat) {
-      setManualChatSettings(null);
-      return;
-    }
+    if (!client || !manualChatBusinessId || !canLoadChatSettings) return;
     let ignore = false;
     void client
       .rpc("get_business_manual_chat_settings", { p_business_id: manualChatBusinessId })
@@ -551,7 +550,7 @@ export function SalesManualChat(
     return () => {
       ignore = true;
     };
-  }, [client, manualChatBusinessId, isOnline, mayUseManualChat, onError]);
+  }, [client, manualChatBusinessId, canLoadChatSettings, onError]);
 
   const manualChatContext = buildManualSalesContext(props);
   const approve = (proposal: ManualSalesProposal) =>
