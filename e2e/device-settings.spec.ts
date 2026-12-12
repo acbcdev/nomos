@@ -67,7 +67,7 @@ test("enlaces de Turno abren Configuración y un celular preparado admite PIN of
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.goto("/configuracion#dispositivos");
-  await expect(page.getByText("Red desconectada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sin conexión/ })).toBeVisible();
   await expect(settings.getByRole("heading", { name: "Preparar este dispositivo" })).toHaveCount(0);
   await expect(settings.getByRole("heading", { name: "Autorizaciones" })).toHaveCount(0);
   await expect(settings.getByRole("button", { name: "Guardar PIN" })).toHaveCount(0);

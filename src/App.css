@@ -85,17 +85,17 @@
   border-radius: 100%;
   border: 1px solid #5f655f;
 }
-.accent-dot[data-tone="menta"],
 [data-tone="mint"] {
   background: var(--mint);
 }
-.accent-dot[data-tone="lavanda"],
 [data-tone="lavender"] {
   background: var(--lavender);
 }
-.accent-dot[data-tone="rosa"],
 [data-tone="pink"] {
   background: var(--pink);
+}
+.accent-dot[data-palette] {
+  background: var(--seed);
 }
 .small-note {
   font-size: 12px;

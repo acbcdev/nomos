@@ -75,25 +75,14 @@ test("el marco real agrupa los destinos del negocio y mantiene los atajos móvil
 
   const trigger = page.getByRole("button", { name: "Abrir navegación" });
   if (isMobile) {
-    const shortcuts = page.getByRole("navigation", { name: "Accesos del turno" });
-    await expect(shortcuts.getByRole("link", { name: "Mesas" })).toHaveAttribute(
-      "href",
-      "/ventas#mesas",
-    );
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Navegación" })).toBeVisible();
   }
   const sidebar = page.getByRole("navigation", { name: "Módulos disponibles" });
-  const operation = sidebar.getByRole("button", { name: "Operación" });
-  const administration = sidebar.getByRole("button", { name: "Administración" });
   await expect(sidebar.getByRole("link", { name: "Inicio" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(operation).toHaveAttribute("aria-expanded", "true");
-  await expect(administration).toHaveAttribute("aria-expanded", "false");
-  await administration.focus();
-  await page.keyboard.press("Enter");
   await expect(sidebar.getByRole("link", { name: "Inventario" })).toHaveAttribute(
     "href",
     "/inventario",
@@ -110,7 +99,7 @@ test("el marco real agrupa los destinos del negocio y mantiene los atajos móvil
     await expect(trigger).toBeFocused();
   }
   await context.setOffline(true);
-  await expect(page.getByText("Red desconectada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sin conexión/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     (await page.viewportSize())!.width,
   );

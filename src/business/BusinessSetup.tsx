@@ -354,7 +354,7 @@ export function BusinessSetup() {
   const feedback: Feedback = { working, perform, fail: setError, confirm: setNotice };
   return (
     <BusinessFrame business={business} permissions={myPermissions} active="configuracion">
-      <div className="nomos-shell business-shell" data-accent={business?.accent ?? "menta"}>
+      <div className="nomos-shell business-shell">
         <main id="business-content" className="business-main">
           <header className="business-heading">
             <div>
@@ -363,7 +363,7 @@ export function BusinessSetup() {
               <p>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</p>
             </div>
             {business && (
-              <span className="business-mark" data-accent={business.accent} aria-hidden="true">
+              <span className="business-mark" aria-hidden="true">
                 {business.name.slice(0, 1).toUpperCase()}
               </span>
             )}

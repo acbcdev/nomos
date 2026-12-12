@@ -31,12 +31,7 @@ export function Sales() {
       </main>
     );
   const content = (
-    <div
-      className="nomos-shell"
-      data-accent={
-        (authorization?.snapshot.business as { accent?: string } | undefined)?.accent ?? "menta"
-      }
-    >
+    <div className="nomos-shell">
       <main id="business-content" className="sales-main">
         <SalesHeading tables={activeSalesLink === "mesas"} name={business?.name} />
         <SessionPrompt

@@ -33,7 +33,7 @@ test("configura módulos, identidad y un producto con precio consultable", async
   await page.getByLabel("Formato regional").selectOption("en-US");
   await page.getByLabel("Forma de registrar el efectivo").selectOption("exact");
   await page.getByLabel("Reembolsos").selectOption("total_and_items");
-  await page.getByRole("button", { name: "Lavanda", exact: true }).click();
+  await page.getByRole("button", { name: "Terracota", exact: true }).click();
   const tables = page.getByRole("checkbox", { name: /^Mesas/ });
   const expenses = page.getByRole("checkbox", { name: /^Gastos/ });
   const saveConfiguration = async () => {

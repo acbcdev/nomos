@@ -1,43 +1,12 @@
-import { useState, type MouseEventHandler } from "react";
-import {
-  Banknote,
-  BookOpenText,
-  Boxes,
-  BriefcaseBusiness,
-  Coffee,
-  House,
-  Settings,
-  ShoppingBag,
-  Utensils,
-} from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import type { MouseEventHandler } from "react";
 import { availableBusinessLinks, type BusinessNavigationKey } from "./business-navigation-links";
 
 export type BusinessDestination = BusinessNavigationKey | "inicio";
 export type BusinessLink = ReturnType<typeof availableBusinessLinks>[number];
 
-const icons = {
-  pedidos: ShoppingBag,
-  mesas: Utensils,
-  inventario: Boxes,
-  gastos: Banknote,
-  notas: BookOpenText,
-  configuracion: Settings,
-};
-
-const areas = [
-  { key: "operacion", label: "Operación", icon: Coffee, modules: ["pedidos", "mesas"] },
-  {
-    key: "administracion",
-    label: "Administración",
-    icon: BriefcaseBusiness,
-    modules: ["inventario", "gastos", "notas", "configuracion"],
-  },
+const groups = [
+  { label: "Servicio", modules: ["pedidos", "mesas"] },
+  { label: "Gestión", modules: ["inventario", "gastos", "notas", "configuracion"] },
 ];
 
 type Props = {
@@ -46,63 +15,63 @@ type Props = {
   onNavigate?: MouseEventHandler<HTMLAnchorElement>;
 };
 
-export function BusinessNavigation({ links, active, onNavigate }: Props) {
-  const [selection, setSelection] = useState<{ active: BusinessDestination; open: string[] }>();
-  const groups = areas
-    .map((area) => ({ ...area, links: links.filter((link) => area.modules.includes(link.key)) }))
-    .filter((area) => area.links.length > 0);
-  const current = groups.find((area) => area.links.some((link) => link.key === active));
-  const open =
-    selection?.active === active
-      ? selection.open
-      : groups.slice(0, 1).map((group) => current?.key ?? group.key);
-
+function Destination({
+  href,
+  current,
+  label,
+  onNavigate,
+}: {
+  href: string;
+  current: boolean;
+  label: string;
+  onNavigate?: MouseEventHandler<HTMLAnchorElement>;
+}) {
   return (
-    <nav className="business-navigation" aria-label="Módulos disponibles">
+    <li>
       <a
-        className="business-destination"
-        href="/"
-        aria-current={active === "inicio" ? "page" : undefined}
+        className="relative block py-[0.3125rem] text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:before:absolute aria-[current=page]:before:top-1/2 aria-[current=page]:before:-left-8 aria-[current=page]:before:h-px aria-[current=page]:before:w-4 aria-[current=page]:before:bg-(--nav-mark)"
+        href={href}
+        aria-current={current ? "page" : undefined}
         onClick={onNavigate}
       >
-        <House aria-hidden="true" /> Inicio
+        {label}
       </a>
-      {groups.length > 0 && (
-        <>
-          <p className="business-navigation-caption">Áreas del negocio</p>
-          <Accordion multiple value={open} onValueChange={(open) => setSelection({ active, open })}>
-            {groups.map((area) => (
-              <AccordionItem key={area.key} value={area.key} data-current={area === current}>
-                <AccordionTrigger>
-                  <span className="business-area-icon">
-                    <area.icon aria-hidden="true" />
-                  </span>
-                  {area.label}
-                </AccordionTrigger>
-                <AccordionContent>
-                  <ul>
-                    {area.links.map((link) => {
-                      const Icon = icons[link.key];
-                      return (
-                        <li key={link.key}>
-                          <a
-                            className="business-destination"
-                            href={link.href}
-                            aria-current={active === link.key ? "page" : undefined}
-                            onClick={onNavigate}
-                          >
-                            <Icon aria-hidden="true" /> {link.label}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </>
-      )}
+    </li>
+  );
+}
+
+// Text sidebar: Inicio leads Servicio; groups without authorized destinations disappear.
+export function BusinessNavigation({ links, active, onNavigate }: Props) {
+  return (
+    <nav aria-label="Módulos disponibles">
+      {groups.map((group, index) => {
+        const items = links.filter((link) => group.modules.includes(link.key));
+        if (!items.length && index > 0) return null;
+        return (
+          <section key={group.label}>
+            <p className={`${index ? "mt-8" : "mt-12"} mb-2 text-xs text-faint`}>{group.label}</p>
+            <ul>
+              {index === 0 && (
+                <Destination
+                  href="/"
+                  label="Inicio"
+                  current={active === "inicio"}
+                  onNavigate={onNavigate}
+                />
+              )}
+              {items.map((link) => (
+                <Destination
+                  key={link.key}
+                  href={link.href}
+                  label={link.label}
+                  current={active === link.key}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </nav>
   );
 }

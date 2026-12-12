@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { inventoryStorage } from "@/inventory/storage";
 import { currencyScale } from "./money";
+import { palettes } from "./palettes";
 import type {
   BackendClient,
   Business,
@@ -156,18 +157,18 @@ function AccentChoice({
 }) {
   return (
     <fieldset className="accent-fieldset">
-      <legend>Acento de identidad</legend>
+      <legend>Paleta</legend>
       <ToggleGroup
-        aria-label="Acento del negocio"
+        aria-label="Paleta del negocio"
         value={[accent]}
         onValueChange={(values) => {
           if (values[0]) onChange(values[0]);
         }}
       >
-        {["menta", "lavanda", "rosa"].map((tone) => (
-          <ToggleGroupItem key={tone} value={tone}>
-            <span className="accent-dot" data-tone={tone} aria-hidden="true" />
-            {tone[0].toUpperCase() + tone.slice(1)}
+        {palettes.map(([id, name]) => (
+          <ToggleGroupItem key={id} value={id}>
+            <span className="accent-dot" data-palette={id} aria-hidden="true" />
+            {name}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

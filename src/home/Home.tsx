@@ -22,7 +22,6 @@ import {
 } from "./home-data";
 import { HomeLink, HomeSection, NotesPanel, OperationsPanel, SalesPanel } from "./HomePanels";
 import { useOnline } from "@/lib/use-online";
-import "./home.css";
 
 function AccessPanel({
   icon: Icon,
@@ -34,12 +33,20 @@ function AccessPanel({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby="home-access" className="home-panel home-access">
-      <span className="home-glyph">
+    <section
+      aria-labelledby="home-access"
+      className="min-w-0 rounded-[15px] border border-border bg-card mt-3 flex max-w-[620px] items-start gap-2.5 p-3.5"
+    >
+      <span className="grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink">
         <Icon size={20} aria-hidden="true" />
       </span>
       <div>
-        <h2 id="home-access">{title}</h2>
+        <h2
+          id="home-access"
+          className="mb-1.5 font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
+        >
+          {title}
+        </h2>
         {children}
       </div>
     </section>
@@ -98,7 +105,11 @@ function getHomeNotices(data: HomeData, online: boolean) {
 
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
-    <button className="home-link" type="button" onClick={onRetry}>
+    <button
+      className="inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline"
+      type="button"
+      onClick={onRetry}
+    >
       <RefreshCw size={16} aria-hidden="true" /> Reintentar
     </button>
   );
@@ -111,17 +122,17 @@ function Attention({ notices, onRetry }: { notices: Notice[]; onRetry: () => voi
       id="home-attention"
       detail={`${notices.length} ${notices.length === 1 ? "aviso" : "avisos"}`}
     >
-      <div className="home-panel home-queue">
+      <div className="min-w-0 rounded-[15px] border border-border bg-card grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start px-2 py-1">
         {notices.map(({ title, description, icon: Icon, links, retry }) => (
-          <details key={title}>
-            <summary>
-              <Icon size={17} aria-hidden="true" />
+          <details key={title} className="group">
+            <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 text-[0.8125rem] font-bold hover:bg-muted [&::-webkit-details-marker]:hidden">
+              <Icon size={17} aria-hidden="true" className="text-accent-ink" />
               <span>{title}</span>
-              <ChevronDown size={16} aria-hidden="true" />
+              <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
             </summary>
-            <div className="home-notice-copy">
+            <div className="pr-2 pb-1.5 pl-8 text-[0.8125rem] text-muted-foreground">
               <p>{description}</p>
-              <div className="home-inline-actions">
+              <div className="flex flex-wrap items-center gap-x-3.5">
                 {links?.map(({ label, href }) => (
                   <HomeLink key={href} href={href}>
                     {label}
@@ -152,12 +163,12 @@ function MissingBusiness({
         icon={CloudOff}
         title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
       >
-        <p className="home-muted">
+        <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
           {online
             ? "Vuelve a intentar para consultar tu espacio de trabajo."
             : "Conéctate para iniciar sesión o configurar el negocio."}
         </p>
-        <div className="home-inline-actions">
+        <div className="flex flex-wrap items-center gap-x-3.5">
           {online && <Retry onRetry={onRetry} />}
           <HomeLink href="/configuracion">Ir a Configuración</HomeLink>
         </div>
@@ -168,12 +179,12 @@ function MissingBusiness({
       icon={Store}
       title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}
     >
-      <p className="home-muted">
+      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
         {data.hasSession
           ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
           : "Inicia sesión para entrar a un negocio existente o crea uno para empezar."}
       </p>
-      <div className="home-inline-actions">
+      <div className="flex flex-wrap items-center gap-x-3.5">
         <HomeLink primary href="/configuracion">
           {data.hasSession ? "Configurar negocio" : "Iniciar sesión o crear un negocio"}
         </HomeLink>
@@ -191,7 +202,7 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
         business.enabled_modules.length ? "No tienes módulos disponibles" : "No hay módulos activos"
       }
     >
-      <p className="home-muted">
+      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
         {canConfigure
           ? "Habilita los módulos que necesita el negocio desde Configuración."
           : "Pide a quien administra el negocio que revise los módulos y tus permisos."}
@@ -211,7 +222,9 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
 function PrepareDevice() {
   return (
     <AccessPanel icon={Smartphone} title="Prepara este celular">
-      <p className="home-muted">Selecciona quién va a operar antes de abrir el turno de ventas.</p>
+      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+        Selecciona quién va a operar antes de abrir el turno de ventas.
+      </p>
       <HomeLink primary href="/configuracion#dispositivos">
         Preparar el celular o entrar con PIN
       </HomeLink>
@@ -226,9 +239,16 @@ function SectionJumps({
 }) {
   if (!sections.length) return null;
   return (
-    <nav className="home-section-jumps" aria-label="Secciones de Inicio">
+    <nav
+      className="-mt-2 -mb-1.5 flex flex-wrap gap-x-3.5 border-b border-border"
+      aria-label="Secciones de Inicio"
+    >
       {sections.map(({ id, label, icon: Icon }) => (
-        <a key={id} href={`#${id}`}>
+        <a
+          key={id}
+          href={`#${id}`}
+          className="inline-flex min-h-11 items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline"
+        >
           <Icon size={16} aria-hidden="true" />
           {label}
         </a>
@@ -266,7 +286,7 @@ function HomeContent({
     { visible: notes, id: "home-notes", label: "Notas", icon: BookOpenText },
   ].filter(({ visible }) => visible);
   return (
-    <div className="home-sections">
+    <div className="grid gap-6 pt-3">
       <SectionJumps sections={sections} />
       {!available && <NoModules data={data} business={business} />}
       {available && !data.operatorReady && <PrepareDevice />}
@@ -316,15 +336,20 @@ export function Home() {
       active="inicio"
       contentId="home-content"
       operator={data?.operator}
+      device={data?.device}
       pending={business ? { count: pending, scope: "negocio" } : undefined}
     >
-      <main className="home-main" id="home-content" tabIndex={-1}>
-        <header className="home-page-heading">
-          <h1>Inicio</h1>
-          <div>
+      <main
+        className="mx-auto w-full max-w-[1080px] px-[clamp(12px,4vw,50px)] pb-14"
+        id="home-content"
+        tabIndex={-1}
+      >
+        <header className="flex min-h-16 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3">
+          <h1 className="font-serif text-4xl font-normal tracking-[-0.02em]">Inicio</h1>
+          <div className="text-xs text-muted-foreground">
             <p>{date}</p>
             {data?.device && (
-              <p className="home-device">
+              <p className="flex items-center gap-1.5 wrap-anywhere">
                 <Smartphone size={15} aria-hidden="true" /> {data.device}
                 {data.operatorReady && data.operator ? ` · ${data.operator}` : ""}
               </p>
@@ -332,7 +357,7 @@ export function Home() {
           </div>
         </header>
         {!ready ? (
-          <p className="home-loading" role="status">
+          <p className="mt-3 text-muted-foreground" role="status">
             Cargando tu espacio de trabajo…
           </p>
         ) : data ? (
