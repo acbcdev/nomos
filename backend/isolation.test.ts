@@ -40,7 +40,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
       const setup = await person.rpc("update_business_setup", {
         p_business_id: businessId,
         p_name: "Negocio con reglas",
-        p_accent: "lavanda",
+        p_accent: "ciruela",
         p_currency: "USD",
         p_locale: "es-CO",
         p_time_zone: "America/Bogota",
@@ -65,7 +65,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
         .eq("id", businessId)
         .single();
       assert.deepEqual(row.data, {
-        accent: "lavanda",
+        accent: "ciruela",
         currency: "USD",
         locale: "es-CO",
         time_zone: "America/Bogota",
@@ -78,7 +78,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/Bogota",
@@ -151,7 +151,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
       const sensitiveUpdate = await person.rpc("update_business_configuration", {
         p_business_id: businessId,
         p_name: "Negocio con reglas",
-        p_accent: "lavanda",
+        p_accent: "ciruela",
         p_currency: "USD",
         p_locale: "es-CO",
         p_time_zone: "America/Guayaquil",
@@ -1463,7 +1463,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/Bogota",
@@ -1622,7 +1622,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/Bogota",
@@ -1964,7 +1964,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/Bogota",
@@ -1998,7 +1998,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/Bogota",
@@ -2036,7 +2036,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
       const currencyChange = await person.rpc("update_business_setup", {
         p_business_id: businessId,
         p_name: "Negocio con reglas",
-        p_accent: "lavanda",
+        p_accent: "ciruela",
         p_currency: "EUR",
         p_locale: "es-CO",
         p_time_zone: "America/Bogota",
@@ -2053,7 +2053,7 @@ test("an authenticated person creates and reads a synthetic operation for their 
           await person.rpc("update_business_setup", {
             p_business_id: businessId,
             p_name: "Negocio con reglas",
-            p_accent: "lavanda",
+            p_accent: "ciruela",
             p_currency: "USD",
             p_locale: "es-CO",
             p_time_zone: "America/New_York",
