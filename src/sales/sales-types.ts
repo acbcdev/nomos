@@ -13,6 +13,7 @@ export type Business = {
   name: string;
   currency: string;
   locale: string;
+  accent?: string;
   enabled_modules: string[];
   cash_entry_mode: CashEntryMode;
   counter_payment_timing: "before_service" | "after_service";

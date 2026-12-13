@@ -118,7 +118,7 @@ export function useInventory() {
     setActor(getLocalActiveUser(businessId));
     const profile = await client
       .from("test_businesses")
-      .select("id,name,enabled_modules")
+      .select("id,name,enabled_modules,accent")
       .eq("id", businessId)
       .single();
     if (profile.error) throw profile.error;

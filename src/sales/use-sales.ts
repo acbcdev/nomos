@@ -416,7 +416,7 @@ export function useSales() {
         const profile = await client
           .from("test_businesses")
           .select(
-            "id,name,currency,locale,enabled_modules,cash_entry_mode,counter_payment_timing,takeout_payment_timing,refund_mode,counter_service_tracking,takeout_service_tracking",
+            "id,name,currency,locale,accent,enabled_modules,cash_entry_mode,counter_payment_timing,takeout_payment_timing,refund_mode,counter_service_tracking,takeout_service_tracking",
           )
           .eq("id", membership.data.business_id)
           .single();

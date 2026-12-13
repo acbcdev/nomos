@@ -488,7 +488,7 @@ async function readExpenses(apply: (patch: Partial<Loaded>) => void): Promise<Pa
     ) ?? null;
   const profile = await client
     .from("test_businesses")
-    .select("id,name,currency,locale,enabled_modules")
+    .select("id,name,currency,locale,accent,enabled_modules")
     .eq("id", businessId)
     .single();
   if (profile.error) throw profile.error;

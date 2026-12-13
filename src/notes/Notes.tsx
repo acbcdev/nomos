@@ -417,7 +417,7 @@ export function Notes() {
     setCanReadCosts(Boolean(granted["costs.read"]));
     const profile = await client
       .from("test_businesses")
-      .select("id,name,enabled_modules,currency,locale")
+      .select("id,name,enabled_modules,currency,locale,accent")
       .eq("id", membership.data.business_id)
       .single();
     if (profile.error) throw profile.error;
