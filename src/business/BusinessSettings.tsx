@@ -167,7 +167,7 @@ function AccentChoice({
       >
         {palettes.map(([id, name]) => (
           <ToggleGroupItem key={id} value={id}>
-            <span className="accent-dot" data-palette={id} aria-hidden="true" />
+            <span className="accent-dot bg-seed" data-palette={id} aria-hidden="true" />
             {name}
           </ToggleGroupItem>
         ))}

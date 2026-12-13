@@ -62,11 +62,23 @@ function Profile({ operator, device }: { operator?: string | null; device?: stri
   );
 }
 
+const pendingWords = { ventas: ["venta", "ventas"], negocio: ["operación", "operaciones"] };
+
+function statusDetail(online: boolean, count: number, scope: "negocio" | "ventas" = "negocio") {
+  const network = online
+    ? "Red disponible."
+    : "Sin conexión. Lo que registres se guarda en este celular.";
+  const [one, many] = pendingWords[scope];
+  if (count === 1) return `${network} Una ${one} espera sincronizarse.`;
+  if (count > 1) return `${network} ${count} ${many} esperan sincronizarse.`;
+  if (online) return `${network} No hay nada pendiente de sincronizar.`;
+  return `${network} Se enviará al volver la red.`;
+}
+
 function Status({ online, pending }: { online: boolean; pending?: Props["pending"] }) {
   const count = pending?.count ?? 0;
-  const what = pending?.scope === "ventas" ? "venta" : "operación";
   return (
-    <div className="ml-auto">
+    <div className="ml-auto" aria-live="polite">
       <button
         type="button"
         className="inline-flex min-h-11 items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-muted-foreground [anchor-name:--business-status]"
@@ -92,16 +104,7 @@ function Status({ online, pending }: { online: boolean; pending?: Props["pending
         className="inset-auto mt-1 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-4 text-[0.8125rem] text-foreground [position-anchor:--business-status] [position-area:bottom_span-left]"
       >
         <p className="mb-1 font-semibold">Este dispositivo</p>
-        <p role="status">
-          {online ? "Red disponible." : "Sin conexión. Lo que registres se guarda en este celular."}{" "}
-          {count > 0
-            ? count === 1
-              ? `Una ${what} espera sincronizarse.`
-              : `${count} ${what === "venta" ? "ventas" : "operaciones"} esperan sincronizarse.`
-            : online
-              ? "No hay nada pendiente de sincronizar."
-              : "Se enviará al volver la red."}
-        </p>
+        <p role="status">{statusDetail(online, count, pending?.scope)}</p>
       </div>
     </div>
   );
@@ -129,7 +132,11 @@ export function BusinessFrame({
   // On <html> so portaled dialogs and popovers share the palette.
   const palette = business?.accent;
   useEffect(() => {
-    if (palette) document.documentElement.dataset.palette = palette;
+    if (!palette) return;
+    document.documentElement.dataset.palette = palette;
+    return () => {
+      delete document.documentElement.dataset.palette;
+    };
   }, [palette]);
   const online = useOnline();
   const links = availableBusinessLinks(business?.enabled_modules, permissions);

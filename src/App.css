@@ -94,9 +94,6 @@
 [data-tone="pink"] {
   background: var(--pink);
 }
-.accent-dot[data-palette] {
-  background: var(--seed);
-}
 .small-note {
   font-size: 12px;
   line-height: 1.6;

@@ -624,7 +624,7 @@ export function Expenses() {
 
   if (!client)
     return (
-      <main className="business-page">
+      <main className="mx-auto w-full max-w-[1040px] px-[clamp(12px,3vw,32px)] pt-6 pb-12 [&_h1]:text-[clamp(24px,4vw,36px)] [&_h1]:font-extrabold [&>header]:pb-4">
         <h1>Gastos</h1>
         <p>Configura el backend local para continuar.</p>
       </main>
@@ -634,7 +634,10 @@ export function Expenses() {
   const pending = drafts.filter((draft) => draft.status === "pending");
   return (
     <BusinessFrame business={business} permissions={person} active="gastos">
-      <main id="business-content" className="business-page">
+      <main
+        id="business-content"
+        className="mx-auto w-full max-w-[1040px] px-[clamp(12px,3vw,32px)] pt-6 pb-12 [&_h1]:text-[clamp(24px,4vw,36px)] [&_h1]:font-extrabold [&>header]:pb-4"
+      >
         <header className="business-header">
           <div>
             <p className="eyebrow">REGISTROS DEL NEGOCIO</p>

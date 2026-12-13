@@ -12,6 +12,13 @@ import {
 // React Compiler cannot lower BigInt literals inside components.
 const ZERO = 0n;
 
+export const muted = "text-[0.8125rem] text-muted-foreground wrap-anywhere";
+export const card = "min-w-0 rounded-[15px] border border-border bg-card";
+export const link =
+  "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline";
+export const glyph =
+  "grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink";
+
 export function HomeLink({
   href,
   children,
@@ -25,7 +32,7 @@ export function HomeLink({
 }) {
   return (
     <a
-      className={`${className} ${primary ? "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-[10px] bg-primary px-3.5 py-2 text-[0.8125rem] font-bold text-primary-foreground transition-transform hover:bg-[color-mix(in_srgb,var(--primary)_82%,var(--foreground)_8%)] active:scale-[0.98]" : "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline"}`}
+      className={`${className} ${primary ? "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-[10px] bg-primary px-3.5 py-2 text-[0.8125rem] font-bold text-primary-foreground transition-transform hover:bg-[color-mix(in_srgb,var(--primary)_82%,var(--foreground)_8%)] active:scale-[0.98]" : link}`}
       href={href}
     >
       {children}
@@ -122,7 +129,7 @@ function AccountItems({
         <h3 className="mt-0.5 mb-1 font-serif text-[clamp(23px,2.6vw,35px)] font-normal tracking-[-0.02em] wrap-anywhere">
           {account.name}
         </h3>
-        <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+        <p className={muted}>
           {items === undefined
             ? "Cargando productos…"
             : items === null
@@ -139,9 +146,7 @@ function AccountItems({
             {money(total, business)}
           </strong>
         )}
-        <span className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-          Abierta a las {time(account.created_at, business)}
-        </span>
+        <span className={muted}>Abierta a las {time(account.created_at, business)}</span>
       </div>
     </div>
   );
@@ -183,7 +188,7 @@ function SalesPrompt({ canOpen, accountCount }: { canOpen: boolean; accountCount
         <h3 className="font-serif text-[clamp(23px,2.6vw,35px)] font-normal tracking-[-0.02em]">
           {title}
         </h3>
-        <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">{description}</p>
+        <p className={muted}>{description}</p>
       </div>
     </div>
   );
@@ -243,7 +248,7 @@ export function SalesPanel({ data, business }: { data: HomeData; business: HomeB
       title="Turno de ventas"
       detail={accountsDetail(data.accounts?.length)}
     >
-      <div className="min-w-0 rounded-[15px] border border-border bg-card p-[clamp(13px,2vw,22px)]">
+      <div className={`${card} p-[clamp(13px,2vw,22px)]`}>
         <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
           <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
             <span
@@ -252,11 +257,7 @@ export function SalesPanel({ data, business }: { data: HomeData; business: HomeB
             />
             {cashLabel(data.cashStatus)}
           </span>
-          {data.openedAt && (
-            <span className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-              Desde {time(data.openedAt, business)}
-            </span>
-          )}
+          {data.openedAt && <span className={muted}>Desde {time(data.openedAt, business)}</span>}
         </div>
         {account && accounts && !canOpen ? (
           <AccountPicker
@@ -270,9 +271,7 @@ export function SalesPanel({ data, business }: { data: HomeData; business: HomeB
           <SalesPrompt canOpen={canOpen} accountCount={data.accounts?.length} />
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-border pt-2">
-          <span className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-            {previewSource(showsAccount, data.cached)}
-          </span>
+          <span className={muted}>{previewSource(showsAccount, data.cached)}</span>
           <HomeLink href="/ventas" primary>
             {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
           </HomeLink>
@@ -297,11 +296,11 @@ export function OperationsPanel({ data, business }: { data: HomeData; business: 
           return (
             <article
               key={key}
-              className="min-w-0 rounded-[15px] border border-border bg-card flex flex-col items-start px-3 pt-3 pb-0.5"
+              className={`${card} flex flex-col items-start px-3 pt-3 pb-0.5`}
               data-kind={key}
             >
               <h3 className="flex items-center gap-2 text-[0.9375rem] font-bold">
-                <span className="grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink">
+                <span className={glyph}>
                   <Icon size={18} aria-hidden="true" />
                 </span>
                 {label}
@@ -319,7 +318,7 @@ export function OperationsPanel({ data, business }: { data: HomeData; business: 
                         </strong>{" "}
                         en servicio
                       </p>
-                      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+                      <p className={muted}>
                         {occupied.length
                           ? occupied
                               .slice(0, 4)
@@ -328,12 +327,10 @@ export function OperationsPanel({ data, business }: { data: HomeData; business: 
                           : "Ninguna mesa en servicio"}
                         {occupied.length > 4 ? ` · ${occupied.length - 4} más` : ""}
                       </p>
-                      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-                        {data.tables.length - occupied.length} disponibles
-                      </p>
+                      <p className={muted}>{data.tables.length - occupied.length} disponibles</p>
                     </>
                   ) : (
-                    <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+                    <p className={muted}>
                       {data.tables
                         ? "Aún no hay mesas."
                         : "No pudimos confirmar el estado de las mesas."}
@@ -353,7 +350,7 @@ export function OperationsPanel({ data, business }: { data: HomeData; business: 
                       ))}
                     </dl>
                   ) : (
-                    <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+                    <p className={muted}>
                       {data.stock
                         ? "Aún no hay artículos activos."
                         : "No hay un resumen de existencias disponible."}
@@ -370,12 +367,10 @@ export function OperationsPanel({ data, business }: { data: HomeData; business: 
                           {money(expense.amount_minor_units, business)}
                         </strong>
                       </p>
-                      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-                        {expense.description}
-                      </p>
+                      <p className={muted}>{expense.description}</p>
                     </>
                   ) : (
-                    <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+                    <p className={muted}>
                       {data.expenses
                         ? "Aún no hay gastos sincronizados."
                         : "No hay un resumen de gastos disponible."}
@@ -432,12 +427,9 @@ export function NotesPanel({ data }: { data: HomeData }) {
       {entries.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start">
           {entries.map((entry) => (
-            <details
-              key={`${entry.meta}-${entry.id}`}
-              className="min-w-0 rounded-[15px] border border-border bg-card group"
-            >
+            <details key={`${entry.meta}-${entry.id}`} className={`${card} group`}>
               <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 text-[0.8125rem] font-bold hover:bg-muted [&::-webkit-details-marker]:hidden">
-                <span className="grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink">
+                <span className={glyph}>
                   <BookOpenText size={17} aria-hidden="true" />
                 </span>
                 <span>
@@ -457,7 +449,7 @@ export function NotesPanel({ data }: { data: HomeData }) {
           ))}
         </div>
       ) : (
-        <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+        <p className={muted}>
           {data.notes && data.recipes
             ? "Aún no hay apuntes ni recetas."
             : "No hay vistas previas disponibles."}

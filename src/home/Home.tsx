@@ -20,7 +20,17 @@ import {
   type HomeBusiness,
   type HomeData,
 } from "./home-data";
-import { HomeLink, HomeSection, NotesPanel, OperationsPanel, SalesPanel } from "./HomePanels";
+import {
+  card,
+  glyph,
+  HomeLink,
+  HomeSection,
+  link,
+  muted,
+  NotesPanel,
+  OperationsPanel,
+  SalesPanel,
+} from "./HomePanels";
 import { useOnline } from "@/lib/use-online";
 
 function AccessPanel({
@@ -35,9 +45,9 @@ function AccessPanel({
   return (
     <section
       aria-labelledby="home-access"
-      className="min-w-0 rounded-[15px] border border-border bg-card mt-3 flex max-w-[620px] items-start gap-2.5 p-3.5"
+      className={`${card} mt-3 flex max-w-[620px] items-start gap-2.5 p-3.5`}
     >
-      <span className="grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink">
+      <span className={glyph}>
         <Icon size={20} aria-hidden="true" />
       </span>
       <div>
@@ -105,11 +115,7 @@ function getHomeNotices(data: HomeData, online: boolean) {
 
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
-    <button
-      className="inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline"
-      type="button"
-      onClick={onRetry}
-    >
+    <button className={link} type="button" onClick={onRetry}>
       <RefreshCw size={16} aria-hidden="true" /> Reintentar
     </button>
   );
@@ -122,7 +128,9 @@ function Attention({ notices, onRetry }: { notices: Notice[]; onRetry: () => voi
       id="home-attention"
       detail={`${notices.length} ${notices.length === 1 ? "aviso" : "avisos"}`}
     >
-      <div className="min-w-0 rounded-[15px] border border-border bg-card grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start px-2 py-1">
+      <div
+        className={`${card} grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start px-2 py-1`}
+      >
         {notices.map(({ title, description, icon: Icon, links, retry }) => (
           <details key={title} className="group">
             <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 text-[0.8125rem] font-bold hover:bg-muted [&::-webkit-details-marker]:hidden">
@@ -163,7 +171,7 @@ function MissingBusiness({
         icon={CloudOff}
         title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
       >
-        <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+        <p className={muted}>
           {online
             ? "Vuelve a intentar para consultar tu espacio de trabajo."
             : "Conéctate para iniciar sesión o configurar el negocio."}
@@ -179,7 +187,7 @@ function MissingBusiness({
       icon={Store}
       title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}
     >
-      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+      <p className={muted}>
         {data.hasSession
           ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
           : "Inicia sesión para entrar a un negocio existente o crea uno para empezar."}
@@ -202,7 +210,7 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
         business.enabled_modules.length ? "No tienes módulos disponibles" : "No hay módulos activos"
       }
     >
-      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
+      <p className={muted}>
         {canConfigure
           ? "Habilita los módulos que necesita el negocio desde Configuración."
           : "Pide a quien administra el negocio que revise los módulos y tus permisos."}
@@ -222,9 +230,7 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
 function PrepareDevice() {
   return (
     <AccessPanel icon={Smartphone} title="Prepara este celular">
-      <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
-        Selecciona quién va a operar antes de abrir el turno de ventas.
-      </p>
+      <p className={muted}>Selecciona quién va a operar antes de abrir el turno de ventas.</p>
       <HomeLink primary href="/configuracion#dispositivos">
         Preparar el celular o entrar con PIN
       </HomeLink>
@@ -244,11 +250,7 @@ function SectionJumps({
       aria-label="Secciones de Inicio"
     >
       {sections.map(({ id, label, icon: Icon }) => (
-        <a
-          key={id}
-          href={`#${id}`}
-          className="inline-flex min-h-11 items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline"
-        >
+        <a key={id} href={`#${id}`} className={link}>
           <Icon size={16} aria-hidden="true" />
           {label}
         </a>

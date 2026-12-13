@@ -1,4 +1,4 @@
-// Ids match test_businesses.accent; colors live in palettes.css.
+// Ids match test_businesses.accent; colors live in src/index.css.
 export const palettes = [
   ["cuaderno", "Cuaderno"],
   ["terracota", "Terracota"],
