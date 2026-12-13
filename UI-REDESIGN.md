@@ -37,9 +37,10 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 ### Candidatas a vistas nuevas (por decidir)
 
 - [ ] **Login**: pantalla de acceso independiente, solo si se decide separar el formulario de acceso actual de `/configuracion`; definir su ruta y retorno al Home `/`.
-- [ ] **Mesas**: vista de servicio que muestre disponibilidad, cuentas activas y acceso rápido a cada mesa. Acordar si será pestaña o ruta antes de diseñar.
+- [ ] **Mesas**: vista de servicio que muestre disponibilidad, cuentas activas y acceso rápido a cada mesa. Decidido en prototipo: plano por áreas con ventas directas incluidas (ver «Decisiones del prototipo de Inicio»); falta acordar pestaña o ruta.
+- [ ] **Configuración › Mesas**: crear áreas, mesas, tipo de mesa y su casilla en la cuadrícula del área.
 - [ ] **Caja y turno**: resumen de caja, movimientos y cierre accesibles desde Mesas. Decidir si será una sección o una vista propia.
-- [ ] **Pedidos programados**: diseñar el registro y seguimiento de encargos con entrega posterior, aparte del servicio en mesa.
+- [ ] **Encargos** (antes «Pedidos programados»): diseñar el registro y seguimiento de encargos con entrega posterior, aparte del servicio en mesa. El prototipo solo muestra la lista; falta «Nuevo encargo».
 - [ ] **Bandeja “Por revisar”**: lista priorizada con filtros por tipo/estado y un detalle por caso; evitar replicar la lógica de revisión ya existente.
 - [ ] **Detalle de artículo / movimientos**: ficha con existencias e historial cuando se necesite más que la lista actual de inventario.
 - [ ] **Detalle de gasto**: consulta de comprobante, importe, estado de sincronización y vínculo de inventario.
@@ -49,6 +50,21 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 **No contar como vistas faltantes:** capacidades que ya aparecen como formularios, secciones o diálogos dentro de una ruta (por ejemplo, cobrar, registrar movimiento, editar receta). Primero evaluar si necesitan jerarquía visual o navegación propia; extraerlas solo si mejora el trabajo real.
 
 ## 1. Marco común de la aplicación
+
+### Base conceptual: prototipo de marco (2026-12-11)
+
+Referencia viva: `prototypes/marco/` (ronda 2, distribución **Cuaderno**; la ronda 1 queda en `prototypes/marco/ronda-1/`). Es la base que toman las demás pantallas, empezando por `prototypes/inicio/`. No está en producción.
+
+- **Barra lateral de texto:** marca «Nomos» con el nombre del negocio debajo; destinos agrupados en **Servicio** (Inicio, Mesas, Encargos) y **Gestión** (Inventario, Gastos, Notas, Configuración); el activo se marca con peso y una raya a la izquierda (con el acento en paletas de color). Al pie: persona activa y dispositivo. Sin iconos.
+- **Móvil:** la barra lateral pasa a un cajón (`dialog`) con el mismo contenido; en la barra superior quedan marca, menú y estado.
+- **Estado del dispositivo:** arriba a la derecha, «En línea / Sin conexión · N pendientes». Al tocarlo se abre un detalle que explica qué queda guardado en el celular.
+- **Voz editorial:** serifa para títulos, encabezados de sección y frases de resumen; sans (Manrope) para datos, filas y controles. Pendiente: incluir una serifa propia en producción (hoy usa la del sistema).
+- **Base compartida, una sola vez:** una familia, pocos tamaños (`--t-xs`, `--t-sm`, `--t-md` más los títulos), un radio (`--radius`), líneas finas en lugar de sombras, importes con cifras tabulares.
+- **Estado = punto + texto:** el color va en un punto; el texto queda neutro (por cobrar en ámbar, en preparación en azul, en servicio en verde).
+- **Paletas como eje propio:** 12 paletas (Cuaderno, Terracota, Salvia, Porcelana, Pizarra, Ciruela, Mostaza, Bruma, Lino, Nube, Rosa, Menta) que solo cambian color (papel, tinta, material de la barra lateral, acento y estados), nunca tipografía ni radio. Claro u oscuro sigue al dispositivo; los oscuros no llegan a negro.
+- **Acento con contraste calculado:** cada paleta define un color semilla; el texto sobre el acento (negro o blanco) se elige por contraste, y en oscuro el acento se aclara.
+- **Elección de paleta:** en Configuración › Apariencia; se guarda en el navegador.
+- **Páginas de área:** encabezado con antetítulo (Servicio / Gestión), título y una línea de descripción; debajo, secciones con encabezado, contador y filtro segmentado cuando aplica.
 
 - [ ] Definir identidad visual: paleta, tipografía, escala de espacios, radios, bordes, elevación e iconografía.
 - [ ] Diseñar cabecera con identidad del negocio, módulo actual y acceso al inicio.
@@ -62,6 +78,30 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 - [ ] Revisar foco de teclado, etiquetas, contraste, objetivos táctiles, lectores de pantalla y movimiento reducido.
 
 ## 2. Home e inicio (`/`)
+
+### Decisiones del prototipo de Inicio (2026-12-11)
+
+Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el marco de `prototypes/marco/`. No está en producción.
+
+- **Estructura «Panel»:** las mesas a la izquierda; la cuenta elegida queda fija a la derecha (productos, agregar, pedir la cuenta, cobrar), sin diálogo. Debajo del plano: Ventas directas y Gestión. A la derecha, bajo la cuenta: Próximos encargos y Por atender. En móvil el orden es plano → cuenta → resto, para que la cuenta quede junto a la mesa tocada.
+- **Venta directa = ticket, no cuenta:** «Venta directa» abre «Nuevo ticket» en el panel derecho; se tocan productos (se agrupan: «2 × Latte»), se cobra y termina. No queda nada abierto; la sección Ventas directas lista los tickets cobrados del turno, solo lectura.
+- **Gestión en Inicio (variante «Resumen», 2026-12-12):** una sección «Gestión» con una fila por módulo (Inventario, Gastos, Notas): nombre, una frase del estado de hoy y una flecha que lleva al módulo. Sin cifras grandes ni detalle; eso vive en cada módulo. Configuración no aparece. Filas sin líneas divisorias: el texto queda alineado al borde de la sección y el hover es un fondo redondeado que sobresale 0.75rem por lado (con líneas, un hover que se sale de ellas choca con los bordes redondeados). Descartadas: franja de mini-tarjetas, avisos agrupados por módulo, frase en el encabezado y filas desplegables.
+- **Nombres:** «Pedidos» pasa a llamarse **Encargos** y queda solo para entregas posteriores. **Mesas** maneja todas las ventas del turno, también las directas (sin mesa / para llevar). No usar «Mostrador» en la UI.
+- **Plano de mesas:** un solo bloque con todas las mesas; cada **área** (definida por el negocio) es una región con un tinte derivado del acento de la paleta, nunca de los colores de estado. Solo mesas: sin paredes, ventana, barra ni caja.
+- **Tipos de mesa:** redonda (2), cuadrada (4), rectangular (6), sofá (4) y alta (2), dibujadas desde arriba con trazo fino y sus sillas.
+- **Posición:** cada mesa ocupa una casilla (columna, fila) de la cuadrícula de su área; así nunca se superponen y se ven bien en móvil. Crear áreas, mesas, tipos y posiciones va en **Configuración › Mesas**, no en Inicio.
+- **Estado y selección:** mesa libre punteada; en servicio en verde; por cobrar en ámbar. Al elegir una mesa, las demás se atenúan y la elegida toma su color de estado sobre toda la ficha (dibujo, estado y valor). Tocarla otra vez quita la selección. El hover no cambia el color de estado de las mesas ocupadas. Una cuenta sin productos muestra «Recién abierta», sin importe.
+- **Cobro con teclado (2026-12-12):** «Cobrar» abre una hoja (abajo en móvil, centrada en escritorio) con el total, el efectivo recibido en grande, botones de billete (Exacto y los siguientes redondeos: 48.500 → 49.000, 50.000, 60.000) y un teclado numérico; el botón principal dice el resultado («Cobrar · cambio $ 1.500», «Faltan $ 8.500») y no se activa si el efectivo no alcanza. Al cobrar, la misma hoja muestra el cambio que hay que entregar y «Listo». Vale igual para una cuenta de mesa y para una venta directa, en Inicio y en Mesas. Implementado en `prototypes/inicio/Cobro.tsx`. Descartadas: cobro dentro del panel (en el celular el teclado del sistema tapa media pantalla) y «un toque» con deshacer (no guarda el efectivo recibido).
+- **Medio de pago (2026-12-12):** arriba de la hoja, un selector con los medios que el negocio activó: Efectivo, Nequi, Bre-B y Tarjeta. Efectivo usa el teclado y calcula el cambio. Los demás muestran el total, cómo comprobarlo (app de Nequi, banco para la llave Bre-B, comprobante del datáfono), una referencia opcional y «Confirmé el pago por …». La verificación es manual. El medio categoriza cada cobro: aparece en el recibo, en Ventas directas y en un desglose del turno («Cobrado: Efectivo … · Nequi …»). Solo el efectivo cuenta para la caja.
+- **Cambios de dominio que exige el medio de pago** (hoy `business_account_payments` solo admite efectivo y exige `register_id`, `received` y `change`):
+  - [ ] Columna de medio y referencia opcional en `business_account_payments`; `received`/`change` solo para efectivo.
+  - [ ] Configuración › Cobros: activar medios por negocio (la llave Bre-B o la cuenta Nequi solo como dato de referencia).
+  - [ ] Cierre de caja: esperar solo el efectivo; el resto se informa por medio.
+  - [ ] Correcciones y reembolsos según el medio (un reembolso por Nequi no sale del cajón).
+  - [ ] Permisos: `cash.collect` hoy significa «Cobrar en efectivo»; definir si los otros medios usan el mismo permiso.
+  - Pendiente de decidir: pago mixto (efectivo + Nequi en una cuenta) choca con `account_id unique`; verificación automática con banco o pasarela, que requiere investigar proveedores y choca con la operación sin conexión.
+- **Falta para el cobro:** el modo `exact` de `cash_entry_mode` (hoy la hoja siempre pide el efectivo recibido), el estado guardado en el celular sin conexión y el recibo para compartir o imprimir.
+- **Falta para implementar:** `business_tables` solo tiene `name` y `status`; hace falta guardar área, tipo, columna y fila (migración + RPC), la vista Configuración › Mesas y el marco nuevo en producción (Fase 1).
 
 - [ ] Rediseñar el inicio operativo existente para hacer más claras la acción principal, las alertas y los accesos por permiso.
 - [ ] Mejorar la presentación del negocio y la persona/dispositivo activos cuando esa información esté disponible.
