@@ -1,0 +1,615 @@
+/* Inicio variants on top of the marco shell. Composition only; tokens come from marco. */
+
+/* Entrance: short rise, ease-out, small stagger. Picker swaps stay instant. */
+.h-rise {
+  animation: h-rise 260ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes h-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+@keyframes h-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.h-head {
+  margin-bottom: 3.5rem;
+}
+.v-shell .h-head h1 {
+  margin-top: 0.5rem;
+  font-size: 3.25rem;
+}
+.h-head .e-summary {
+  margin-top: 1.25rem;
+  max-width: 40ch;
+}
+.v-shell .n-section-head > :is(.n-primary, .h-more) {
+  margin-left: auto;
+}
+.h-more {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.1875rem;
+}
+.h-new {
+  gap: 0.375rem;
+}
+.n-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.h-empty {
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.v-shell .n-row[aria-pressed="true"] {
+  background: var(--wash);
+}
+
+/* Sale detail (dialog body or side panel) */
+.h-detail .n-lines {
+  margin-top: 0.5rem;
+}
+.h-detail .h-empty {
+  margin-top: 0.5rem;
+}
+.h-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 1rem;
+}
+.h-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.h-detail-actions .n-primary {
+  height: 2.75rem;
+}
+
+/* Encargos */
+.h-encargos li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+}
+.h-encargos small {
+  display: block;
+}
+.h-when {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.h-pay {
+  text-align: right;
+}
+
+/* Toast: confirms open/charge without covering the work. */
+.h-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 5rem;
+  z-index: 20;
+  translate: -50% 0;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  animation: h-rise 220ms var(--ease-out) both;
+}
+.h-toast:empty {
+  display: none;
+}
+
+/* 2 · Panel */
+.s-main:has(.h-panel) {
+  max-width: 76rem;
+}
+/* Plan and modules share the left column; the sale stays fixed on the right.
+   Narrow: plan → sale → modules, so the tapped sale lands right under the plan. */
+.h-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-areas: "plan side" "below side";
+  grid-template-rows: auto 1fr;
+  column-gap: 3rem;
+  align-items: start;
+}
+.h-plan {
+  grid-area: plan;
+}
+.h-below {
+  grid-area: below;
+}
+.h-side {
+  grid-area: side;
+  position: sticky;
+  top: 1.5rem;
+}
+.h-side > .h-detail,
+.h-side-empty {
+  margin-bottom: 3rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.h-side-empty p:last-child {
+  margin-top: 0.375rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.h-side .n-section {
+  margin-bottom: 2.5rem;
+}
+.h-side .h-encargos li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.h-side .h-when {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 64rem) {
+  .h-split {
+    grid-template-columns: 1fr;
+    grid-template-areas: "plan" "side" "below";
+    grid-template-rows: auto;
+    gap: 0;
+  }
+  .h-side {
+    position: static;
+  }
+}
+@media (max-width: 53.75rem) {
+  .v-shell .h-head h1 {
+    font-size: 2.375rem;
+  }
+  .h-encargos li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .h-when {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-rise,
+  .h-toast {
+    animation-name: h-fade;
+  }
+  .h-t:active .h-t-top {
+    transform: none;
+  }
+}
+
+/* ---------- Tables: areas + table types, no map ---------- */
+.h-config-hint {
+  margin-top: 0.75rem;
+  font-size: var(--t-xs);
+  color: var(--faint);
+}
+.t-areas {
+  display: grid;
+  gap: 1.75rem;
+}
+.t-area-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.t-area-head small {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+/* Glyph: hairlines. Free = faint outline; busy/bill = tinted top. */
+.g {
+  display: block;
+  width: 6rem;
+  height: 4.5rem;
+  overflow: visible;
+}
+.g-top,
+.g-seat {
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  transition:
+    fill 150ms ease,
+    stroke 150ms ease;
+}
+.g-top {
+  fill: transparent;
+  stroke: var(--faint);
+}
+.g-seat {
+  fill: transparent;
+  stroke: var(--faint);
+  opacity: 0.7;
+}
+[data-state="busy"] .g-top {
+  fill: color-mix(in oklab, var(--ok) 14%, transparent);
+  stroke: var(--ok);
+}
+[data-state="bill"] .g-top {
+  fill: color-mix(in oklab, var(--warn) 16%, transparent);
+  stroke: var(--warn);
+}
+[data-state]:not([data-state="free"]) .g-seat {
+  stroke: var(--muted);
+  opacity: 1;
+}
+
+.t-sil {
+  width: 100%;
+}
+.t-sil {
+  grid-template-rows: 4.5rem 2.25rem;
+  align-items: center;
+}
+.t-sil :is(.t-state, .t-free) {
+  align-self: start;
+}
+.t-state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 0.375rem;
+  font-size: var(--t-xs);
+}
+.t-state .n-state {
+  font-size: var(--t-xs);
+}
+.t-free {
+  font-size: var(--t-xs);
+  color: var(--faint);
+}
+
+/* 1 · Siluetas */
+.t-sil {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.25rem 0.625rem;
+}
+.t-sil-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.t-sil-art b {
+  position: absolute;
+  font-family: var(--serif);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.t-sil[data-kind="alta"] .t-sil-art b {
+  font-size: 0.75rem;
+}
+.t-sil:not([data-state="free"]) .t-sil-art b {
+  color: var(--ink);
+}
+
+/* Floor: one block with every table; areas are regions inside it, tables sit on a grid. */
+.p-floor {
+  display: grid;
+  grid-template-columns: var(--cols);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.p-area {
+  position: relative;
+  min-width: 0;
+  padding: 2rem 0.5rem 0.75rem;
+}
+.p-area ul {
+  display: grid;
+  grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--r), auto);
+  gap: 1rem 0.1875rem;
+}
+.p-area li {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  container-type: inline-size;
+}
+.p-area-name {
+  position: absolute;
+  top: 0.625rem;
+  left: 0.875rem;
+  z-index: 1;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.p-area-name small {
+  margin-left: 0.25rem;
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--faint);
+}
+.p-area .t-sil {
+  width: 100%;
+  max-width: 8rem;
+}
+.p-area .g {
+  width: min(6rem, 100%);
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+@container (max-width: 5.5rem) {
+  .p-area .t-state .n-state {
+    display: none;
+  }
+}
+
+/* Tinte: area tints derived from the palette accent (hue-shifted), never from status colors. */
+.p-area[data-i="0"] {
+  --area: var(--accent);
+}
+.p-area[data-i="1"] {
+  --area: oklch(from var(--accent) l c calc(h + 55));
+}
+.p-area[data-i="2"] {
+  --area: oklch(from var(--accent) l c calc(h - 55));
+}
+.p-area {
+  background: color-mix(in oklab, var(--area) 8%, var(--surface));
+}
+.p-area + .p-area {
+  border-left: 1px solid var(--surface);
+}
+.p-area-name {
+  color: color-mix(in oklab, var(--area) 75%, var(--ink));
+}
+
+/* Table interaction lives on the table itself — no box around the tile. */
+/* Soft fill covering table + state + value. No border, so it never reads as a box. */
+.t-sil {
+  border: 0;
+  border-radius: 1rem;
+  transition:
+    opacity 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+
+.t-sil-art {
+  transition: transform 160ms var(--ease-out);
+}
+.t-sil:active .t-sil-art {
+  transform: scale(0.96);
+}
+.t-sil:focus-visible {
+  outline: none;
+}
+.t-sil:focus-visible .g-top {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+@media (hover: hover) {
+  /* Hover only sharpens free tables; occupied ones keep their status color. */
+  .t-sil[data-state="free"]:hover .g-top,
+  .t-sil[data-state="free"]:hover .g-seat {
+    stroke: var(--ink);
+    opacity: 1;
+  }
+  .t-sil:not([aria-pressed="true"]):hover {
+    background: color-mix(in oklab, var(--ink) 5%, transparent);
+  }
+}
+
+/* Foco, shared: everything but the selected table steps back. */
+.p-floor:has([aria-pressed="true"]) .t-sil:not([aria-pressed="true"]) {
+  opacity: 0.35;
+}
+@media (hover: hover) {
+  .p-floor:has([aria-pressed="true"]) .t-sil:not([aria-pressed="true"]):hover {
+    opacity: 0.8;
+  }
+}
+.t-sil[aria-pressed="true"] .t-sil-art b,
+.t-sil[aria-pressed="true"] .t-state {
+  font-weight: 600;
+}
+.t-sil[aria-pressed="true"] .g-top {
+  stroke-width: 2;
+}
+.t-sil[aria-pressed="true"] .g-seat {
+  opacity: 1;
+}
+
+/* 1 · Sólido */
+[data-select="solido"] .t-sil[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+}
+[data-select="solido"] .t-sil[aria-pressed="true"] .g-top {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+[data-select="solido"] .t-sil[aria-pressed="true"] .g-seat {
+  fill: color-mix(in oklab, var(--accent) 45%, transparent);
+  stroke: var(--accent);
+}
+[data-select="solido"] .t-sil[aria-pressed="true"] .t-sil-art b {
+  color: var(--on-accent);
+}
+[data-select="solido"] .t-sil[aria-pressed="true"] .t-state {
+  color: var(--ink);
+}
+
+/* 2 · Tarjeta: inverted card. */
+[data-select="tarjeta"] .t-sil[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+[data-select="tarjeta"] .t-sil[aria-pressed="true"] :is(.g-top, .g-seat) {
+  fill: transparent;
+  stroke: var(--on-accent);
+}
+[data-select="tarjeta"] .t-sil[aria-pressed="true"] .g-seat {
+  fill: color-mix(in oklab, var(--on-accent) 25%, transparent);
+}
+[data-select="tarjeta"] .t-sil[aria-pressed="true"] :is(.t-sil-art b, .t-state, .t-state .n-state) {
+  color: var(--on-accent);
+}
+
+/* 3 · Estado: selection in the table's own status color. */
+[data-select="estado"] .t-sil[data-state="busy"] {
+  --sel: var(--ok);
+}
+[data-select="estado"] .t-sil[data-state="bill"] {
+  --sel: var(--warn);
+}
+[data-select="estado"] .t-sil[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--sel) 24%, transparent);
+}
+[data-select="estado"] .t-sil[aria-pressed="true"] .g-top {
+  fill: var(--sel);
+  stroke: var(--sel);
+}
+[data-select="estado"] .t-sil[aria-pressed="true"] .g-seat {
+  fill: color-mix(in oklab, var(--sel) 45%, transparent);
+  stroke: var(--sel);
+}
+[data-select="estado"] .t-sil[aria-pressed="true"] .t-sil-art b {
+  color: var(--bg);
+}
+[data-select="estado"] .t-sil[aria-pressed="true"] .t-state {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-sil,
+  .t-sil-art {
+    transition: none;
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .p-floor {
+    grid-template-columns: 1fr;
+  }
+  .p-area + .p-area {
+    border-left: 0;
+    border-top: 1px solid var(--surface);
+  }
+}
+.t-tabs {
+  margin: 0 0 0.75rem;
+}
+.t-tabs small {
+  margin-left: 0.25rem;
+  color: var(--faint);
+}
+
+/* ---------- Gestión round ---------- */
+
+.h-below > .n-section,
+.h-side > .n-section {
+  margin-bottom: 2.5rem;
+}
+
+/* Direct tickets: charged on the spot, read-only rows. */
+.h-sold li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-sm);
+}
+.h-sold small {
+  display: block;
+  color: var(--faint);
+}
+
+/* 2 · Resumen */
+.g-sum-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  gap: 1.25rem;
+  align-items: baseline;
+  padding: 0.875rem 0;
+  transition: background-color 150ms ease;
+}
+.g-sum-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* No dividing lines: text aligns with the section edge, the hover wash bleeds 0.75rem each side. */
+.g-sum-row {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius);
+}
+.g-sum-row b {
+  font-weight: 600;
+}
+.g-sum-row span:not(.g-go) {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  color: var(--muted);
+}
+.g-go {
+  color: var(--faint);
+  transition: transform 160ms var(--ease-out);
+}
+@media (hover: hover) {
+  .g-sum-row:hover {
+    background: var(--wash);
+  }
+  .g-sum-row:hover .g-go {
+    transform: translateX(0.1875rem);
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .g-sum-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .g-sum-row span:not(.g-go) {
+    grid-column: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-go {
+    transition: none;
+  }
+}
+
+/* Charges of the shift by payment method, under the summary. */
+.h-methods {
+  margin-top: 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.h-methods .n-amount {
+  color: var(--ink);
+}

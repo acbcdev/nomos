@@ -103,7 +103,15 @@ export function Nav({
   );
 }
 
-export function MobileMenu({ frame, children }: { frame: Frame; children?: ReactNode }) {
+export function MobileMenu({
+  frame,
+  children,
+  items,
+}: {
+  frame: Frame;
+  children?: ReactNode;
+  items?: readonly AreaItem[];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   return (
@@ -127,7 +135,7 @@ export function MobileMenu({ frame, children }: { frame: Frame; children?: React
             <X size={20} strokeWidth={1.6} aria-hidden="true" />
           </button>
           {children}
-          <Nav frame={frame} label="Módulos" onPick={close} />
+          <Nav frame={frame} items={items} label="Módulos" onPick={close} />
           <Profile />
         </div>
       </dialog>
