@@ -1,0 +1,89 @@
+import type { ReactNode } from "react";
+
+// Page vocabulary from the marco prototype: serif for words, sans for data, dot + neutral text for state.
+
+export function PageHead({
+  eyebrow,
+  title,
+  className = "",
+  children,
+}: {
+  eyebrow: ReactNode;
+  title: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={`mb-14 ${className}`}>
+      <p className="text-[0.8125rem] text-muted-foreground">{eyebrow}</p>
+      <h1 className="mt-2 font-serif text-[2.375rem] leading-[1.05] font-normal tracking-[-0.02em] text-balance min-[860px]:text-[3.25rem]">
+        {title}
+      </h1>
+      {children}
+    </header>
+  );
+}
+
+/** One-sentence summary under a page title. */
+export function Lede({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-5 max-w-[34ch] font-serif text-[1.1875rem] leading-[1.45] text-pretty text-muted-foreground min-[860px]:text-[1.375rem] [&_b]:font-normal [&_b]:text-foreground">
+      {children}
+    </p>
+  );
+}
+
+export function Section({
+  id,
+  title,
+  count,
+  action,
+  className = "",
+  children,
+}: {
+  id: string;
+  title: string;
+  count?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`min-w-0 ${className}`} aria-labelledby={id}>
+      <header className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2
+          id={id}
+          className="font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
+        >
+          {title}
+        </h2>
+        {count && <p className="text-[0.8125rem] text-faint tabular-nums">{count}</p>}
+        {action && <div className="ml-auto">{action}</div>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+const dots = { ok: "bg-ok", warn: "bg-warn", info: "bg-info", none: "bg-faint" };
+
+/** State is a colored dot; the text stays neutral. */
+export function State({
+  tone = "none",
+  className = "",
+  children,
+}: {
+  tone?: keyof typeof dots;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={`inline-flex items-baseline gap-1.5 text-[0.8125rem] ${className}`}>
+      <span
+        className={`size-1.5 translate-y-[-0.1em] rounded-full ${dots[tone]}`}
+        aria-hidden="true"
+      />
+      <span className="text-muted-foreground">{children}</span>
+    </span>
+  );
+}

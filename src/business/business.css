@@ -1,72 +1,19 @@
-.business-shell {
-  --border: #d0d1c7;
-}
-.business-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ivory);
-  text-decoration: none;
-  font-size: 20px;
-  font-weight: 700;
-}
-.business-main {
-  max-width: 1040px !important;
-  padding: 12px 0 56px;
-}
-.business-heading {
-  min-height: 220px;
-  padding: 34px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  color: var(--ivory);
-}
-.business-heading .eyebrow {
-  color: #adb5ae;
-  letter-spacing: 1.5px;
-  font-size: 10px;
-  font-weight: 700;
-}
-.business-heading h1 {
-  max-width: 700px;
-  margin: 12px 0;
-  font-size: clamp(38px, 8vw, 72px);
-  line-height: 1.02;
-  letter-spacing: -3px;
-  font-weight: 640;
-}
-.business-heading p:last-child {
-  color: #adb5ae;
-  max-width: 580px;
-}
-.business-mark {
-  width: 74px;
-  height: 74px;
-  flex: 0 0 auto;
-  border: 1px solid #59615c;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  color: var(--charcoal);
-  background: var(--primary);
-  font-size: 32px;
-  font-weight: 700;
-}
 .business-card {
   margin: 16px 0;
   padding: clamp(20px, 4vw, 32px);
-  background: var(--ivory);
-  border-radius: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 .business-card > h2,
 .business-section-title h2 {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--font-serif);
+  font-weight: 400;
   font-size: clamp(22px, 3vw, 28px);
-  letter-spacing: -0.8px;
+  letter-spacing: -0.01em;
   line-height: 1.2;
 }
 .business-card > p {
@@ -92,7 +39,7 @@
   border: 1px solid var(--input);
   border-radius: 10px;
   color: var(--foreground);
-  background: var(--ivory);
+  background: var(--card);
 }
 .business-card small {
   display: block;
@@ -112,6 +59,11 @@
   align-items: flex-start;
   flex-wrap: wrap;
   margin-bottom: 22px;
+}
+.business-section-title > div:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 .business-section-title > div:last-child {
   flex-wrap: wrap;
@@ -252,19 +204,7 @@
 .catalog-list small {
   margin-top: 3px;
 }
-.business-main > [data-slot="alert"] {
-  margin-top: 16px;
-}
 @media (max-width: 540px) {
-  .business-heading {
-    min-height: 180px;
-  }
-  .business-mark {
-    width: 54px;
-    height: 54px;
-    border-radius: 16px;
-    font-size: 24px;
-  }
   .inline-form {
     grid-template-columns: 1fr;
   }

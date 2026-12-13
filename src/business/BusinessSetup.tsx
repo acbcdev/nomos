@@ -11,6 +11,7 @@ import { DeviceSettings } from "@/devices/DeviceSettings";
 import { attempt } from "@/lib/utils";
 import { BusinessCatalog } from "./BusinessCatalog";
 import { BusinessFrame } from "./BusinessFrame";
+import { Lede, PageHead } from "./page";
 import { BusinessSettings } from "./BusinessSettings";
 import { BusinessTeam } from "./BusinessTeam";
 import type {
@@ -188,18 +189,31 @@ function isConsultOnly(access: Access, permissions: Record<string, boolean>) {
 
 function SectionNav({ access }: { access: Access }) {
   return (
-    <nav className="business-nav" aria-label="Secciones disponibles">
-      {access.configure && <a href="#business-settings">Negocio</a>}
-      {access.team && <a href="#business-team">Equipo</a>}
-      {access.catalog && <a href="#business-catalog">Catálogo</a>}
-      <a href="#dispositivos">Dispositivos</a>
+    <nav className="mb-2 flex flex-wrap gap-0.5" aria-label="Secciones disponibles">
+      {[
+        [access.configure, "#business-settings", "Negocio"],
+        [access.team, "#business-team", "Equipo"],
+        [access.catalog, "#business-catalog", "Catálogo"],
+        [true, "#dispositivos", "Dispositivos"],
+      ].map(
+        ([show, href, label]) =>
+          show && (
+            <a
+              key={label as string}
+              href={href as string}
+              className="inline-flex min-h-11 items-center rounded-lg px-3.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {label}
+            </a>
+          ),
+      )}
     </nav>
   );
 }
 
 function Feedbacks({ notice, error }: { notice: string; error: string }) {
   return (
-    <>
+    <div className="mt-4 grid gap-4 empty:hidden">
       {notice && (
         <Alert role="status" data-tone="success">
           <AlertTitle>Guardado</AlertTitle>
@@ -213,13 +227,13 @@ function Feedbacks({ notice, error }: { notice: string; error: string }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-    </>
+    </div>
   );
 }
 
 function BackendMissing() {
   return (
-    <main className="business-main">
+    <main className="mx-auto w-full max-w-[76rem] p-6">
       <Alert data-tone="error">
         <AlertTitle>Backend sin configurar</AlertTitle>
         <AlertDescription>
@@ -354,20 +368,17 @@ export function BusinessSetup() {
   const feedback: Feedback = { working, perform, fail: setError, confirm: setNotice };
   return (
     <BusinessFrame business={business} permissions={myPermissions} active="configuracion">
-      <div className="nomos-shell business-shell">
-        <main id="business-content" className="business-main">
-          <header className="business-heading">
-            <div>
-              <p className="eyebrow">CONFIGURACIÓN / EQUIPO / DISPOSITIVOS</p>
-              <h1>Un negocio, con sus reglas.</h1>
-              <p>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</p>
-            </div>
-            {business && (
-              <span className="business-mark" aria-hidden="true">
-                {business.name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-          </header>
+      <>
+        <main
+          id="business-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
+        >
+          <PageHead eyebrow="Gestión" title="Configuración" className="mb-6">
+            <Lede>
+              Los módulos habilitan espacios. Los permisos autorizan acciones por persona.
+            </Lede>
+          </PageHead>
           {!session && <SignIn client={client} feedback={feedback} />}
           {session && !business && (
             <CreateBusiness
@@ -424,7 +435,7 @@ export function BusinessSetup() {
           />
           <Feedbacks notice={notice} error={error} />
         </main>
-      </div>
+      </>
     </BusinessFrame>
   );
 }
