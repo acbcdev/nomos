@@ -1,7 +1,7 @@
-import { LayoutGrid, ShoppingBag } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { Lede, PageHead } from "@/business/page";
 import { SalesSections } from "./SalesSections";
 import { client, useSales } from "./use-sales";
 import "./sales.css";
@@ -31,9 +31,13 @@ export function Sales() {
       </main>
     );
   const content = (
-    <div className="nomos-shell">
-      <main id="business-content" className="sales-main">
-        <SalesHeading tables={activeSalesLink === "mesas"} name={business?.name} />
+    <>
+      <main
+        id="business-content"
+        tabIndex={-1}
+        className="sales-main mx-auto grid w-full max-w-[76rem] gap-5 px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
+      >
+        <SalesHeading tables={activeSalesLink === "mesas"} />
         <SessionPrompt
           signedIn={Boolean(session)}
           hasBusiness={Boolean(business)}
@@ -52,9 +56,11 @@ export function Sales() {
           </Alert>
         )}
       </main>
-    </div>
+    </>
   );
-  const accent = (authorization?.snapshot.business as { accent?: string } | undefined)?.accent;
+  const accent =
+    business?.accent ??
+    (authorization?.snapshot.business as { accent?: string } | undefined)?.accent;
   return (
     <BusinessFrame
       business={business ? { ...business, accent } : null}
@@ -68,24 +74,15 @@ export function Sales() {
   );
 }
 
-function SalesHeading({ tables, name }: { tables: boolean; name: string | undefined }) {
+function SalesHeading({ tables }: { tables: boolean }) {
   return (
-    <header className="business-heading">
-      <div>
-        <p className="eyebrow">
-          {tables ? "MESAS / ATENCIÓN EN SALÓN" : "PEDIDOS / MOSTRADOR Y PARA LLEVAR"}
-        </p>
-        <h1>{name ?? "Ventas"}</h1>
-        <p>
-          {tables
-            ? "Encuentra una mesa y continúa la atención de sus cuentas."
-            : "Cuenta, productos y efectivo en un solo recorrido."}
-        </p>
-      </div>
-      <span className="business-mark">
-        {tables ? <LayoutGrid aria-hidden="true" /> : <ShoppingBag aria-hidden="true" />}
-      </span>
-    </header>
+    <PageHead eyebrow="Servicio" title={tables ? "Mesas" : "Pedidos"} className="mb-6">
+      <Lede>
+        {tables
+          ? "Encuentra una mesa y continúa la atención de sus cuentas."
+          : "Cuenta, productos y efectivo en un solo recorrido."}
+      </Lede>
+    </PageHead>
   );
 }
 
