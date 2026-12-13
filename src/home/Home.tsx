@@ -1,64 +1,30 @@
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  BookOpenText,
-  Boxes,
-  ChevronDown,
-  ClipboardCheck,
-  CloudOff,
-  CloudUpload,
-  RefreshCw,
-  ShieldAlert,
-  ShoppingBag,
-  Smartphone,
-  Store,
-} from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { Lede, PageHead, Section, State } from "@/business/page";
 import {
+  cashLabel,
   homeDeviceId,
-  operationLinks,
   readHome,
+  time,
   type HomeBusiness,
   type HomeData,
 } from "./home-data";
-import {
-  card,
-  glyph,
-  HomeLink,
-  HomeSection,
-  link,
-  muted,
-  NotesPanel,
-  OperationsPanel,
-  SalesPanel,
-} from "./HomePanels";
+import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./HomePanels";
 import { useOnline } from "@/lib/use-online";
 
-function AccessPanel({
-  icon: Icon,
-  title,
-  children,
-}: {
-  icon: typeof Store;
-  title: string;
-  children: ReactNode;
-}) {
+function AccessPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
       aria-labelledby="home-access"
-      className={`${card} mt-3 flex max-w-[620px] items-start gap-2.5 p-3.5`}
+      className="mt-3 max-w-[620px] rounded-lg border border-border bg-card p-5"
     >
-      <span className={glyph}>
-        <Icon size={20} aria-hidden="true" />
-      </span>
-      <div>
-        <h2
-          id="home-access"
-          className="mb-1.5 font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
-        >
-          {title}
-        </h2>
-        {children}
-      </div>
+      <h2
+        id="home-access"
+        className="mb-1.5 font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
+      >
+        {title}
+      </h2>
+      {children}
     </section>
   );
 }
@@ -66,7 +32,7 @@ function AccessPanel({
 type Notice = {
   title: string;
   description: string;
-  icon: typeof Store;
+  tone: "warn" | "info";
   links?: { label: string; href: string }[];
   retry?: boolean;
 };
@@ -78,13 +44,13 @@ function getHomeNotices(data: HomeData, online: boolean) {
       title: "Sin conexión",
       description:
         "Los datos guardados en este celular pueden no reflejar los últimos cambios del negocio.",
-      icon: CloudOff,
+      tone: "warn",
     });
   if (data.reviewCount)
     notices.push({
       title: `${data.reviewCount} ${data.reviewCount === 1 ? "operación por revisar" : "operaciones por revisar"}`,
       description: "Consulta los casos que requieren revisión en Ventas.",
-      icon: ClipboardCheck,
+      tone: "warn",
       links: [{ label: "Revisar en Ventas", href: "/ventas" }],
     });
   const pending = data.links.flatMap(({ key, label, href }) => {
@@ -100,14 +66,14 @@ function getHomeNotices(data: HomeData, online: boolean) {
       title: `${count} ${count === 1 ? "operación pendiente" : "operaciones pendientes"}`,
       description:
         "Siguen guardadas en este celular. Consulta su estado en el módulo donde se registraron.",
-      icon: CloudUpload,
+      tone: "info",
       links: pending,
     });
   if (data.failed)
     notices.push({
       title: "No se pudieron actualizar algunos datos",
       description: "Los paneles muestran la información disponible.",
-      icon: ShieldAlert,
+      tone: "warn",
       retry: online,
     });
   return notices;
@@ -116,43 +82,49 @@ function getHomeNotices(data: HomeData, online: boolean) {
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <button className={link} type="button" onClick={onRetry}>
-      <RefreshCw size={16} aria-hidden="true" /> Reintentar
+      Reintentar
     </button>
   );
 }
 
 function Attention({ notices, onRetry }: { notices: Notice[]; onRetry: () => void }) {
   return (
-    <HomeSection
-      title="Por atender"
+    <Section
       id="home-attention"
-      detail={`${notices.length} ${notices.length === 1 ? "aviso" : "avisos"}`}
+      title="Por atender"
+      count={`${notices.length} ${notices.length === 1 ? "aviso" : "avisos"}`}
     >
-      <div
-        className={`${card} grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start px-2 py-1`}
-      >
-        {notices.map(({ title, description, icon: Icon, links, retry }) => (
-          <details key={title} className="group">
-            <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 text-[0.8125rem] font-bold hover:bg-muted [&::-webkit-details-marker]:hidden">
-              <Icon size={17} aria-hidden="true" className="text-accent-ink" />
-              <span>{title}</span>
-              <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
-            </summary>
-            <div className="pr-2 pb-1.5 pl-8 text-[0.8125rem] text-muted-foreground">
-              <p>{description}</p>
-              <div className="flex flex-wrap items-center gap-x-3.5">
-                {links?.map(({ label, href }) => (
-                  <HomeLink key={href} href={href}>
-                    {label}
-                  </HomeLink>
-                ))}
-                {retry && <Retry onRetry={onRetry} />}
+      <ul>
+        {notices.map(({ title, description, tone, links, retry }) => (
+          <li key={title} className="border-t border-border">
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 [&::-webkit-details-marker]:hidden">
+                <State tone={tone} className="font-medium [&>span:last-child]:text-foreground">
+                  {title}
+                </State>
+                <span
+                  aria-hidden="true"
+                  className="text-faint transition-transform group-open:rotate-90"
+                >
+                  ›
+                </span>
+              </summary>
+              <div className="pb-2 pl-3.5 text-[0.8125rem] text-muted-foreground">
+                <p>{description}</p>
+                <div className="flex flex-wrap items-center gap-x-3.5">
+                  {links?.map(({ label, href }) => (
+                    <HomeLink key={href} href={href}>
+                      {label}
+                    </HomeLink>
+                  ))}
+                  {retry && <Retry onRetry={onRetry} />}
+                </div>
               </div>
-            </div>
-          </details>
+            </details>
+          </li>
         ))}
-      </div>
-    </HomeSection>
+      </ul>
+    </Section>
   );
 }
 
@@ -168,7 +140,6 @@ function MissingBusiness({
   if (data.failed || !online)
     return (
       <AccessPanel
-        icon={CloudOff}
         title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
       >
         <p className={muted}>
@@ -183,10 +154,7 @@ function MissingBusiness({
       </AccessPanel>
     );
   return (
-    <AccessPanel
-      icon={Store}
-      title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}
-    >
+    <AccessPanel title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}>
       <p className={muted}>
         {data.hasSession
           ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
@@ -205,7 +173,6 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
   const canConfigure = data.permissions?.["business.configure"];
   return (
     <AccessPanel
-      icon={ShieldAlert}
       title={
         business.enabled_modules.length ? "No tienes módulos disponibles" : "No hay módulos activos"
       }
@@ -229,7 +196,7 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
 
 function PrepareDevice() {
   return (
-    <AccessPanel icon={Smartphone} title="Prepara este celular">
+    <AccessPanel title="Prepara este celular">
       <p className={muted}>Selecciona quién va a operar antes de abrir el turno de ventas.</p>
       <HomeLink primary href="/configuracion#dispositivos">
         Preparar el celular o entrar con PIN
@@ -238,24 +205,95 @@ function PrepareDevice() {
   );
 }
 
-function SectionJumps({
-  sections,
-}: {
-  sections: { id: string; label: string; icon: typeof Store }[];
-}) {
-  if (!sections.length) return null;
+// One sentence for the shift, built only from what the device actually knows.
+function TurnoLede({ data, business }: { data: HomeData; business: HomeBusiness }) {
+  const occupied = data.tables?.filter(({ status }) => status === "occupied").length ?? 0;
+  const count = data.accounts?.length;
   return (
-    <nav
-      className="-mt-2 -mb-1.5 flex flex-wrap gap-x-3.5 border-b border-border"
-      aria-label="Secciones de Inicio"
-    >
-      {sections.map(({ id, label, icon: Icon }) => (
-        <a key={id} href={`#${id}`} className={link}>
-          <Icon size={16} aria-hidden="true" />
-          {label}
-        </a>
-      ))}
-    </nav>
+    <Lede>
+      {data.cashStatus === "open" && data.openedAt
+        ? `Caja abierta desde las ${time(data.openedAt, business)}.`
+        : `${cashLabel(data.cashStatus)}.`}
+      {data.tables?.length ? (
+        <>
+          {" "}
+          <b>
+            {occupied} de {data.tables.length} mesas
+          </b>{" "}
+          ocupadas
+          {count ? "," : "."}
+        </>
+      ) : null}
+      {count ? (
+        <>
+          {" "}
+          <b>
+            {count} {count === 1 ? "cuenta abierta" : "cuentas abiertas"}
+          </b>
+          .
+        </>
+      ) : null}
+    </Lede>
+  );
+}
+
+function Workspace({
+  data,
+  business,
+  online,
+  onRetry,
+}: {
+  data: HomeData;
+  business: HomeBusiness;
+  online: boolean;
+  onRetry: () => void;
+}) {
+  const [selected, setSelected] = useState<string>();
+  const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
+  const mesas = data.links.find(({ key }) => key === "mesas");
+  const notices = getHomeNotices(data, online);
+  const available = data.links.some(({ key }) => key !== "configuracion");
+  const accounts = data.accounts ?? undefined;
+  const account = accounts?.find(({ id }) => id === selected) ?? accounts?.[0];
+  const side = sales || notices.length > 0;
+  return (
+    <>
+      {!available && <NoModules data={data} business={business} />}
+      {available && !data.operatorReady && <PrepareDevice />}
+      <div
+        className={`grid gap-x-12 ${side ? "min-[1024px]:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}
+      >
+        {mesas && (
+          <div className="mb-12">
+            <MesasPlan
+              tables={data.tables}
+              accounts={data.accounts}
+              selectedId={account?.id}
+              onSelect={setSelected}
+              href={mesas.href}
+              cached={data.cached}
+            />
+          </div>
+        )}
+        {side && (
+          <aside className="mb-12 grid min-w-0 content-start gap-10 min-[1024px]:sticky min-[1024px]:top-24 min-[1024px]:col-start-2 min-[1024px]:row-span-2 min-[1024px]:row-start-1 min-[1024px]:self-start">
+            {sales && (
+              <TurnoPanel
+                data={data}
+                business={business}
+                accounts={accounts}
+                account={account}
+                onSelect={setSelected}
+              />
+            )}
+            {notices.length > 0 && <Attention notices={notices} onRetry={onRetry} />}
+          </aside>
+        )}
+        <div className="min-w-0">
+          <GestionPanel data={data} business={business} />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -270,34 +308,7 @@ function HomeContent({
 }) {
   const business = data.business;
   if (!business) return <MissingBusiness data={data} online={online} onRetry={onRetry} />;
-
-  const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
-  const operations = operationLinks(data).length > 0;
-  const notes = data.links.some(({ key }) => key === "notas");
-  const notices = getHomeNotices(data, online);
-  const available = data.links.some(({ key }) => key !== "configuracion");
-  const sections = [
-    { visible: sales, id: "home-sales", label: "Ventas", icon: ShoppingBag },
-    {
-      visible: notices.length > 0,
-      id: "home-attention",
-      label: "Por atender",
-      icon: ClipboardCheck,
-    },
-    { visible: operations, id: "home-operation", label: "Operación", icon: Boxes },
-    { visible: notes, id: "home-notes", label: "Notas", icon: BookOpenText },
-  ].filter(({ visible }) => visible);
-  return (
-    <div className="grid gap-6 pt-3">
-      <SectionJumps sections={sections} />
-      {!available && <NoModules data={data} business={business} />}
-      {available && !data.operatorReady && <PrepareDevice />}
-      {sales && <SalesPanel data={data} business={business} />}
-      {notices.length > 0 && <Attention notices={notices} onRetry={onRetry} />}
-      {operations && <OperationsPanel data={data} business={business} />}
-      {notes && <NotesPanel data={data} />}
-    </div>
-  );
+  return <Workspace data={data} business={business} online={online} onRetry={onRetry} />;
 }
 
 export function Home() {
@@ -330,6 +341,8 @@ export function Home() {
     timeZone: business?.time_zone,
   }).format(today);
   const pending = data ? Object.values(data.pending).reduce((total, count) => total + count, 0) : 0;
+  const summary =
+    data?.business && data.operatorReady && data.links.some((l) => l.key === "pedidos");
 
   return (
     <BusinessFrame
@@ -342,30 +355,26 @@ export function Home() {
       pending={business ? { count: pending, scope: "negocio" } : undefined}
     >
       <main
-        className="mx-auto w-full max-w-[1080px] px-[clamp(12px,4vw,50px)] pb-14"
+        className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
         id="home-content"
         tabIndex={-1}
       >
-        <header className="flex min-h-16 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3">
-          <h1 className="font-serif text-4xl font-normal tracking-[-0.02em]">Inicio</h1>
-          <div className="text-xs text-muted-foreground">
-            <p>{date}</p>
-            {data?.device && (
-              <p className="flex items-center gap-1.5 wrap-anywhere">
-                <Smartphone size={15} aria-hidden="true" /> {data.device}
-                {data.operatorReady && data.operator ? ` · ${data.operator}` : ""}
-              </p>
-            )}
-          </div>
-        </header>
+        <PageHead
+          eyebrow={<span className="inline-block first-letter:uppercase">{date}</span>}
+          title="Inicio"
+        >
+          {ready && data && summary && data.business && (
+            <TurnoLede data={data} business={data.business} />
+          )}
+        </PageHead>
         {!ready ? (
-          <p className="mt-3 text-muted-foreground" role="status">
+          <p className="text-muted-foreground" role="status">
             Cargando tu espacio de trabajo…
           </p>
         ) : data ? (
           <HomeContent data={data} online={online} onRetry={retry} />
         ) : (
-          <AccessPanel icon={ShieldAlert} title="No pudimos cargar el inicio">
+          <AccessPanel title="No pudimos cargar el inicio">
             <Retry onRetry={retry} />
           </AccessPanel>
         )}

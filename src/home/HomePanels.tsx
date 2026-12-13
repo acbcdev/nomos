@@ -1,8 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { ArrowUpRight, Banknote, BookOpenText, Boxes, ChevronDown, Utensils } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
+import { Section, State } from "@/business/page";
+import { TableFloor, TableTile } from "@/business/table-tile";
 import {
-  operationLinks,
+  cashLabel,
+  time,
   type HomeAccount,
   type HomeBusiness,
   type HomeData,
@@ -13,11 +16,11 @@ import {
 const ZERO = 0n;
 
 export const muted = "text-[0.8125rem] text-muted-foreground wrap-anywhere";
-export const card = "min-w-0 rounded-[15px] border border-border bg-card";
 export const link =
-  "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-bold text-accent-ink underline-offset-4 hover:underline";
-export const glyph =
-  "grid size-[34px] flex-none place-items-center rounded-[9px] bg-muted text-accent-ink";
+  "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 text-[0.8125rem] font-semibold underline decoration-border underline-offset-[3px] hover:decoration-foreground";
+const primaryLink =
+  "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[0.8125rem] font-semibold text-foreground transition-transform hover:bg-[color-mix(in_srgb,var(--primary)_82%,var(--foreground)_8%)] active:scale-[0.98]";
+const eyebrow = "text-[0.8125rem] text-muted-foreground";
 
 export function HomeLink({
   href,
@@ -31,48 +34,11 @@ export function HomeLink({
   className?: string;
 }) {
   return (
-    <a
-      className={`${className} ${primary ? "inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-[10px] bg-primary px-3.5 py-2 text-[0.8125rem] font-bold text-primary-foreground transition-transform hover:bg-[color-mix(in_srgb,var(--primary)_82%,var(--foreground)_8%)] active:scale-[0.98]" : link}`}
-      href={href}
-    >
+    <a className={`${className} ${primary ? primaryLink : link}`} href={href}>
       {children}
       <ArrowUpRight size={16} aria-hidden="true" />
     </a>
   );
-}
-
-export function HomeSection({
-  id,
-  title,
-  detail,
-  children,
-}: {
-  id: string;
-  title: string;
-  detail?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="min-w-0" aria-labelledby={id}>
-      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-        <h2
-          id={id}
-          className="font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
-        >
-          {title}
-        </h2>
-        {detail && <span>{detail}</span>}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function time(value: string, business: HomeBusiness) {
-  return new Intl.DateTimeFormat(business.locale, {
-    timeStyle: "short",
-    timeZone: business.time_zone,
-  }).format(new Date(value));
 }
 
 function money(value: bigint | string, business: HomeBusiness) {
@@ -80,6 +46,76 @@ function money(value: bigint | string, business: HomeBusiness) {
     ? formatMinorUnits(BigInt(value), business.currency, business.locale)
     : null;
 }
+
+type Accounts = NonNullable<HomeData["accounts"]>;
+
+// ── Mesas: one floor, each table a hairline top-view with its state ──
+
+export function MesasPlan({
+  tables,
+  accounts,
+  selectedId,
+  onSelect,
+  href,
+  cached,
+}: {
+  tables: HomeData["tables"];
+  accounts: HomeData["accounts"];
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  href: string;
+  cached: boolean;
+}) {
+  const occupied = tables?.filter(({ status }) => status === "occupied").length ?? 0;
+  return (
+    <Section
+      id="home-tables"
+      title="Mesas"
+      count={tables?.length ? `${occupied} de ${tables.length} ocupadas` : undefined}
+      action={<HomeLink href={href}>Ir a Mesas</HomeLink>}
+    >
+      {tables?.length ? (
+        <TableFloor label="Mesas del salón">
+          {tables.map((table) => {
+            const busy = table.status === "occupied";
+            const account = accounts?.find(({ table_id }) => table_id === table.id);
+            const state = busy ? "busy" : "free";
+            const status = busy ? "En servicio" : "Libre";
+            return account ? (
+              <TableTile
+                key={table.id}
+                name={table.name}
+                state={state}
+                status={status}
+                label={`${table.name}, en servicio, ver su cuenta`}
+                selected={account.id === selectedId}
+                onClick={() => onSelect(account.id)}
+              />
+            ) : (
+              <TableTile
+                key={table.id}
+                name={table.name}
+                state={state}
+                status={status}
+                label={`${table.name}, ${status.toLowerCase()}, abrir en Mesas`}
+                href="/ventas#mesas"
+              />
+            );
+          })}
+        </TableFloor>
+      ) : (
+        <p className={muted}>
+          {tables ? "Aún no hay mesas." : "No pudimos confirmar el estado de las mesas."}
+        </p>
+      )}
+      {cached && tables?.length ? (
+        <p className="mt-2 text-xs text-faint">Datos guardados en este celular</p>
+      ) : null}
+    </Section>
+  );
+}
+
+// ── Cuenta: the selected account, read-only; work continues in Ventas ──
 
 function AccountItems({
   account,
@@ -105,65 +141,58 @@ function AccountItems({
   const items = read ? remote : (data.cachedItems?.[account.id] ?? null);
   const total = items?.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   const quantity = new Intl.NumberFormat(business.locale);
-  const itemText = items
-    ?.slice(0, 3)
-    .map((item) =>
-      item.quantity === null
-        ? item.product_name
-        : `${quantity.format(item.quantity)} × ${item.product_name}`,
-    )
-    .join(" · ");
   return (
-    <div
-      className="flex min-h-24 min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5"
-      aria-live="polite"
-    >
-      <div>
-        <p className="text-[0.625rem] font-extrabold tracking-[0.09em] text-muted-foreground uppercase">
-          {account.table_id
-            ? "En mesa"
-            : account.service_mode === "takeout"
-              ? "Para llevar"
-              : "Mostrador"}
-        </p>
-        <h3 className="mt-0.5 mb-1 font-serif text-[clamp(23px,2.6vw,35px)] font-normal tracking-[-0.02em] wrap-anywhere">
-          {account.name}
-        </h3>
-        <p className={muted}>
+    <div aria-live="polite">
+      <p className={eyebrow}>
+        {account.table_id
+          ? "En mesa"
+          : account.service_mode === "takeout"
+            ? "Para llevar"
+            : "Mostrador"}{" "}
+        · Abierta a las {time(account.created_at, business)}
+      </p>
+      <h3 className="mt-1 font-serif text-[1.625rem] leading-tight font-normal tracking-[-0.01em] wrap-anywhere">
+        {account.name}
+      </h3>
+      {items?.length ? (
+        <ul className="mt-3 text-[0.8125rem]">
+          {items.slice(0, 8).map((item, index) => (
+            <li
+              key={`${item.product_name}-${index}`}
+              className="flex items-baseline justify-between gap-3 border-t border-border py-2"
+            >
+              <span className="wrap-anywhere">
+                {item.quantity === null
+                  ? item.product_name
+                  : `${quantity.format(item.quantity)} × ${item.product_name}`}
+              </span>
+              <span className="font-semibold whitespace-nowrap tabular-nums">
+                {money(item.line_total_minor_units, business)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`${muted} mt-3 border-t border-border pt-3`}>
           {items === undefined
             ? "Cargando productos…"
             : items === null
               ? "Productos no disponibles."
-              : items.length
-                ? itemText
-                : "Aún no hay productos en esta cuenta."}
-          {items && items.length > 3 ? ` · ${items.length - 3} más` : ""}
+              : "Aún no hay productos en esta cuenta."}
         </p>
-      </div>
-      <div className="grid tabular-nums">
-        {total !== undefined && (
-          <strong className="text-[clamp(19px,2.4vw,28px)] font-bold wrap-anywhere">
-            {money(total, business)}
-          </strong>
-        )}
-        <span className={muted}>Abierta a las {time(account.created_at, business)}</span>
-      </div>
+      )}
+      {items && items.length > 8 && <p className={muted}>{items.length - 8} más en Ventas</p>}
+      {total !== undefined && (
+        <p className="mt-1 flex items-baseline justify-between gap-3 border-t border-border pt-3 text-[0.9375rem]">
+          Total
+          <strong className="font-semibold tabular-nums">{money(total, business)}</strong>
+        </p>
+      )}
     </div>
   );
 }
 
-function cashLabel(status: HomeData["cashStatus"]) {
-  if (status === "open") return "Caja abierta";
-  if (status === "closed") return "Caja cerrada";
-  return "Caja sin confirmar";
-}
-
-function accountsDetail(count: number | undefined) {
-  if (!count) return undefined;
-  return `${count} ${count === 1 ? "cuenta abierta" : "cuentas abiertas"}`;
-}
-
-function salesPrompt(canOpen: boolean, accountCount: number | undefined) {
+function prompt(canOpen: boolean, accountCount: number | undefined) {
   if (canOpen)
     return {
       title: "Abre la caja",
@@ -180,282 +209,138 @@ function salesPrompt(canOpen: boolean, accountCount: number | undefined) {
   };
 }
 
-function SalesPrompt({ canOpen, accountCount }: { canOpen: boolean; accountCount?: number }) {
-  const { title, description } = salesPrompt(canOpen, accountCount);
-  return (
-    <div className="flex min-h-24 min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
-      <div>
-        <h3 className="font-serif text-[clamp(23px,2.6vw,35px)] font-normal tracking-[-0.02em]">
-          {title}
-        </h3>
-        <p className={muted}>{description}</p>
-      </div>
-    </div>
-  );
-}
-
-function AccountPicker({
-  accounts,
-  account,
+export function TurnoPanel({
   data,
   business,
+  accounts,
+  account,
   onSelect,
 }: {
-  accounts: NonNullable<HomeData["accounts"]>;
-  account: NonNullable<HomeData["accounts"]>[number];
   data: HomeData;
   business: HomeBusiness;
+  accounts?: Accounts;
+  account?: Accounts[number];
   onSelect: (id: string) => void;
 }) {
-  return (
-    <>
-      <div
-        className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 border-b border-border"
-        role="group"
-        aria-label="Cuentas abiertas"
-      >
-        {accounts.map(({ id, name }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={id === account.id}
-            className="min-h-11 rounded-t-md border-b-2 border-transparent px-2 py-1 text-[0.8125rem] font-bold text-muted-foreground wrap-anywhere hover:bg-muted aria-pressed:border-accent-ink aria-pressed:text-foreground"
-            onClick={() => onSelect(id)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <AccountItems key={account.id} account={account} data={data} business={business} />
-    </>
-  );
-}
-
-function previewSource(showsAccount: boolean, cached: HomeData["cached"]) {
-  if (!showsAccount) return "";
-  return cached ? "Datos guardados en este celular" : "Vista previa de la cuenta";
-}
-
-export function SalesPanel({ data, business }: { data: HomeData; business: HomeBusiness }) {
-  const [selected, setSelected] = useState<string>();
-  const accounts = data.accounts?.slice(0, 6);
-  const account = accounts?.find(({ id }) => id === selected) ?? accounts?.[0];
   const canOpen = Boolean(data.cashStatus === "closed" && data.permissions?.["cash.open"]);
-  const showsAccount = Boolean(account && !canOpen);
+  const shown = account && !canOpen ? account : undefined;
+  const { title, description } = prompt(canOpen, data.accounts?.length);
   return (
-    <HomeSection
-      id="home-sales"
-      title="Turno de ventas"
-      detail={accountsDetail(data.accounts?.length)}
+    <section
+      aria-label="Cuenta del turno"
+      className="min-w-0 rounded-lg border border-border bg-card p-5"
     >
-      <div className={`${card} p-[clamp(13px,2vw,22px)]`}>
-        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
-            <span
-              className={`size-1.5 rounded-full ${data.cashStatus === "open" ? "bg-ok" : "bg-warn"}`}
-              aria-hidden="true"
-            />
-            {cashLabel(data.cashStatus)}
-          </span>
-          {data.openedAt && <span className={muted}>Desde {time(data.openedAt, business)}</span>}
-        </div>
-        {account && accounts && !canOpen ? (
-          <AccountPicker
-            accounts={accounts}
-            account={account}
-            data={data}
-            business={business}
-            onSelect={setSelected}
-          />
-        ) : (
-          <SalesPrompt canOpen={canOpen} accountCount={data.accounts?.length} />
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-border pt-2">
-          <span className={muted}>{previewSource(showsAccount, data.cached)}</span>
-          <HomeLink href="/ventas" primary>
-            {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
-          </HomeLink>
-        </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <State tone={data.cashStatus === "open" ? "ok" : "warn"}>
+          {cashLabel(data.cashStatus)}
+        </State>
+        {data.openedAt && <span className={muted}>Desde {time(data.openedAt, business)}</span>}
       </div>
-    </HomeSection>
-  );
-}
-
-const operations = { mesas: Utensils, inventario: Boxes, gastos: Banknote };
-
-export function OperationsPanel({ data, business }: { data: HomeData; business: HomeBusiness }) {
-  const links = operationLinks(data);
-  const occupied = data.tables?.filter(({ status }) => status === "occupied") ?? [];
-  const expense = data.expenses?.[0];
-  const quantity = new Intl.NumberFormat(business.locale, { maximumFractionDigits: 6 });
-  return (
-    <HomeSection id="home-operation" title="Operación">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-stretch">
-        {links.map(({ key, label, href }) => {
-          const Icon = operations[key];
-          return (
-            <article
-              key={key}
-              className={`${card} flex flex-col items-start px-3 pt-3 pb-0.5`}
-              data-kind={key}
-            >
-              <h3 className="flex items-center gap-2 text-[0.9375rem] font-bold">
-                <span className={glyph}>
-                  <Icon size={18} aria-hidden="true" />
-                </span>
-                {label}
-              </h3>
-              <div className="mt-2 min-h-[89px] w-full">
-                {key === "mesas" &&
-                  (data.tables?.length ? (
-                    <>
-                      <p className="text-xs text-muted-foreground">
-                        <strong className="text-[23px] font-bold tracking-[-0.04em] text-foreground tabular-nums">
-                          {occupied.length}
-                          <small className="pl-0.5 text-[15px] text-muted-foreground">
-                            /{data.tables.length}
-                          </small>
-                        </strong>{" "}
-                        en servicio
-                      </p>
-                      <p className={muted}>
-                        {occupied.length
-                          ? occupied
-                              .slice(0, 4)
-                              .map(({ name }) => name)
-                              .join(" · ")
-                          : "Ninguna mesa en servicio"}
-                        {occupied.length > 4 ? ` · ${occupied.length - 4} más` : ""}
-                      </p>
-                      <p className={muted}>{data.tables.length - occupied.length} disponibles</p>
-                    </>
-                  ) : (
-                    <p className={muted}>
-                      {data.tables
-                        ? "Aún no hay mesas."
-                        : "No pudimos confirmar el estado de las mesas."}
-                    </p>
-                  ))}
-                {key === "inventario" &&
-                  (data.stock?.length ? (
-                    <dl className="my-1 grid gap-1 text-[0.8125rem]">
-                      {data.stock.map(({ id, name, base_unit, quantity_on_hand }) => (
-                        <div key={id} className="flex items-baseline justify-between gap-x-2">
-                          <dt className="text-muted-foreground wrap-anywhere">{name}</dt>
-                          <dd className="text-end font-bold">
-                            {quantity.format(quantity_on_hand)}{" "}
-                            {base_unit === "unit" ? "un." : base_unit}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <p className={muted}>
-                      {data.stock
-                        ? "Aún no hay artículos activos."
-                        : "No hay un resumen de existencias disponible."}
-                    </p>
-                  ))}
-                {key === "gastos" &&
-                  (expense ? (
-                    <>
-                      <p className="text-[0.625rem] font-extrabold tracking-[0.09em] text-muted-foreground uppercase">
-                        Último gasto sincronizado
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        <strong className="text-[23px] font-bold tracking-[-0.04em] text-foreground tabular-nums">
-                          {money(expense.amount_minor_units, business)}
-                        </strong>
-                      </p>
-                      <p className={muted}>{expense.description}</p>
-                    </>
-                  ) : (
-                    <p className={muted}>
-                      {data.expenses
-                        ? "Aún no hay gastos sincronizados."
-                        : "No hay un resumen de gastos disponible."}
-                    </p>
-                  ))}
-                {data.cached &&
-                  ((key === "mesas" && data.tables) || (key === "inventario" && data.stock)) && (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Datos guardados en este celular
-                    </p>
-                  )}
-              </div>
-              <HomeLink href={href} className="mt-auto">
-                {key === "mesas"
-                  ? "Ir a Mesas"
-                  : key === "inventario"
-                    ? "Ver existencias"
-                    : "Ir a Gastos"}
-              </HomeLink>
-            </article>
-          );
-        })}
-      </div>
-    </HomeSection>
-  );
-}
-
-export function NotesPanel({ data }: { data: HomeData }) {
-  const entries = [
-    ...(data.notes ?? []).map((note) => ({
-      id: note.id,
-      title: note.title,
-      meta: "Apunte",
-      text: note.body,
-      yield: null,
-    })),
-    ...(data.recipes ?? []).map((recipe) => ({
-      id: recipe.id,
-      title: recipe.name,
-      meta: `Receta · v${recipe.version}`,
-      text: recipe.description,
-      yield:
-        recipe.yield_quantity !== null
-          ? `Rinde ${recipe.yield_quantity} ${recipe.yield_unit ?? ""}`.trim()
-          : null,
-    })),
-  ];
-  return (
-    <HomeSection
-      id="home-notes"
-      title="Notas y recetas"
-      detail={entries.length ? "Recientes" : undefined}
-    >
-      {entries.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,194px),1fr))] gap-2 items-start">
-          {entries.map((entry) => (
-            <details key={`${entry.meta}-${entry.id}`} className={`${card} group`}>
-              <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 text-[0.8125rem] font-bold hover:bg-muted [&::-webkit-details-marker]:hidden">
-                <span className={glyph}>
-                  <BookOpenText size={17} aria-hidden="true" />
-                </span>
-                <span>
-                  <small className="block text-[11px] text-muted-foreground">{entry.meta}</small>
-                  <strong className="block wrap-anywhere">{entry.title}</strong>
-                </span>
-                <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
-              </summary>
-              <div className="pr-2.5 pb-2.5 pl-[50px] text-[0.8125rem] whitespace-pre-wrap text-muted-foreground">
-                {entry.text && (
-                  <p>{entry.text.length > 260 ? `${entry.text.slice(0, 260)}…` : entry.text}</p>
-                )}
-                {entry.yield && <p>{entry.yield}</p>}
-                {!entry.text && !entry.yield && <p>Sin descripción.</p>}
-              </div>
-            </details>
-          ))}
-        </div>
+      {shown && accounts ? (
+        <>
+          <div
+            className="mt-3 mb-4 flex flex-wrap gap-x-2.5 gap-y-1 border-b border-border"
+            role="group"
+            aria-label="Cuentas abiertas"
+          >
+            {accounts.slice(0, 6).map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === shown.id}
+                className="min-h-11 rounded-t-md border-b-2 border-transparent px-2 py-1 text-[0.8125rem] font-semibold text-muted-foreground wrap-anywhere hover:bg-muted aria-pressed:border-foreground aria-pressed:text-foreground"
+                onClick={() => onSelect(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <AccountItems key={shown.id} account={shown} data={data} business={business} />
+        </>
       ) : (
-        <p className={muted}>
-          {data.notes && data.recipes
-            ? "Aún no hay apuntes ni recetas."
-            : "No hay vistas previas disponibles."}
-        </p>
+        <div className="mt-3">
+          <h3 className="font-serif text-[1.625rem] leading-tight font-normal tracking-[-0.01em]">
+            {title}
+          </h3>
+          <p className={`${muted} mt-1`}>{description}</p>
+        </div>
       )}
-      <HomeLink href="/notas">Ir a Notas y recetas</HomeLink>
-    </HomeSection>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="text-xs text-faint">
+          {shown ? (data.cached ? "Datos guardados en este celular" : "") : ""}
+        </span>
+        <HomeLink href="/ventas" primary>
+          {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
+        </HomeLink>
+      </div>
+    </section>
+  );
+}
+
+// ── Gestión: one sentence per module; detail lives in the module ──
+
+function sentences(data: HomeData, business: HomeBusiness) {
+  const quantity = new Intl.NumberFormat(business.locale, { maximumFractionDigits: 6 });
+  const expense = data.expenses?.[0];
+  const note = data.notes?.[0];
+  const recipe = data.recipes?.[0];
+  return {
+    inventario: data.stock?.length
+      ? data.stock
+          .map(
+            ({ name, base_unit, quantity_on_hand }) =>
+              `${name} ${quantity.format(quantity_on_hand)} ${base_unit === "unit" ? "un." : base_unit}`,
+          )
+          .join(" · ")
+      : data.stock
+        ? "Aún no hay artículos activos."
+        : "No hay un resumen de existencias disponible.",
+    gastos: expense
+      ? `Último gasto ${money(expense.amount_minor_units, business)} · ${expense.description}`
+      : data.expenses
+        ? "Aún no hay gastos sincronizados."
+        : "No hay un resumen de gastos disponible.",
+    notas: note
+      ? `Último apunte: ${note.title}`
+      : recipe
+        ? `Receta: ${recipe.name} · v${recipe.version}`
+        : data.notes && data.recipes
+          ? "Aún no hay apuntes ni recetas."
+          : "No hay vistas previas disponibles.",
+  };
+}
+
+const titles = { inventario: "Inventario", gastos: "Gastos", notas: "Notas" } as const;
+
+export function GestionPanel({ data, business }: { data: HomeData; business: HomeBusiness }) {
+  const text = sentences(data, business);
+  const rows = data.links.filter(
+    (entry): entry is typeof entry & { key: keyof typeof titles } => entry.key in titles,
+  );
+  if (!rows.length) return null;
+  return (
+    <Section id="home-management" title="Gestión">
+      <ul>
+        {rows.map(({ key, href }) => (
+          <li key={key}>
+            <a
+              href={href}
+              className="group -mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 gap-y-0.5 rounded-lg px-3 py-3.5 transition-colors hover:bg-muted min-[600px]:grid-cols-[7.5rem_minmax(0,1fr)_auto]"
+            >
+              <b className="font-semibold">{titles[key]}</b>
+              <span className="col-start-1 font-serif text-[1.0625rem] text-muted-foreground min-[600px]:col-start-auto">
+                {text[key]}
+              </span>
+              <span
+                className="col-start-2 row-start-1 text-faint transition-transform group-hover:translate-x-0.5 min-[600px]:col-start-auto min-[600px]:row-start-auto"
+                aria-hidden="true"
+              >
+                →
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }

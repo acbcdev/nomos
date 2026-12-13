@@ -249,9 +249,15 @@ export async function readHome(deviceId: string, online: boolean, client = backe
 
 export type HomeData = Awaited<ReturnType<typeof readHome>>;
 
-export function operationLinks(data: HomeData) {
-  return data.links.filter(
-    (link): link is typeof link & { key: "mesas" | "inventario" | "gastos" } =>
-      link.key === "mesas" || link.key === "inventario" || link.key === "gastos",
-  );
+export function time(value: string, business: HomeBusiness) {
+  return new Intl.DateTimeFormat(business.locale, {
+    timeStyle: "short",
+    timeZone: business.time_zone,
+  }).format(new Date(value));
+}
+
+export function cashLabel(status: HomeData["cashStatus"]) {
+  if (status === "open") return "Caja abierta";
+  if (status === "closed") return "Caja cerrada";
+  return "Caja sin confirmar";
 }

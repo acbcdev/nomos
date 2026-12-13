@@ -70,7 +70,7 @@ test("Inicio ofrece acceso y creación del negocio sin mostrar módulos de muest
     "href",
     "/configuracion",
   );
-  expect(screen.queryByRole("heading", { name: "Turno de ventas" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Cuenta del turno" })).not.toBeInTheDocument();
 });
 
 test("selecciona una cuenta por nombre y limita los paneles a módulos autorizados", async () => {
@@ -100,7 +100,7 @@ test("selecciona una cuenta por nombre y limita los paneles a módulos autorizad
     },
   });
   render(<App />);
-  const sales = await screen.findByRole("region", { name: "Turno de ventas" });
+  const sales = await screen.findByRole("region", { name: "Cuenta del turno" });
   const account = within(sales).getByRole("button", { name: "Mostrador" });
   fireEvent.click(account);
   expect(account).toHaveAttribute("aria-pressed", "true");
