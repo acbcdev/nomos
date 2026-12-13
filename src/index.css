@@ -51,8 +51,8 @@
 
 /* Business palettes, chosen in Configuración and set on <html data-palette>; [data-sidebar] carries the sidebar material. ONLY color.
    Tokens use the shadcn names, so every module follows the palette without touching its CSS.
-   ponytail: light only; module CSS still hard-codes light colors (inventory, sales, business, App).
-   Add the prototype dark blocks (prototypes/marco/palettes.css) once modules use tokens. */
+   Dark blocks (generated from prototypes/marco/palettes.css) follow below. ponytail: legacy module CSS
+   (inventory, App) still hard-codes light surfaces; move them to tokens when each module is redesigned. */
 
 /* Cuaderno is the base. Before the business loads, or with an unknown value, the page uses it. */
 :root {
@@ -303,6 +303,208 @@
   border-right: 0;
 }
 
+/* ── Dark: follows the device (index.html sets <html data-theme>). Same palettes, lifted
+   dark grounds that never reach black; the accent lightens so it keeps contrast. ── */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #1f1e1c;
+  --card: #292826;
+  --foreground: #efece5;
+  --muted-foreground: #aaa59b;
+  --faint: #827d74;
+  --border: #363431;
+  --muted: #2b2a27;
+  --ok: #8cc5a2;
+  --warn: #dfa767;
+  --info: #a9adec;
+  --destructive: #e8928a;
+  --accent-ink: oklch(from var(--seed) max(l, 0.86) c h);
+  --primary: color-mix(in oklab, var(--accent-ink) 22%, var(--card));
+}
+html[data-theme="dark"][data-palette]:not([data-palette="cuaderno"]) {
+  --nav-mark: var(--accent-ink);
+}
+html[data-theme="dark"][data-palette="terracota"] {
+  --background: #241d19;
+  --card: #2e2621;
+  --foreground: #f1e9de;
+  --muted-foreground: #b8aa9c;
+  --faint: #8a7d71;
+  --border: #3b312b;
+  --muted: #332a24;
+  --ok: #96c08e;
+  --warn: #e0b061;
+  --info: #a9b2dd;
+  --accent-ink: oklch(from var(--seed) max(l, 0.72) c h);
+}
+html[data-theme="dark"][data-palette="salvia"] {
+  --background: #1b211d;
+  --card: #242b26;
+  --foreground: #e8ede6;
+  --muted-foreground: #a6b0a7;
+  --faint: #78837b;
+  --border: #2f3832;
+  --muted: #29312b;
+  --ok: #95c6a1;
+  --warn: #dcb075;
+  --info: #a9b6dc;
+  --accent-ink: oklch(from var(--seed) max(l, 0.76) c h);
+}
+html[data-theme="dark"][data-palette="porcelana"] {
+  --background: #1b2130;
+  --card: #232a3b;
+  --foreground: #e9edf5;
+  --muted-foreground: #a3acbd;
+  --faint: #737d90;
+  --border: #2f3749;
+  --muted: #29303f;
+  --ok: #8cc9ad;
+  --warn: #e3ae6a;
+  --info: #a9b8f0;
+  --accent-ink: oklch(from var(--seed) max(l, 0.74) c h);
+}
+html[data-theme="dark"][data-palette="pizarra"] {
+  --background: #1d2025;
+  --card: #262a30;
+  --foreground: #eceef1;
+  --muted-foreground: #a7adb5;
+  --faint: #7a808a;
+  --border: #32373e;
+  --muted: #2b3036;
+  --ok: #8cc6a6;
+  --warn: #e3b26c;
+  --info: #a9b6e6;
+  --accent-ink: oklch(from var(--seed) max(l, 0.76) c h);
+}
+html[data-theme="dark"][data-palette="ciruela"] {
+  --background: #231a1e;
+  --card: #2d2227;
+  --foreground: #f2e8eb;
+  --muted-foreground: #bba6ae;
+  --faint: #8c7880;
+  --border: #3b2d33;
+  --muted: #33272c;
+  --ok: #9ac5a4;
+  --warn: #e0b072;
+  --info: #b0b6e6;
+  --accent-ink: oklch(from var(--seed) max(l, 0.74) c h);
+}
+html[data-theme="dark"][data-palette="mostaza"] {
+  --background: #1f1d17;
+  --card: #29261f;
+  --foreground: #f3eedf;
+  --muted-foreground: #b4ad9a;
+  --faint: #857f6e;
+  --border: #36322a;
+  --muted: #2e2b23;
+  --ok: #9dc68e;
+  --warn: #e7a46a;
+  --info: #a9b6e6;
+  --accent-ink: oklch(from var(--seed) max(l, 0.8) c h);
+}
+html[data-theme="dark"][data-palette="bruma"] {
+  --background: #172022;
+  --card: #1f2a2c;
+  --foreground: #e5efee;
+  --muted-foreground: #9fb2b0;
+  --faint: #728583;
+  --border: #2a3739;
+  --muted: #243133;
+  --ok: #8fcab0;
+  --warn: #e1b072;
+  --info: #a7bdea;
+  --accent-ink: oklch(from var(--seed) max(l, 0.76) c h);
+}
+html[data-theme="dark"][data-palette="lino"] {
+  --background: #2a2724;
+  --card: #34302c;
+  --foreground: #f1ece5;
+  --muted-foreground: #bdb5aa;
+  --faint: #8f877d;
+  --border: #403b36;
+  --muted: #39342f;
+  --ok: #a3c9a6;
+  --warn: #e3b97c;
+  --info: #b5bfe6;
+  --accent-ink: oklch(from var(--seed) max(l, 0.78) c h);
+}
+html[data-theme="dark"][data-palette="nube"] {
+  --background: #232a35;
+  --card: #2c3440;
+  --foreground: #edf1f7;
+  --muted-foreground: #aab4c2;
+  --faint: #7d8796;
+  --border: #36404d;
+  --muted: #313a47;
+  --ok: #94ceb4;
+  --warn: #e6b878;
+  --info: #a9c2f2;
+  --accent-ink: oklch(from var(--seed) max(l, 0.78) c h);
+}
+html[data-theme="dark"][data-palette="rosa"] {
+  --background: #2c2325;
+  --card: #362c2e;
+  --foreground: #f6ecec;
+  --muted-foreground: #c6b1b3;
+  --faint: #958083;
+  --border: #433638;
+  --muted: #3b3032;
+  --ok: #a3c9a6;
+  --warn: #e6b980;
+  --info: #bcc0ee;
+  --accent-ink: oklch(from var(--seed) max(l, 0.78) c h);
+}
+html[data-theme="dark"][data-palette="menta"] {
+  --background: #212b27;
+  --card: #2a3530;
+  --foreground: #e9f3ee;
+  --muted-foreground: #a7bab0;
+  --faint: #7a8c83;
+  --border: #34403a;
+  --muted: #2f3a35;
+  --ok: #92d2bd;
+  --warn: #e6b980;
+  --info: #adbfee;
+  --accent-ink: oklch(from var(--seed) max(l, 0.78) c h);
+}
+html[data-theme="dark"][data-palette="terracota"] [data-sidebar] {
+  background: #1b1512;
+  --border: #2f2722;
+  --muted: #2f2620;
+}
+html[data-theme="dark"][data-palette="salvia"] [data-sidebar] {
+  background: #171c19;
+}
+html[data-theme="dark"][data-palette="porcelana"] [data-sidebar] {
+  background: #171c29;
+}
+html[data-theme="dark"][data-palette="pizarra"] [data-sidebar] {
+  --border: #2a2e34;
+  background: #16191d;
+}
+html[data-theme="dark"][data-palette="ciruela"] [data-sidebar] {
+  --border: #33212a;
+  background: #1b1316;
+}
+html[data-theme="dark"][data-palette="mostaza"] [data-sidebar] {
+  background: #19170f;
+}
+html[data-theme="dark"][data-palette="bruma"] [data-sidebar] {
+  background: #121a1b;
+}
+html[data-theme="dark"][data-palette="lino"] [data-sidebar] {
+  background: #24211e;
+}
+html[data-theme="dark"][data-palette="nube"] [data-sidebar] {
+  background: #1e242e;
+}
+html[data-theme="dark"][data-palette="rosa"] [data-sidebar] {
+  background: #251d1f;
+}
+html[data-theme="dark"][data-palette="menta"] [data-sidebar] {
+  background: #1b2420;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -310,7 +512,7 @@
   }
   html {
     @apply font-sans;
-    background: var(--charcoal);
+    background: var(--background);
   }
   body {
     margin: 0;
@@ -338,7 +540,7 @@
   }
   ::selection {
     background: var(--primary);
-    color: var(--charcoal);
+    color: var(--foreground);
   }
 }
 
@@ -379,7 +581,7 @@
 }
 [data-slot="toggle-group-item"][aria-pressed="true"] {
   background: var(--primary);
-  color: var(--charcoal);
+  color: var(--foreground);
   border-color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px var(--accent-ink);
 }

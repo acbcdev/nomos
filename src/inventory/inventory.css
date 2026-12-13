@@ -1,12 +1,13 @@
 .inventory-page {
-  --inventory-paper: #fffef8;
-  --inventory-line: #ddded3;
-  --inventory-forest: #21382d;
-  --inventory-sprout: #e5eedf;
-  --inventory-amber: #705022;
-  --inventory-sand: #f5ecd7;
+  --inventory-paper: var(--card);
+  --inventory-line: var(--border);
+  --inventory-forest: var(--foreground);
+  --inventory-sprout: color-mix(in oklab, var(--ok) 14%, var(--card));
+  --inventory-amber: var(--warn);
+  --inventory-sand: color-mix(in oklab, var(--warn) 16%, var(--card));
+  --inventory-ok-line: color-mix(in oklab, var(--ok) 32%, var(--border));
   min-height: 100dvh;
-  background: var(--ivory);
+  background: var(--card);
 }
 .inventory-main {
   max-width: 1280px;
@@ -49,11 +50,11 @@
   padding-bottom: 2px;
 }
 .inventory-actions .inventory-primary {
-  background: var(--charcoal);
-  color: var(--ivory);
+  background: var(--foreground);
+  color: var(--background);
 }
 .inventory-actions .inventory-primary:hover {
-  background: var(--inventory-forest);
+  background: var(--accent-ink);
 }
 .inventory-state,
 .inventory-offline,
@@ -86,7 +87,7 @@
   gap: 9px;
   color: var(--inventory-amber);
   background: var(--inventory-sand);
-  border-color: #e7ddc7;
+  border-color: var(--border);
 }
 .inventory-replenishment {
   display: grid;
@@ -96,8 +97,8 @@
   padding: 17px 19px;
   margin-bottom: 16px;
   border-radius: var(--radius-xl);
-  background: linear-gradient(115deg, var(--inventory-sprout), #eef1e5);
-  border: 1px solid #bfd1bf;
+  background: var(--inventory-sprout);
+  border: 1px solid var(--inventory-ok-line);
 }
 .inventory-replenishment-icon {
   display: grid;
@@ -105,8 +106,8 @@
   width: 54px;
   height: 54px;
   border-radius: 14px;
-  background: var(--inventory-forest);
-  color: var(--mint);
+  background: var(--inventory-sprout);
+  color: var(--ok);
 }
 .inventory-replenishment h2 {
   font-size: clamp(23px, 3.5vw, 36px);
@@ -211,7 +212,7 @@ a.inventory-pending-link:hover {
   gap: 7px;
   padding: 8px 19px;
   border-block: 1px solid var(--inventory-line);
-  background: #eef0e7;
+  background: var(--muted);
   color: var(--accent-ink);
 }
 .inventory-stock-group[data-replenish="true"] .inventory-stock-group-title {
@@ -240,7 +241,7 @@ a.inventory-pending-link:hover {
   min-height: 64px;
 }
 .inventory-stock-row + .inventory-stock-row {
-  border-top: 1px solid #e7e7dc;
+  border-top: 1px solid var(--border);
 }
 .inventory-stock-item {
   display: flex;
@@ -285,14 +286,14 @@ a.inventory-pending-link:hover {
   font-size: 11px;
 }
 .inventory-stock-balance strong {
-  color: var(--charcoal);
+  color: var(--foreground);
   font-variant-numeric: tabular-nums;
 }
 .inventory-out-badge {
   justify-self: start;
   white-space: nowrap;
   border-radius: 6px;
-  background: #f5e1dc;
+  background: color-mix(in oklab, var(--destructive) 14%, var(--card));
   color: var(--destructive);
   padding: 4px 7px;
   font-size: 10px;
@@ -304,11 +305,11 @@ a.inventory-pending-link:hover {
   min-height: 44px;
   color: var(--inventory-forest);
   background: var(--inventory-sprout);
-  border-color: #b9ccba;
+  border-color: var(--inventory-ok-line);
   font-size: 12px;
 }
 .inventory-stock-row .inventory-replenish-button:hover {
-  background: var(--mint);
+  background: color-mix(in oklab, var(--ok) 24%, var(--card));
 }
 .inventory-stock-empty {
   display: grid;
@@ -377,17 +378,17 @@ a.inventory-pending-link:hover {
   gap: 8px;
   justify-content: space-between;
   padding: 9px 7px 9px 12px;
-  border: 1px solid #b5cbb8;
+  border: 1px solid var(--inventory-ok-line);
   border-radius: var(--radius);
-  background: #e6f1e4;
+  background: var(--inventory-sprout);
   color: var(--inventory-forest);
   box-shadow: 0 4px 14px #191b1b14;
   font-size: 13px;
   font-weight: 750;
 }
 .inventory-feedback[data-error="true"] {
-  background: #f7e8e4;
-  border-color: #deb5ad;
+  background: color-mix(in oklab, var(--destructive) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
   color: var(--destructive);
 }
 .inventory-feedback button {
@@ -399,7 +400,7 @@ a.inventory-pending-link:hover {
   border-radius: 8px;
 }
 .inventory-feedback button:hover {
-  background: #191b1b12;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 .inventory-history-dialog h3 {
   font-weight: 850;
@@ -423,8 +424,8 @@ a.inventory-pending-link:hover {
   font-size: 12px;
 }
 .inventory-history-note {
-  background: #f5ecd7;
-  color: #705022;
+  background: var(--inventory-sand);
+  color: var(--inventory-amber);
   border-radius: 8px;
   padding: 8px 11px;
 }

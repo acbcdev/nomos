@@ -6,6 +6,14 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nomos</title>
+    <script>
+      // The device chooses light or dark; palettes (index.css) define both.
+      const dark = matchMedia("(prefers-color-scheme: dark)");
+      const apply = () =>
+        (document.documentElement.dataset.theme = dark.matches ? "dark" : "light");
+      apply();
+      dark.addEventListener("change", apply);
+    </script>
   </head>
   <body>
     <div id="root"></div>
