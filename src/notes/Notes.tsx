@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { Lede, PageHead } from "@/business/page";
 import { RecipeCosts } from "./RecipeCosts";
 import "../business/business.css";
 import { attempt } from "@/lib/utils";
@@ -478,17 +479,15 @@ export function Notes() {
     <BusinessFrame business={business} permissions={permissions} active="notas">
       <main
         id="business-content"
-        className="mx-auto w-full max-w-[1040px] px-[clamp(12px,3vw,32px)] pt-6 pb-12 [&_h1]:text-[clamp(24px,4vw,36px)] [&_h1]:font-extrabold [&>header]:pb-4"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
       >
-        <header className="business-header">
-          <div>
-            <p className="eyebrow">APUNTES Y RECETAS</p>
-            <h1>{business?.name ?? "Notas"}</h1>
-            <p>
-              Una receta es una referencia escrita; no registra producción ni consume existencias.
-            </p>
-          </div>
-        </header>
+        <PageHead eyebrow="Gestión" title="Notas" className="mb-10!">
+          <Lede>
+            {business?.name ? `${business.name} · ` : ""}Una receta es una referencia escrita; no
+            registra producción ni consume existencias.
+          </Lede>
+        </PageHead>
         {!session ? (
           <p>
             Inicia sesión en <a href="/configuracion">Configuración</a>.
