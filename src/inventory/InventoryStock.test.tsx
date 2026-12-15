@@ -52,8 +52,8 @@ test("prioriza el saldo en cero sin contar borradores ni artículos retirados", 
   );
   const rows = screen.getAllByRole("listitem");
   expect(rows).toHaveLength(2);
-  expect(within(rows[0]!).getByText("0 g")).toBeVisible();
-  expect(within(rows[1]!).getByText("6 l")).toBeVisible();
+  expect(within(rows[0]!).getAllByText("0 g")[0]).toBeVisible();
+  expect(within(rows[1]!).getAllByText("6 l")[0]).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Reponer Café" }));
   expect(onReplenish).toHaveBeenCalledWith("coffee");
   fireEvent.click(screen.getByRole("button", { name: "Café" }));

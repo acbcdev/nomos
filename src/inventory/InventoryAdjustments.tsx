@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
+import type { FormEvent, Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import type {
 } from "./inventory-types";
 
 type AdjustmentKind = "loss" | "return" | "surplus";
+export type AdjustmentHandle = { open: (itemId?: string) => void };
 
 function adjustmentNotice(kind: AdjustmentKind) {
   if (kind === "loss") return "Merma registrada. Las reservas y ventas no se cambiaron.";
@@ -42,6 +43,7 @@ function AdjustmentHistory({ adjustments }: { adjustments: InventoryAdjustment[]
 }
 
 export function InventoryAdjustments({
+  ref,
   client,
   business,
   items,
@@ -52,6 +54,7 @@ export function InventoryAdjustments({
   feedback,
   onRecorded,
 }: {
+  ref?: Ref<AdjustmentHandle>;
   client: BackendClient;
   business: Business;
   items: InventoryItem[];
@@ -62,12 +65,24 @@ export function InventoryAdjustments({
   feedback: Feedback;
   onRecorded: () => Promise<void>;
 }) {
+  const section = useRef<HTMLElement>(null);
   const [itemId, setItemId] = useState(""),
     [kind, setKind] = useState<AdjustmentKind>("loss"),
     [quantity, setQuantity] = useState(""),
     [reason, setReason] = useState(""),
     [returnedItemId, setReturnedItemId] = useState("");
   const selected = items.find((item) => item.id === itemId);
+
+  useImperativeHandle(ref, () => ({
+    open(id?: string) {
+      if (id) {
+        setItemId(id);
+        setKind("loss");
+      }
+      section.current?.focus({ preventScroll: true });
+      section.current?.scrollIntoView({ block: "start" });
+    },
+  }));
 
   async function recordAdjustment(event: FormEvent) {
     event.preventDefault();
@@ -93,8 +108,14 @@ export function InventoryAdjustments({
   }
 
   return (
-    <section className="business-card">
-      <h2>Mermas, sobrantes y devoluciones físicas</h2>
+    <section
+      className="business-card"
+      id="ajustar-inventario"
+      ref={section}
+      tabIndex={-1}
+      aria-labelledby="inventory-adjustments-title"
+    >
+      <h2 id="inventory-adjustments-title">Mermas, sobrantes y devoluciones físicas</h2>
       <p>
         Registra cada diferencia física con su motivo. Las mermas descuentan cupo disponible; los
         sobrantes aumentan existencias y el cupo de este celular; las devoluciones reponen solo

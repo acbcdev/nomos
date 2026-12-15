@@ -4,7 +4,15 @@ export const units = ["mg", "g", "kg", "ml", "l", "unit"] as const;
 export type Unit = (typeof units)[number];
 export type InventoryItem = InventoryItemSnapshot;
 export type Product = { id: string; name: string; sale_mode: "quantity" | "amount" };
-export type Business = { id: string; name: string; enabled_modules: string[] };
+export type Business = {
+  id: string;
+  name: string;
+  enabled_modules: string[];
+  accent?: string;
+  currency?: string;
+  locale?: string;
+  time_zone?: string;
+};
 export type Presentation = {
   id: string;
   name: string;
