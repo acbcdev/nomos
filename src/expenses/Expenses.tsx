@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { Lede, PageHead } from "@/business/page";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import type { LocalDeviceAuthorization } from "@/devices/local-auth";
 import { expenseStorage, type ExpenseDraft } from "./storage";
@@ -633,18 +634,26 @@ export function Expenses() {
   const { person, ready } = gate;
   const pending = drafts.filter((draft) => draft.status === "pending");
   return (
-    <BusinessFrame business={business} permissions={person} active="gastos">
+    <BusinessFrame
+      business={business}
+      permissions={person}
+      active="gastos"
+      operator={
+        ready
+          ? ready.authorization.authorizedUsers.find((item) => item.id === ready.actorId)?.email
+          : undefined
+      }
+      device={ready?.authorization.name}
+      pending={ready ? { count: pending.length, scope: "negocio" } : undefined}
+    >
       <main
         id="business-content"
-        className="mx-auto w-full max-w-[1040px] px-[clamp(12px,3vw,32px)] pt-6 pb-12 [&_h1]:text-[clamp(24px,4vw,36px)] [&_h1]:font-extrabold [&>header]:pb-4"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
       >
-        <header className="business-header">
-          <div>
-            <p className="eyebrow">REGISTROS DEL NEGOCIO</p>
-            <h1>Gastos</h1>
-            <p>Registra gastos manualmente y consulta el historial.</p>
-          </div>
-        </header>
+        <PageHead eyebrow="Gestión" title="Gastos" className="mb-10!">
+          <Lede>Registra gastos manualmente y consulta el historial.</Lede>
+        </PageHead>
         {!ready ? (
           gate.message
         ) : (
