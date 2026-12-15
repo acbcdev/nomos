@@ -17,11 +17,11 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 | Área | Vista/ruta actual | Situación | Brecha para el rediseño |
 | --- | --- | --- | --- |
 | Home | `/` (`Home`) | Existe como inicio operativo; la ruta raíz `/` es el Home. Muestra negocio, accesos, alertas y estado de dispositivo/conexión. | Rediseñar sobre la implementación real; no reemplazar por el prototipo estático de `public/prototypes/home`. Validar estados de carga, error, primera configuración y permisos. |
-| Login | Sin ruta propia; formulario de acceso en `/configuracion` (`BusinessSetup`). | Existe como flujo de autenticación integrado en Configuración. | Decidir si necesita una vista de login dedicada y definir retorno al Home (`/`) después de iniciar sesión. Diseñar errores, sesión existente y recuperación de acceso. |
-| Preparación de dispositivo | `/configuracion#dispositivos` (`DeviceSettings`); `/turno` solo redirige. | La preparación, renovación y gestión de pérdidas requieren permisos; el ingreso con PIN funciona en un celular ya preparado. | Mejorar la guía del flujo y los estados vencido, revocado, sin conexión y sin autorización. |
+| Login | Sin ruta propia; formulario de acceso en `/configuracion` (`BusinessSetup`). | Existe como flujo de autenticación integrado en Configuración. | Decidir si necesita una vista de login dedicada y definir retorno al Home (`/`) después de iniciar sesión. Diseñar errores, sesión existente y recuperación de acceso. Dirección (2026-12-14): entrada por correo o teléfono invitados por quien administra (ver sección 8). |
+| Preparación de dispositivo | `/configuracion#dispositivos` (`DeviceSettings`); `/turno` solo redirige. | La preparación, renovación y gestión de pérdidas requieren permisos; el ingreso con PIN funciona en un celular ya preparado. | Mejorar la guía del flujo y los estados vencido, revocado, sin conexión y sin autorización. Dirección (2026-12-14): dejar de ser el primer paso; el celular se registra al primer ingreso de la persona (ver sección 8). |
 | Ventas | `/ventas` (`Sales`) | Existe: caja, venta/cuenta, pagos, servicio por mesa, preparación/entrega, traslados y revisiones/correcciones. | Reorganizar por tareas; muchas funciones viven en una sola vista. |
 | Mesas | `/ventas#mesas` | Existe como sección de Ventas, no como pantalla independiente. | Organizar el servicio del momento: comandas, cuentas, cobros y acceso a caja. Decidir si conviene una vista propia. |
-| Pedidos programados | Sin vista propia | El destino «Pedidos» hoy abre `/ventas` con mostrador y para llevar; no es una vista de encargos futuros. | Reservar «Pedidos» para encargos que se preparan y entregan más adelante, como tres tortas para el sábado. |
+| Pedidos programados (**Encargos**) | Sin vista propia en producción | No existe en el código: ni ruta, ni tabla, ni RPC. `pedidos` es hoy la llave de módulo de ventas y caja (`enabled_modules`), no encargos. El destino «Pedidos» abre `/ventas`. | Referencia: `prototypes/encargos/` (ver «Decisiones del prototipo de Encargos»). Reservar «Encargos» para entregas posteriores; ventas y caja siguen en Mesas. |
 | Caja | sección dentro de `/ventas` | Existe: abrir, movimientos y cierre. | Dar acceso desde Mesas para la operación del turno; queda por decidir si Caja será una sección o una vista propia. |
 | Revisión de operaciones | sección dentro de `/ventas` | Existe: operaciones no verificadas, horas, cierres incompletos y conflictos de cobro/reembolso. | No hay bandeja independiente; diseñar priorización, filtros, detalle y resolución sin perder contexto. |
 | Inventario | `/inventario` (`Inventory`) | Existe: existencias, artículos, entradas, conteos, cupos, ajustes y vínculos con gastos. | Reorganizar acciones frecuentes y administración; valorar vistas separadas para detalle de artículo e historial de movimientos. |
@@ -31,7 +31,7 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 | Configuración | `/configuracion` (`BusinessSetup`) | Existe: acceso/creación, identidad y operación, equipo, catálogo y acceso de consulta. | Diseñar recorrido de alta y separar secciones para localizar ajustes y permisos. |
 | Viabilidad local | `/viabilidad/local` | Existe como herramienta técnica. | Mantener fuera de navegación de negocio; renovar UI solo si sigue siendo una herramienta de soporte. |
 | Viabilidad de sincronización | `/viabilidad/sync` | Existe como herramienta técnica. | Mantener fuera de navegación de negocio; renovar UI solo si sigue siendo una herramienta de soporte. |
-| Administración de equipo | sección dentro de `/configuracion` | Existe como sección, no como ruta. | Valorar vista dedicada solo si el tamaño/uso del equipo lo justifica. |
+| Administración de equipo | sección dentro de `/configuracion` | Existe como sección, no como ruta. | Valorar vista dedicada solo si el tamaño/uso del equipo lo justifica. Dirección (2026-12-14): aquí se invita por correo o teléfono con permisos (ver sección 8). |
 | Catálogo | sección dentro de `/configuracion` | Existe como sección, no como ruta. | Valorar vista dedicada para gestión amplia; no duplicar funciones antes de comprobar necesidad. |
 
 ### Candidatas a vistas nuevas (por decidir)
@@ -39,10 +39,10 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 - [ ] **Login**: pantalla de acceso independiente, solo si se decide separar el formulario de acceso actual de `/configuracion`; definir su ruta y retorno al Home `/`.
 - [ ] **Mesas**: vista de servicio que muestre disponibilidad, cuentas activas y acceso rápido a cada mesa. Decidido en prototipo: plano por áreas con ventas directas incluidas (ver «Decisiones del prototipo de Inicio»); falta acordar pestaña o ruta.
 - [ ] **Configuración › Mesas**: crear áreas, mesas, tipo de mesa y su casilla en la cuadrícula del área.
-- [ ] **Caja y turno**: resumen de caja, movimientos y cierre accesibles desde Mesas. Decidir si será una sección o una vista propia.
-- [ ] **Encargos** (antes «Pedidos programados»): diseñar el registro y seguimiento de encargos con entrega posterior, aparte del servicio en mesa. El prototipo solo muestra la lista; falta «Nuevo encargo».
+- [ ] **Caja y turno**: resumen de caja, movimientos y cierre. Decidido en prototipo: tarjeta en el panel derecho de Inicio, sujeta a permisos (ver «Decisiones del prototipo de Caja y turno»); falta acordar cómo se llega a ella desde Mesas.
+- [ ] **Encargos** (antes «Pedidos programados»): registro y seguimiento de encargos con entrega posterior, aparte del servicio en mesa. «Nuevo encargo» decidido en prototipo (ver «Decisiones del prototipo de Encargos»); «Detalle» y entrega/cobro del saldo decididos (Fila); faltan editar y cancelar.
 - [ ] **Bandeja “Por revisar”**: lista priorizada con filtros por tipo/estado y un detalle por caso; evitar replicar la lógica de revisión ya existente.
-- [ ] **Detalle de artículo / movimientos**: ficha con existencias e historial cuando se necesite más que la lista actual de inventario.
+- [ ] **Detalle de artículo / movimientos**: ficha con existencias e historial cuando se necesite más que la lista actual de inventario. Decidido en prototipo: la ficha encabeza el libro al tocar un saldo, sin ruta propia (ver «Decisiones del prototipo de Inventario»); falta Administración.
 - [ ] **Detalle de gasto**: consulta de comprobante, importe, estado de sincronización y vínculo de inventario.
 - [ ] **Consulta de receta/costos**: lectura separada de la edición, si pruebas de uso muestran que la pantalla actual mezcla tareas.
 - [ ] **Vistas de estado transversales**: sin negocio, sin permiso, sin conexión, sincronización pendiente, error recuperable, carga y lista vacía para cada flujo relevante. Verificar cuáles faltan realmente durante el rediseño; no asumir que todas son pantallas separadas.
@@ -65,6 +65,16 @@ Referencia viva: `prototypes/marco/` (ronda 2, distribución **Cuaderno**; la ro
 - **Acento con contraste calculado:** cada paleta define un color semilla; el texto sobre el acento (negro o blanco) se elige por contraste, y en oscuro el acento se aclara.
 - **Elección de paleta:** en Configuración › Apariencia; se guarda en el navegador.
 - **Páginas de área:** encabezado con antetítulo (Servicio / Gestión), título y una línea de descripción; debajo, secciones con encabezado, contador y filtro segmentado cuando aplica.
+
+### Permisos en la navegación (2026-12-14)
+
+Decidido en la conversación sobre Gastos; sin prototipo propio todavía.
+
+- **Sin permiso, sin enlace:** la barra lateral y el menú móvil solo muestran módulos habilitados y autorizados para la persona activa. Producción ya lo hace (`availableBusinessLinks`); el prototipo de Gastos lo refleja en el escenario «Sin permiso de Gastos».
+- **La ruta no redirige ni da 404:** si alguien llega por URL, favorito o botón atrás, la página muestra un estado «sin permiso» dentro del marco. La URL existe y el permiso depende de quién esté activo en ese celular; un 404 no dice cómo arreglarlo y una redirección pierde la explicación. Un 404 real queda solo para URLs inexistentes (hoy caen en el Home: por decidir).
+- **El estado explica según la causa:** sin sesión → iniciar sesión; celular sin registrar → ir a Configuración; módulo desactivado → «su historial se conserva»; sin permiso → nombre real del permiso (p. ej. «Operar Gastos»), persona activa y celular. «Cambiar de persona» solo aparece si el celular tiene varias personas autorizadas; la salida común es «Ir a Inicio».
+- **Inicio** debe ocultar también las filas de Gestión sin permiso (hoy el prototipo de Inicio no lo hace).
+- [ ] Diseñar el estado «sin permiso» como pieza común para todos los módulos (hoy en Gastos es una línea de texto sin salida).
 
 - [ ] Definir identidad visual: paleta, tipografía, escala de espacios, radios, bordes, elevación e iconografía.
 - [ ] Diseñar cabecera con identidad del negocio, módulo actual y acceso al inicio.
@@ -103,6 +113,49 @@ Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el ma
 - **Falta para el cobro:** el modo `exact` de `cash_entry_mode` (hoy la hoja siempre pide el efectivo recibido), el estado guardado en el celular sin conexión y el recibo para compartir o imprimir.
 - **Falta para implementar:** `business_tables` solo tiene `name` y `status`; hace falta guardar área, tipo, columna y fila (migración + RPC), la vista Configuración › Mesas y el marco nuevo en producción (Fase 1).
 
+### Decisiones del prototipo de Encargos (2026-12-12)
+
+Referencia viva: `prototypes/encargos/` (variante **Panel**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Las rondas descartadas están en `ronda-1/` y `ronda-2/`. No está en producción; el repo actual no tiene ninguna parte de este módulo.
+
+- **Un solo marco, sin salto:** la página Encargos conserva título, ancho y columnas en la lista y al crear. Lista a la izquierda; a la derecha, el resumen o el panel del encargo nuevo. Crear cambia el contenido en el sitio. Descartadas: página aparte con otro título y ancho (el salto molestaba) y **Hoja** (diálogo sobre la lista).
+- **Columna derecha en la lista = Resumen**, no un vacío: próxima entrega («en 2 días · cliente»), saldo por cobrar (total menos anticipos) con anticipos recibidos, y por preparar (productos sumados por día de entrega, próximos dos días).
+- **Nuevo encargo, a la izquierda: Buscar + Categorías.** Buscador sobre todo el catálogo y chips Frecuentes + categorías con contador de lo elegido; escribir reemplaza los tiles por filas con −/+; Enter agrega el primer resultado. Descartadas: **Ficha** y **Agenda** (ronda 1), y Buscar, Categorías o **Escribir** (`50 pandebono`) por separado. Los tiles solos no escalan con catálogo grande.
+- **Nuevo encargo, panel derecho:** líneas con cantidad editable y subtotal, total, cliente (nombre; teléfono opcional), fecha y hora con atajos (Mañana, Sábado, Lunes), anticipo (monto, medio, «Mitad», saldo al entregar) y nota. Guardar se habilita cuando no falta nada y dice qué falta («Falta: cliente, fecha y hora»). Bloquea horas ya pasadas hoy y anticipo mayor que el total. Sin conexión, el aviso dice que quedó guardado en el celular.
+- **Vocabulario neutro:** sin palabras de un tipo de negocio («cocina», «comanda», «torta») en etiquetas, ayudas ni nombres de variante. Los datos de ejemplo pueden ser de café.
+- **Nombre y llave:** «Pedidos» se retira como nombre de UI. En el código `pedidos` es la llave que habilita cuentas y cajas (`enabled_modules`, triggers `require_pedidos_enabled`); renombrarla rompería ventas y caja.
+
+**Detalle y entrega (ronda 4, 2026-12-12):**
+
+- **Fila (elegida):** el encargo se abre en su propia fila (un solo abierto a la vez) y el Resumen se queda a la derecha. Muestra cliente y teléfono, entrega, productos con subtotal, total, anticipo recibido, saldo por cobrar y nota. Descartadas (en `prototypes/encargos/ronda-4/`): **Detalle** (el detalle reemplaza el Resumen en la columna derecha) y **Directo** (botón «Entregar» en cada fila, sin detalle).
+- **Entregar:** con saldo, abre la hoja de cobro de Inicio con el saldo (total menos anticipo) y muestra el recibo; sin saldo entrega directo. El encargo pasa a «Entregados hoy» y baja el saldo por cobrar del Resumen. Solo se cobra el saldo.
+- **Fuera de esta ronda:** editar y cancelar. Cancelar con anticipo obliga a decidir si se devuelve.
+
+Falta para implementar:
+
+- [ ] Decidir la llave del módulo (propuesta: llave nueva `encargos`, `pedidos` sigue siendo ventas con etiqueta Mesas) y actualizar `GLOSSARY.md` («Pedido programado» pasa a «Encargo»).
+- [ ] Esquema: encargo con líneas, cliente, fecha y hora, anticipo con medio y nota; permisos propios.
+- [ ] Anticipo: ¿entra a la caja del turno al recibirlo o al entregar? Hoy el texto dice que no pasa por caja hasta la entrega. ¿Qué permiso usa, `cash.collect` u otro? (misma pregunta que los otros medios de pago).
+- [ ] Editar y cancelar un encargo (no prototipados). ¿Se devuelve el anticipo al cancelar?
+- [ ] Entrega: ¿el saldo cobrado en efectivo entra a la caja del turno? (misma pregunta del anticipo; hoy el prototipo solo reutiliza la hoja de cobro).
+- [ ] «Frecuentes» calculados del uso real; hoy están fijos en el prototipo.
+
+### Decisiones del prototipo de Caja y turno (2026-12-12)
+
+Referencia viva: `prototypes/caja/` (variante **Panel**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Rondas descartadas: `ronda-1/` (Pulso/Libro/Relevo y Registro/Cuadre/Bitácora, antes del marco), `ronda-2/` (Sección en Mesas, Página propia, Hoja desde la barra superior) y `ronda-3/` (Barra del turno, Pestaña en Mesas). No está en producción.
+
+- **Ubicación = Panel:** Caja es el estado en reposo de la columna derecha de Inicio (hoy «Nada abierto»). Al tocar una mesa o abrir una venta directa la reemplaza esa cuenta; al soltarla vuelve Caja. Sin destino nuevo en el menú.
+- **Contenido (igual en todas las rondas):** efectivo esperado grande con «Total conciliado / parcial»; desglose (fondo inicial, ventas en efectivo, entradas, retiros); movimientos con filtro Todos/Entradas/Retiros (3 recientes, «Ver los N»); «Nuevo movimiento» en línea; «Cerrar caja» abre la hoja con teclado del cobro (contado, diferencia, motivo si hay celular perdido); recibo de cierre. Solo el efectivo cuenta; los demás medios se informan aparte.
+- **Permisos (los reales de `business-types.ts`):** sin `cash.open` ni `cash.collect` la tarjeta no se muestra y la columna conserva su estado vacío original. `cash.open` («Abrir y preparar caja») abre y cierra la caja; `cash.collect` («Cobrar en efectivo») registra movimientos. Quien tiene uno y no el otro ve el resumen y los movimientos, y en lugar del botón que no puede usar ve una línea que nombra el permiso faltante.
+- **Reglas de dominio conservadas:** movimiento sin conexión queda «Sin sincronizar» y no suma hasta sincronizar; sin conexión o con pendientes no se puede cerrar ni abrir; celular perdido exige motivo y deja el cierre incompleto («Por revisar»).
+- **Escenarios del prototipo:** selector de escenario (en curso, por abrir, celular perdido) y de permisos (abrir y cobrar, solo cobrar, solo abrir, sin permisos) en la esquina inferior derecha; la conexión se simula en el estado de la barra superior.
+
+Falta para implementar:
+
+- [ ] Confirmar si quien solo tiene `cash.collect` debe ver el efectivo esperado (en producción el resumen se muestra a quien opera ventas; arqueo a ciegas es una alternativa).
+- [ ] Mesas no tiene columna derecha: decidir cómo se llega a Caja desde ahí (hoy el panel solo existe en Inicio).
+- [ ] La frase de Inicio «Caja abierta desde las 8:02…» está fija en el prototipo; debe salir del estado real de la caja (abierta, por abrir, cerrada).
+- [ ] `exact` en `cash_entry_mode` para el conteo del cierre, y las preguntas de medios de pago que afectan al cierre (ver «Cambios de dominio que exige el medio de pago»).
+
 - [ ] Rediseñar el inicio operativo existente para hacer más claras la acción principal, las alertas y los accesos por permiso.
 - [ ] Mejorar la presentación del negocio y la persona/dispositivo activos cuando esa información esté disponible.
 - [ ] Dar prioridad a la acción principal del turno: abrir o continuar ventas.
@@ -129,6 +182,27 @@ Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el ma
 
 ## 4. Inventario (`/inventario`)
 
+### Decisiones del prototipo de Inventario (2026-12-13)
+
+Referencia viva: `prototypes/inventario/` (variante **Enlazado**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Rondas descartadas: `ronda-1/` (Lista, Panel, Tareas), `ronda-2/` (Plano, Recibo, Diario), `ronda-3/` (Libro, Bitácora, Jornada) y `ronda-4/` (Tablero, En la fila). No está en producción.
+
+- **Dos mitades visibles a la vez:** el **libro de movimientos** a la izquierda (agrupado por día: Hoy, Ayer, fecha) y los **saldos** a la derecha, agrupados en «Por reponer» y «Con existencias», con buscador. Es el Diario de la ronda 2 refinado; esconder los saldos (ronda 3) no gustó.
+- **Enlazado:** tocar un saldo convierte el libro en el historial de ese artículo y pone arriba su ficha (saldo, «Registrar entrada», «Ajustar», «Ver todo»). Tocarlo otra vez o «Ver todo» devuelve el libro completo. «Registrar entrada» y «Ajustar» del encabezado abren un diálogo sin artículo elegido.
+- **Fila del libro:** hora, artículo, detalle (tipo · persona o motivo · valor pagado) y cantidad con signo. El estado se muestra solo si está «Por sincronizar» (punto ámbar + «Sincronizar»); las filas confirmadas no repiten «Confirmado». «Sincronizar todo» es una línea sobre el libro.
+- **Sin «saldo después» por movimiento:** las ventas y las recetas también descuentan existencias y no están en este libro; un saldo acumulado saldría mal.
+- **Administración** (catálogo, recetas, cupos por dispositivo, vínculos con gastos) queda detrás de un enlace secundario del encabezado. No está prototipada: solo un resumen de solo lectura que muestra dónde vive cada cosa.
+- **Reglas de dominio conservadas (revisadas en el código):** «por reponer» es saldo confirmado 0; una entrada sin conexión queda por sincronizar y no mueve el saldo; los ajustes (merma, sobrante, devolución física) necesitan conexión; la devolución solo aplica a productos terminados. Permisos con sus nombres reales: «Operar Inventario» (`inventory.write`) registra entradas y «Registrar mermas y devoluciones físicas» (`inventory.adjust`) los ajustes; quien no tiene uno ve el texto que nombra el permiso faltante.
+- **Ideas descartadas que pueden volver:** recibir varios artículos en una sola tabla (Recibo, ronda 2), «+» en cada saldo para registrar sin diálogo y franja con tres cifras arriba (ronda 4).
+- **Escenarios del prototipo:** selector de permisos (operar y ajustar, solo operar, solo consulta) abajo a la derecha; la conexión se simula en el estado de la barra superior.
+
+Falta para implementar:
+
+- [ ] **Responsable en el libro:** `list_business_inventory_movements` trae `operational_day` y `created_at` pero no la persona, y los ajustes solo traen `device_id`. El prototipo muestra la persona; hace falta devolverla o quitarla del detalle.
+- [ ] **Un solo libro:** hoy entradas y ajustes llegan por dos RPC (`list_business_inventory_movements`, `list_business_inventory_adjustments`) y se muestran en un diálogo (`InventoryHistory`). Hay que unirlos y ordenarlos por hora.
+- [ ] **«Por debajo del mínimo»:** `inicio/Gestion.tsx` lo dice, pero el esquema no tiene mínimo por artículo (por reponer = 0). Cambiar el texto o registrar «mínimo por artículo» como cambio de dominio.
+- [ ] Conteo físico inicial y reactivación, autorización vencida y vista de Administración: no prototipados.
+- [ ] El marco nuevo en producción (Fase 1) y una serifa propia, igual que el resto de pantallas.
+
 - [ ] Organizar la vista principal alrededor de existencias y alertas; separar administración de acciones frecuentes.
 - [ ] Rediseñar alta de artículos y configuración de unidades/control de existencias.
 - [ ] Rediseñar compra/entrada, comprobación y relación opcional con un gasto.
@@ -151,6 +225,35 @@ Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el ma
 
 ## 6. Notas, recetas y costos (`/notas`)
 
+### Decisiones del prototipo de Notas (2026-12-15)
+
+Referencia viva: `prototypes/notas/` (variante **Lateral**, `Lateral2` en `Nota.tsx`), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Rondas descartadas: `ronda-1/` (Pestañas, Panel, Ficha), `ronda-2/` (Columnas, Cola, Tabla, Hoja) y `ronda-3/` (Archivo, En vivo: texto con encabezado `---`); en `Nota.tsx` quedan sin usar Página, Tarjetas, Buscador, Adaptable, Expandida y el Lateral anterior. No está en producción.
+
+- **Apuntes y recetas son una sola cosa, la «nota».** Título y texto; «Añadir ingredientes» la convierte en receta. Un índice, un botón «Nueva nota». Es una fusión solo de interfaz: lo guardado sigue siendo título y cuerpo (apunte) o líneas estructuradas con versiones (receta).
+- **Costos no es un destino:** vive en cada línea de ingrediente (importe y origen: «Última compra» o «Precio manual») y su total al pie. «Poner precio» se escribe en la misma fila. Los adicionales y el total («Elaboración estimada» o «Faltan N») cierran la receta.
+- **Lateral:** tarjetas en columnas a la izquierda y panel fijo a la derecha. El panel nunca está vacío: abre en «Nota nueva»; cerrar una nota vuelve a ese editor.
+- **Tarjetas por lo que son:** la receta lleva fondo y un segmento por ingrediente (verde si tiene precio) con su total o «Falta N»; el apunte solo lleva contorno y fecha. Títulos en serifa.
+- **Receta en el panel como libro de cuentas:** cantidad, ingrediente, línea de puntos, costo. El total es el único número grande.
+- **Formulario sin saltos:** textarea de alto fijo, cada ingrediente en dos líneas fijas (cantidad, unidad, nombre, quitar / vínculo con Inventario, costo), el campo de precio ocupa la misma caja que su botón, y el error de un campo sale en la línea de su etiqueta.
+- **Sintaxis descartada:** escribir `---`, `tipo: receta` y `- 100 g Nombre` (ronda 3) se sintió técnico y pesado. Los vínculos con Inventario se siguen eligiendo a mano.
+- **Nombre del módulo sin decidir:** el prototipo usa «Recetas y apuntes» (constante `NAME`). Descartados: Libreta, Manual, Documentos, Archivo. Renombrar toca también `src/notes/`, el permiso «Operar Notas» y los enlaces de navegación.
+- **Reglas de dominio conservadas (revisadas en el código y las migraciones):** leer y escribir Notas piden el mismo permiso, «Operar Notas» (`notes.write`); los costos piden «Consultar costos» (`costs.read`); los apuntes solo se crean (título hasta 120, texto hasta 10 000); `list_business_recipes` devuelve solo la versión actual y guardar crea una versión nueva; el vínculo con Inventario es solo por elección explícita y escribir el nombre lo quita; los precios manuales y adicionales no se guardan; Notas no tiene cola sin conexión (guardar necesita conexión). El texto dice «no registra producción» y no «no consume existencias», porque las recetas se vinculan a productos de Inventario.
+- **Escenarios del prototipo:** selector de permisos (Notas y costos, solo Notas, sin permiso, sin apuntes ni recetas) abajo a la derecha; la conexión se simula en el estado de la barra superior.
+
+Falta para implementar:
+
+- [ ] **Fusión en el dominio:** hoy hay dos modelos (apunte y receta). Decidir si «nota con ingredientes» es solo interfaz (como el prototipo) o un cambio de dominio; en particular, que un apunte no se pueda editar choca con «una sola cosa».
+- [ ] **Permiso de solo lectura:** no existe; quien lee Notas necesita «Operar Notas».
+- [ ] **Versiones anteriores:** no hay RPC para listarlas; el prototipo solo dice que se conservan.
+- [ ] **Precios manuales y adicionales** no se guardan; guardarlos sería un cambio de dominio.
+- [ ] **Costo por unidad:** producción no divide por el rendimiento aunque exista; el prototipo solo avisa cuando falta.
+- [ ] **Una fila de adicional vacía:** el prototipo la ignora; producción la deja como estimación incompleta.
+- [ ] **Nombre del módulo y módulo ↔ documento de Notas** (aún no existe).
+- [ ] No probado en el prototipo: móvil, guardar dentro del panel nuevo, sin conexión y sin permisos en Lateral 2.
+- [ ] El marco nuevo en producción (Fase 1) y una serifa propia, igual que el resto de pantallas. Producción usa Tailwind en `src/index.css`; el prototipo usa clases `q-*`.
+
+Lista de trabajo anterior:
+
 - [ ] Separar Apuntes, Recetas y Costos estimados mediante secciones o pestañas claras.
 - [ ] Mejorar lectura de apuntes y creación de una nota.
 - [ ] Simplificar el editor de recetas: rendimiento, ingredientes, unidades y origen opcional de inventario.
@@ -169,16 +272,50 @@ Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el ma
 - [ ] Explicar cuándo una modificación no se puede guardar por operaciones pendientes.
 - [ ] Diseñar estados de carga, error, guardado, sesión vencida y negocio no creado.
 
-## 8. Dispositivos (sección de Configuración)
+## 8. Personas, acceso y dispositivos (sección de Configuración)
+
+### Dirección: personas primero (2026-12-14)
+
+Estado: dirección acordada en conversación; **sin prototipo** y con puntos abiertos (abajo). No implementar como cerrada.
+
+- **Principio:** Nomos no impone cómo trabaja el negocio. Un celular compartido por turnos y un celular por persona deben funcionar ambos, sin un interruptor «modo compartido / personal» a nivel de negocio. El comportamiento sale de los datos: con una sola persona autorizada en el celular no hay selector de persona; con varias, hay cambio rápido.
+- **La persona es la identidad:** quien administra agrega a la persona con **correo o número de teléfono** y sus permisos. La persona entra con eso y ve solo lo que puede hacer (ver «Permisos en la navegación», sección 1).
+- **El celular es contexto:** se registra solo en el primer ingreso y deja de ser el primer paso. «Dispositivos» pasa a una lista secundaria para celular perdido, cupos de Inventario y caja por celular.
+- **Celular de turno:** tras entrar con su cuenta, la persona puede dejar el celular «compartido» (queda en su lista de personas con un PIN local) o no. El cambio rápido con PIN, hoy en `local-auth.ts`, sigue sirviendo a ese caso.
+- **Descartado:** eliminar los dispositivos por completo. La caja y su cierre por celular, los cupos de Inventario, el celular perdido, la auditoría «quién y desde dónde» y el trabajo sin conexión dependen de ellos.
+
+Lo que existe hoy (verificado en el código):
+
+- `add_business_member_by_email` agrega por correo, pero falla si la persona aún no tiene cuenta («La persona debe crear una cuenta antes de añadirla»). Después se asignan permisos con `set_business_member_permissions`.
+- Solo hay ingreso con correo y contraseña. No hay teléfono, código por mensaje ni invitaciones pendientes.
+- Los dispositivos y el PIN (6 dígitos, guardado en el celular) son otra capa: copia local de autorizaciones con vencimiento que permite operar sin conexión.
+
+Cambios de dominio que exige:
+
+- [ ] Invitaciones pendientes: correo o teléfono sin cuenta, con sus permisos, que se reclaman al primer ingreso.
+- [ ] Ingreso sin contraseña (código o enlace por correo; por teléfono requiere proveedor, ver pendientes).
+- [ ] Registro automático del celular en el primer ingreso (hoy lo autoriza quien administra con `devices.authorize`).
+- [ ] Sesión sin conexión: la sesión de cuenta necesita red para renovarse; la copia local de autorizaciones con vencimiento sigue siendo la base del trabajo sin conexión.
+- [ ] Revisar qué permiso invita personas (hoy `team.manage`) y quién puede ver o revocar celulares.
+
+Pendiente de decidir:
+
+- Proveedor para ingreso por teléfono: SMS o WhatsApp, con costo por mensaje; el correo no lo tiene.
+- Si el PIN de cambio rápido se mantiene tal cual para celulares de turno, y cómo se revoca a una persona de un celular compartido.
+- Recuperación de acceso cuando no hay PIN ni cuenta a mano.
+
+### Lista de trabajo
 
 - [x] Eliminar la vista independiente de turno: centralizar preparación, renovación y gestión de celulares en `/configuracion#dispositivos`. Mantener el ingreso con PIN para personas autorizadas sin darles permisos de administración.
 
-- [ ] Ordenar el flujo: identificar negocio, elegir personas, preparar dispositivo y confirmar.
-- [ ] Diseñar entrada local con PIN y recuperación de acceso.
-- [ ] Mostrar personas autorizadas y permisos con nombres comprensibles.
-- [ ] Rediseñar renovación, autorización vencida y estado sin conexión.
-- [ ] Diseñar reporte de dispositivo perdido y su resolución con contexto y confirmación.
-- [ ] Hacer evidente qué persona y dispositivo están activos al volver a la operación.
+- [ ] Alta de persona en un solo paso: correo o teléfono más permisos, con estado «invitación pendiente».
+- [ ] Primer ingreso de una persona (código por correo o teléfono) y registro automático del celular; qué ve si aún no tiene permisos.
+- [ ] Celular personal y celular de turno: selector de persona solo cuando hay varias; opción «dejar compartido» y su PIN; sin modo global.
+- [ ] Mostrar personas autorizadas y permisos con nombres comprensibles y el efecto de cada permiso.
+- [ ] Lista secundaria de dispositivos: renovación, autorización vencida y estado sin conexión.
+- [ ] Reporte de celular perdido y su resolución con contexto y confirmación.
+- [ ] Hacer evidente qué persona y celular están activos al volver a la operación (perfil de la barra lateral y estado).
+- [ ] Diseñar la recuperación de acceso.
 
 ## 9. Herramientas de viabilidad
 
@@ -195,13 +332,14 @@ Estas rutas parecen herramientas técnicas, no módulos de negocio. Mantenerlas 
 - [ ] **Fase 3:** rediseñar Ventas, caja y Mesas, priorizando el flujo de turno.
 - [ ] **Fase 4:** rediseñar Inventario y Gastos, incluidos los vínculos entre ambos.
 - [ ] **Fase 5:** rediseñar Notas, Recetas y Costos.
-- [ ] **Fase 6:** rediseñar Equipo, Catálogo y preparación de dispositivos.
+- [ ] **Fase 6:** rediseñar Equipo (invitación por correo o teléfono), Catálogo y dispositivos como lista secundaria (ver sección 8; requiere decidir el proveedor de ingreso por teléfono).
 - [ ] **Fase 7:** revisar móvil, accesibilidad y todos los estados vacíos/error/sin conexión.
 
 ## Criterio de cierre
 
 - [ ] Cada tarea frecuente tiene una acción principal visible y un siguiente paso claro.
 - [ ] La persona sabe en qué negocio, módulo y dispositivo está trabajando.
+- [ ] El mismo flujo funciona con un celular por persona y con un celular compartido por turnos, sin configurar un modo.
 - [ ] Permisos, conectividad y sincronización explican qué se puede hacer y qué queda pendiente.
 - [ ] Ningún cambio de presentación altera reglas de caja, ventas, inventario, permisos o auditoría.
 - [ ] Los flujos principales se pueden completar en móvil y escritorio sin perder contexto.
