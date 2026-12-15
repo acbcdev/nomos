@@ -1,11 +1,18 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Banknote } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { currencyScale, formatMinorUnits, parseMinorUnits } from "@/business/money";
+import {
+  currencyScale,
+  formatInputMinorUnits,
+  formatMinorUnits,
+  parseMinorUnits,
+} from "@/business/money";
+import { Section, State } from "@/business/page";
+import { CashKeypadDialog } from "./CashKeypad";
+import { CashMovementsList, CashOverview } from "./CashBreakdown";
 import { salesStorage } from "./storage";
 import {
   ZERO,
@@ -14,6 +21,8 @@ import {
   type ParticipantDevice,
   type SalesContext,
 } from "./sales-types";
+
+const card = "grid gap-4 rounded-lg border border-border bg-card p-5";
 
 export function OpenCash({
   ctx,
@@ -38,17 +47,12 @@ export function OpenCash({
   }
 
   return (
-    <section className="business-card">
-      <div className="business-section-title">
-        <div>
-          <p className="eyebrow">01 / CAJA</p>
-          <h2>
-            <Banknote aria-hidden="true" /> Abrir caja del turno
-          </h2>
-        </div>
-        <Badge variant="outline">Con conexión</Badge>
-      </div>
-      <form onSubmit={submit}>
+    <Section
+      id="sales-open-cash"
+      title="Abrir caja del turno"
+      action={<State tone="ok">Con conexión</State>}
+    >
+      <form className={card} onSubmit={submit}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="opening-amount">Fondo inicial ({business.currency})</FieldLabel>
@@ -81,7 +85,7 @@ export function OpenCash({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Section>
   );
 }
 
@@ -101,26 +105,22 @@ export function CashStatus({
   const { business, isOnline, working } = ctx;
 
   return (
-    <section className="business-card">
-      <div className="business-section-title">
-        <div>
-          <p className="eyebrow">CAJA ABIERTA</p>
-          <h2>
-            Fondo{" "}
-            {formatMinorUnits(
-              BigInt(cash.opening_amount_minor_units),
-              business.currency,
-              business.locale,
-            )}
-          </h2>
-        </div>
-        <Badge variant={isOnline ? "secondary" : "outline"}>
+    <Section
+      id="sales-cash-status"
+      title={`Fondo ${formatMinorUnits(
+        BigInt(cash.opening_amount_minor_units),
+        business.currency,
+        business.locale,
+      )}`}
+      action={
+        <State tone={isOnline ? "ok" : "warn"}>
           {isOnline ? "Este celular participa" : "Sin conexión · cambios locales"}
-        </Badge>
-      </div>
+        </State>
+      }
+    >
       {(pendingSalesCount > 0 || isOnline) && (
-        <div className="sales-sync">
-          <p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-5 py-3.5 text-[0.875rem]">
+          <p className="text-muted-foreground">
             {pendingSalesCount > 0
               ? `${pendingSalesCount} ${pendingSalesCount === 1 ? "operación pendiente" : "operaciones pendientes"} de sincronizar`
               : "Consulta cambios disponibles en el servidor."}
@@ -130,7 +130,7 @@ export function CashStatus({
           </Button>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -184,95 +184,72 @@ export function CashSummaryCard({
       }
     });
   }
+
   return (
-    <section className="business-card">
-      <div className="business-section-title">
-        <div>
-          <p className="eyebrow">EFECTIVO DEL TURNO</p>
-          <h2>
-            Esperado{" "}
-            {formatMinorUnits(
-              BigInt(cashSummary.expected_amount_minor_units),
-              business.currency,
-              business.locale,
-            )}
-          </h2>
-        </div>
-        <Badge
-          variant={
-            cashSummary.participants.some(
-              (participant) => participant.status !== "lost" && !participant.finished_at,
-            ) || pendingSalesCount
-              ? "outline"
-              : "secondary"
-          }
-        >
+    <Section id="sales-cash-summary" title="Efectivo del turno">
+      <div className="grid gap-6 rounded-lg border border-border bg-card p-5 min-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="grid content-start gap-4">
+          <CashOverview
+            summary={cashSummary}
+            business={business}
+            pendingCount={pendingSalesCount}
+            online={isOnline}
+          />
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Fondo inicial + cobros netos + entradas − reembolsos y salidas. El efectivo recibido y
+            el cambio no duplican ingresos.
+          </p>
+          <ul className="text-[0.8125rem]" aria-label="Celulares de esta caja">
+            {cashSummary.participants.map((participant) => {
+              const lost = participant.status === "lost";
+              const finished = Boolean(participant.finished_at);
+              return (
+                <li
+                  key={participant.device_id}
+                  className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-2"
+                >
+                  <span className="font-medium">{participant.name ?? participant.device_id}</span>
+                  <State tone={lost ? "warn" : finished ? "none" : "ok"}>
+                    {lost
+                      ? "Perdido · operaciones locales sin verificar"
+                      : finished
+                        ? "Turno terminado"
+                        : "Aún puede registrar movimientos"}
+                  </State>
+                </li>
+              );
+            })}
+          </ul>
+          {cashSummary.time_review_pending && (
+            <p className="text-[0.8125rem] text-warn" role="status">
+              Hay horas dudosas que deben revisarse antes del cierre.
+            </p>
+          )}
+          {cashSummary.refund_review_pending && (
+            <p className="text-[0.8125rem] text-warn" role="status">
+              Hay reembolsos de varios celulares pendientes de conciliación.
+            </p>
+          )}
           {cashSummary.participants.some(
-            (participant) => participant.status !== "lost" && !participant.finished_at,
-          ) || pendingSalesCount
-            ? "Total parcial"
-            : cashSummary.participants.some((participant) => participant.status === "lost")
-              ? "Cierre con revisión"
-              : "Todos sincronizados"}
-        </Badge>
+            (participant) =>
+              participant.device_id === device &&
+              participant.status !== "lost" &&
+              !participant.finished_at,
+          ) && (
+            <Button
+              variant="outline"
+              disabled={working || !isOnline || pendingSalesCount > 0}
+              onClick={() => void finishCashParticipation()}
+            >
+              Terminar y sincronizar este celular
+            </Button>
+          )}
+        </div>
+        <div className="min-w-0">
+          <CashMovementsList movements={cashSummary.movements} business={business} />
+        </div>
       </div>
-      <p className="small-note">
-        Fondo inicial + cobros netos + entradas − reembolsos y salidas. El efectivo recibido y el
-        cambio no duplican ingresos.
-      </p>
-      <ul className="sales-lines">
-        {cashSummary.participants.map((participant) => (
-          <li key={participant.device_id}>
-            <span>{participant.name ?? participant.device_id}</span>
-            <strong>
-              {participant.status === "lost"
-                ? "Perdido · operaciones locales sin verificar"
-                : participant.finished_at
-                  ? "Turno terminado"
-                  : "Aún puede registrar movimientos"}
-            </strong>
-          </li>
-        ))}
-        {cashSummary.movements.map((movement, index) => (
-          <li key={`${movement.created_at}-${index}`}>
-            <span>
-              {movement.direction === "in" ? "Entrada" : "Salida"} · {movement.reason}
-              <small className="small-note">
-                Responsable: {movement.actor} · Celular: {movement.device_id} · Permiso:{" "}
-                {movement.permission === "cash.collect" ? "Cobrar caja" : movement.permission}
-              </small>
-            </span>
-            <strong>
-              {formatMinorUnits(
-                BigInt(movement.amount_minor_units),
-                business.currency,
-                business.locale,
-              )}
-            </strong>
-          </li>
-        ))}
-      </ul>
-      {cashSummary.time_review_pending && (
-        <p role="status">Hay horas dudosas que deben revisarse antes del cierre.</p>
-      )}
-      {cashSummary.refund_review_pending && (
-        <p role="status">Hay reembolsos de varios celulares pendientes de conciliación.</p>
-      )}
-      {cashSummary.participants.some(
-        (participant) =>
-          participant.device_id === device &&
-          participant.status !== "lost" &&
-          !participant.finished_at,
-      ) && (
-        <Button
-          variant="outline"
-          disabled={working || !isOnline || pendingSalesCount > 0}
-          onClick={() => void finishCashParticipation()}
-        >
-          Terminar y sincronizar este celular
-        </Button>
-      )}
-    </section>
+    </Section>
   );
 }
 
@@ -379,9 +356,8 @@ export function CashMovement({
     });
   }
   return (
-    <section className="business-card">
-      <h2>Movimiento de caja</h2>
-      <form onSubmit={(event) => void recordCashMovement(event)}>
+    <Section id="sales-cash-movement" title="Movimiento de caja">
+      <form className={card} onSubmit={(event) => void recordCashMovement(event)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="movement-direction">Dirección del movimiento</FieldLabel>
@@ -414,6 +390,11 @@ export function CashMovement({
               required
             />
           </Field>
+          {!isOnline && (
+            <p className="text-[0.8125rem] text-muted-foreground">
+              Sin conexión: se guarda en este celular y no suma al total hasta sincronizar.
+            </p>
+          )}
           <Button
             type="submit"
             disabled={
@@ -428,7 +409,7 @@ export function CashMovement({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Section>
   );
 }
 
@@ -461,25 +442,38 @@ export function CloseCash({
   } = ctx;
   const [countedAmount, setCountedAmount] = useState("");
   const [lostDeviceReason, setLostDeviceReason] = useState("");
+  const [keypadOpen, setKeypadOpen] = useState(false);
 
-  async function closeCash(event: FormEvent) {
-    event.preventDefault();
+  const scale = currencyScale(business.currency, business.locale);
+  const expectedMinor = BigInt(cashSummary.expected_amount_minor_units);
+  const parsedCount = parseMinorUnits(countedAmount, scale, decimalSeparator);
+  const diff = parsedCount !== null ? parsedCount - expectedMinor : null;
+  const lostDevices = cashSummary.participants.filter(
+    (participant) => participant.status === "lost",
+  );
+  const closeBlocked =
+    working ||
+    !isOnline ||
+    pendingSalesCount > 0 ||
+    cashSummary.participants.some(
+      (participant) => participant.status !== "lost" && !participant.finished_at,
+    ) ||
+    cashSummary.time_review_pending ||
+    cashSummary.refund_review_pending ||
+    (lostDevices.length > 0 && !lostDeviceReason.trim());
+
+  async function submitCounted(rawCount: string) {
     if (!requirePedidosEnabled()) return;
     if (!client || !business || !cash || !actorId || !localPerson?.permissions["cash.open"]) {
       fail("Necesitas permiso para cerrar la caja.");
       return;
     }
-    const count = parseMinorUnits(
-      countedAmount,
-      currencyScale(business.currency, business.locale),
-      decimalSeparator,
-    );
+    const count = parseMinorUnits(rawCount, scale, decimalSeparator);
     if (count === null || count < ZERO) {
       fail("Escribe el efectivo contado.");
       return;
     }
     const participants = cashSummary?.participants ?? [];
-    const lostDevices = participants.filter((participant) => participant.status === "lost");
     if (
       pendingSalesCount ||
       participants.some(
@@ -523,14 +517,19 @@ export function CloseCash({
       }
     });
   }
+
+  function closeCash(event: FormEvent) {
+    event.preventDefault();
+    void submitCounted(countedAmount);
+  }
+
   return (
-    <section className="business-card">
-      <h2>Cerrar turno de caja</h2>
-      <p>
-        El cierre completo espera que cada celular vigente termine y sincronice. Las cuentas
-        abiertas continúan en el siguiente turno.
-      </p>
-      <form onSubmit={(event) => void closeCash(event)}>
+    <Section id="sales-close-cash" title="Cerrar turno de caja">
+      <form className={card} onSubmit={closeCash}>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          El cierre completo espera que cada celular vigente termine y sincronice. Las cuentas
+          abiertas continúan en el siguiente turno.
+        </p>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="cash-counted">Efectivo contado ({business.currency})</FieldLabel>
@@ -542,7 +541,33 @@ export function CloseCash({
               required
             />
           </Field>
-          {cashSummary.participants.some((participant) => participant.status === "lost") && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setCountedAmount(
+                  formatInputMinorUnits(expectedMinor, business.currency, business.locale),
+                )
+              }
+            >
+              Igual al esperado
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setKeypadOpen(true)}>
+              <Calculator data-icon="inline-start" aria-hidden="true" /> Teclado numérico
+            </Button>
+            {diff !== null && (
+              <State tone={diff === ZERO ? "ok" : "warn"}>
+                {diff === ZERO
+                  ? "Cuadra"
+                  : diff > ZERO
+                    ? `Sobran ${formatMinorUnits(diff, business.currency, business.locale)}`
+                    : `Faltan ${formatMinorUnits(-diff, business.currency, business.locale)}`}
+              </State>
+            )}
+          </div>
+          {lostDevices.length > 0 && (
             <Field>
               <FieldLabel htmlFor="lost-device-close-reason">
                 Motivo del cierre con celulares perdidos
@@ -554,31 +579,33 @@ export function CloseCash({
                 maxLength={500}
                 required
               />
-              <p className="small-note">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 El cierre queda pendiente y no se considera completo hasta recuperar las operaciones
                 o declarar su pérdida irrecuperable.
               </p>
             </Field>
           )}
-          <Button
-            type="submit"
-            disabled={
-              working ||
-              !isOnline ||
-              pendingSalesCount > 0 ||
-              cashSummary.participants.some(
-                (participant) => participant.status !== "lost" && !participant.finished_at,
-              ) ||
-              cashSummary.time_review_pending ||
-              cashSummary.refund_review_pending ||
-              (cashSummary.participants.some((participant) => participant.status === "lost") &&
-                !lostDeviceReason.trim())
-            }
-          >
+          <Button type="submit" disabled={closeBlocked}>
             Cerrar caja
           </Button>
         </FieldGroup>
       </form>
-    </section>
+      <CashKeypadDialog
+        key={`${keypadOpen}-${countedAmount}`}
+        open={keypadOpen}
+        onOpenChange={setKeypadOpen}
+        mode="close"
+        title="Contar efectivo de cierre"
+        referenceLabel="Efectivo esperado"
+        referenceMinor={expectedMinor}
+        currency={business.currency}
+        locale={business.locale}
+        initialValue={countedAmount}
+        submitLabel="Usar conteo"
+        onConfirm={(value) => {
+          setCountedAmount(value);
+        }}
+      />
+    </Section>
   );
 }

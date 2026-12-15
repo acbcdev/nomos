@@ -6,7 +6,7 @@
   min-height: 40px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--card);
   padding: 8px 12px;
   font: inherit;
   color: inherit;
@@ -38,7 +38,7 @@
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--surface);
+  background: var(--card);
   color: inherit;
   cursor: pointer;
 }
@@ -48,8 +48,8 @@
   color: var(--muted-foreground);
 }
 .sales-product.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--seed);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--seed) 18%, transparent);
 }
 .sales-add {
   max-width: 460px;
@@ -117,14 +117,14 @@
   color: var(--muted-foreground);
 }
 .receipt {
-  border-color: var(--accent);
+  border-color: var(--seed);
 }
 .manual-assistant .assistant-proposal {
   display: grid;
   gap: 14px;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: var(--surface);
+  background: var(--card);
   padding: 16px;
 }
 .manual-assistant .assistant-proposal dl {

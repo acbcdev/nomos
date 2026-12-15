@@ -1,13 +1,21 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { Calculator, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { formatMinorUnits } from "@/business/money";
+import {
+  currencyScale,
+  formatInputMinorUnits,
+  formatMinorUnits,
+  parseMinorUnits,
+  suggestedCashTenders,
+} from "@/business/money";
 import type { PaymentTiming } from "@/business/business-types";
+import { State } from "@/business/page";
+import { CashKeypadDialog } from "./CashKeypad";
 import {
   ZERO,
   type Account,
@@ -260,6 +268,7 @@ export function SelectedAccount({
     (capacity) => capacity.product_id === selectedProduct,
   );
   const awaitingPayment = paymentTiming === "before_service" && selectedAccount?.status !== "paid";
+  const totalMinor = items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   return (
     <section
       id="sales-current-account"
@@ -385,13 +394,15 @@ export function SelectedAccount({
       </ul>
       <div className="sales-total">
         <span>Total</span>
-        <strong>{totalLabel}</strong>
+        <strong className="tabular-nums">{totalLabel}</strong>
       </div>
       {items.length > 0 && selectedAccount?.status !== "paid" && (
         <PayForm
           key={`pay-${accountId}`}
           ctx={ctx}
+          accountName={selectedAccount?.name ?? "Cuenta"}
           cashEntryMode={cashEntryMode}
+          totalMinor={totalMinor}
           totalLabel={totalLabel}
           exactPaymentInput={exactPaymentInput}
           onPay={onPay}
@@ -651,53 +662,123 @@ function ServiceMovements({
 /** Collects payment for the selected account. */
 function PayForm({
   ctx,
+  accountName,
   cashEntryMode,
+  totalMinor,
   totalLabel,
   exactPaymentInput,
   onPay,
 }: {
   ctx: SalesContext;
+  accountName: string;
   cashEntryMode: string;
+  totalMinor: bigint;
   totalLabel: string;
   exactPaymentInput: string;
   onPay: (received: string) => Promise<boolean | undefined>;
 }) {
-  const { business, working } = ctx;
+  const { business, decimalSeparator, working } = ctx;
   const [received, setReceived] = useState("");
+  const [keypadOpen, setKeypadOpen] = useState(false);
+  const scale = currencyScale(business.currency, business.locale);
+  const parsed = parseMinorUnits(received, scale, decimalSeparator);
+  const diff = parsed !== null ? parsed - totalMinor : null;
+  const tenders =
+    cashEntryMode === "exact"
+      ? []
+      : suggestedCashTenders(totalMinor, business.currency, business.locale);
+
   async function pay(event: FormEvent) {
     event.preventDefault();
     if (await onPay(received)) setReceived("");
   }
   return (
-    <form className="sales-pay" onSubmit={(event) => void pay(event)}>
-      <FieldGroup>
-        {cashEntryMode === "exact" ? (
-          <p className="small-note">Cobro rápido configurado: recibe exactamente {totalLabel}.</p>
-        ) : (
-          <Field>
-            <FieldLabel htmlFor="cash-received">Efectivo recibido ({business.currency})</FieldLabel>
-            <Input
-              id="cash-received"
-              inputMode="decimal"
-              value={received}
-              onChange={(event) => setReceived(event.target.value)}
-              placeholder={totalLabel}
-              required
-            />
-          </Field>
-        )}
-        <div className="sales-actions">
-          {cashEntryMode === "received" && (
-            <Button type="button" variant="outline" onClick={() => setReceived(exactPaymentInput)}>
-              Efectivo exacto · {totalLabel}
-            </Button>
+    <>
+      <form className="sales-pay" onSubmit={(event) => void pay(event)}>
+        <FieldGroup>
+          {cashEntryMode === "exact" ? (
+            <p className="small-note">Cobro rápido configurado: recibe exactamente {totalLabel}.</p>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor="cash-received">
+                Efectivo recibido ({business.currency})
+              </FieldLabel>
+              <Input
+                id="cash-received"
+                inputMode="decimal"
+                value={received}
+                onChange={(event) => setReceived(event.target.value)}
+                placeholder={totalLabel}
+                required
+              />
+            </Field>
           )}
-          <Button type="button" disabled={working} onClick={(event) => void pay(event)}>
-            Cobrar cuenta completa
-          </Button>
-        </div>
-      </FieldGroup>
-    </form>
+          {cashEntryMode !== "exact" && (
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Billetes sugeridos"
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReceived(exactPaymentInput)}
+              >
+                Efectivo exacto · {totalLabel}
+              </Button>
+              {tenders.map((value) => (
+                <Button
+                  key={value.toString()}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setReceived(formatInputMinorUnits(value, business.currency, business.locale))
+                  }
+                >
+                  {formatMinorUnits(value, business.currency, business.locale)}
+                </Button>
+              ))}
+              <Button type="button" variant="outline" size="sm" onClick={() => setKeypadOpen(true)}>
+                <Calculator data-icon="inline-start" aria-hidden="true" /> Teclado de cobro
+              </Button>
+            </div>
+          )}
+          {cashEntryMode !== "exact" && diff !== null && (
+            <State tone={diff < ZERO ? "warn" : "ok"}>
+              {diff < ZERO
+                ? `Faltan ${formatMinorUnits(-diff, business.currency, business.locale)}`
+                : diff === ZERO
+                  ? "Pago exacto · sin cambio"
+                  : `Cambio a entregar: ${formatMinorUnits(diff, business.currency, business.locale)}`}
+            </State>
+          )}
+          <div className="sales-actions">
+            <Button type="button" disabled={working} onClick={(event) => void pay(event)}>
+              Cobrar cuenta completa
+            </Button>
+          </div>
+        </FieldGroup>
+      </form>
+      {cashEntryMode !== "exact" && (
+        <CashKeypadDialog
+          key={`${keypadOpen}-${accountName}-${received}`}
+          open={keypadOpen}
+          onOpenChange={setKeypadOpen}
+          mode="collect"
+          title={`Cobrar ${accountName}`}
+          referenceLabel="Total"
+          referenceMinor={totalMinor}
+          currency={business.currency}
+          locale={business.locale}
+          initialValue={received}
+          onConfirm={async (value) => {
+            if (await onPay(value)) setReceived("");
+          }}
+        />
+      )}
+    </>
   );
 }
 
