@@ -21,6 +21,7 @@ const empty: HomeData = {
   failed: false,
   cashStatus: "unknown",
   openedAt: undefined,
+  cashSummary: null,
   accountsAllowed: false,
   cached: false,
   accounts: null,

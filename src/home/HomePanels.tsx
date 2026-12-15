@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
 import { Section, State } from "@/business/page";
 import { TableFloor, TableTile } from "@/business/table-tile";
+import { CashMovementsList, CashOverview } from "@/sales/CashBreakdown";
 import {
   cashLabel,
   time,
@@ -214,17 +215,21 @@ export function TurnoPanel({
   business,
   accounts,
   account,
+  online = true,
   onSelect,
 }: {
   data: HomeData;
   business: HomeBusiness;
   accounts?: Accounts;
   account?: Accounts[number];
+  online?: boolean;
   onSelect: (id: string) => void;
 }) {
   const canOpen = Boolean(data.cashStatus === "closed" && data.permissions?.["cash.open"]);
   const shown = account && !canOpen ? account : undefined;
   const { title, description } = prompt(canOpen, data.accounts?.length);
+  const cashSummary = data.cashSummary ?? null;
+  const hasAccounts = Boolean(accounts?.length && !canOpen);
   return (
     <section
       aria-label="Cuenta del turno"
@@ -234,29 +239,51 @@ export function TurnoPanel({
         <State tone={data.cashStatus === "open" ? "ok" : "warn"}>
           {cashLabel(data.cashStatus)}
         </State>
-        {data.openedAt && <span className={muted}>Desde {time(data.openedAt, business)}</span>}
+        <div className="flex items-baseline gap-3">
+          {data.openedAt && <span className={muted}>Desde {time(data.openedAt, business)}</span>}
+          {shown && cashSummary && (
+            <button
+              type="button"
+              className="text-[0.8125rem] font-semibold text-muted-foreground underline decoration-border underline-offset-[3px] hover:text-foreground"
+              onClick={() => onSelect(shown.id)}
+            >
+              Ver caja
+            </button>
+          )}
+        </div>
       </div>
-      {shown && accounts ? (
-        <>
-          <div
-            className="mt-3 mb-4 flex flex-wrap gap-x-2.5 gap-y-1 border-b border-border"
-            role="group"
-            aria-label="Cuentas abiertas"
-          >
-            {accounts.slice(0, 6).map(({ id, name }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === shown.id}
-                className="min-h-11 rounded-t-md border-b-2 border-transparent px-2 py-1 text-[0.8125rem] font-semibold text-muted-foreground wrap-anywhere hover:bg-muted aria-pressed:border-foreground aria-pressed:text-foreground"
-                onClick={() => onSelect(id)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <AccountItems key={shown.id} account={shown} data={data} business={business} />
-        </>
+      {hasAccounts && accounts && (
+        <div
+          className="mt-3 mb-4 flex flex-wrap gap-x-2.5 gap-y-1 border-b border-border"
+          role="group"
+          aria-label="Cuentas abiertas"
+        >
+          {accounts.slice(0, 6).map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === shown?.id}
+              className="min-h-11 rounded-t-md border-b-2 border-transparent px-2 py-1 text-[0.8125rem] font-semibold text-muted-foreground wrap-anywhere hover:bg-muted aria-pressed:border-foreground aria-pressed:text-foreground"
+              onClick={() => onSelect(id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown ? (
+        <AccountItems key={shown.id} account={shown} data={data} business={business} />
+      ) : !canOpen && cashSummary ? (
+        <div className="mt-3 grid gap-5">
+          <CashOverview
+            summary={cashSummary}
+            business={business}
+            pendingCount={data.pending.pedidos}
+            online={online}
+            compact
+          />
+          <CashMovementsList movements={cashSummary.movements} business={business} limit={3} />
+        </div>
       ) : (
         <div className="mt-3">
           <h3 className="font-serif text-[1.625rem] leading-tight font-normal tracking-[-0.01em]">

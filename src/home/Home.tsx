@@ -254,7 +254,10 @@ function Workspace({
   const notices = getHomeNotices(data, online);
   const available = data.links.some(({ key }) => key !== "configuracion");
   const accounts = data.accounts ?? undefined;
-  const account = accounts?.find(({ id }) => id === selected) ?? accounts?.[0];
+  const account =
+    selected === "" ? undefined : (accounts?.find(({ id }) => id === selected) ?? accounts?.[0]);
+  const toggleSelect = (id: string) =>
+    setSelected((current) => (current === id && data.cashSummary ? "" : id));
   const side = sales || notices.length > 0;
   return (
     <>
@@ -269,7 +272,7 @@ function Workspace({
               tables={data.tables}
               accounts={data.accounts}
               selectedId={account?.id}
-              onSelect={setSelected}
+              onSelect={toggleSelect}
               href={mesas.href}
               cached={data.cached}
             />
@@ -283,7 +286,8 @@ function Workspace({
                 business={business}
                 accounts={accounts}
                 account={account}
-                onSelect={setSelected}
+                online={online}
+                onSelect={toggleSelect}
               />
             )}
             {notices.length > 0 && <Attention notices={notices} onRetry={onRetry} />}

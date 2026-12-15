@@ -5,6 +5,7 @@ import { availableBusinessLinks } from "@/business/business-navigation-links";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import { expenseStorage } from "@/expenses/storage";
 import { inventoryStorage } from "@/inventory/storage";
+import type { CashSummary } from "@/sales/sales-types";
 import { salesStorage } from "@/sales/storage";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -195,6 +196,24 @@ export async function readHome(deviceId: string, online: boolean, client = backe
   ]);
 
   const cashStatus = cash ? (cash.length ? "open" : "closed") : "unknown";
+  let cashSummary: CashSummary | null = null;
+  if (
+    connected &&
+    cash?.[0] &&
+    actor &&
+    (permissions?.["cash.open"] || permissions?.["cash.collect"])
+  ) {
+    try {
+      const summary = await connected.rpc("get_business_cash_summary", {
+        p_business_id: business!.id,
+        p_device_id: deviceId,
+        p_actor_id: actor.id,
+      });
+      if (!summary.error && summary.data) cashSummary = summary.data as unknown as CashSummary;
+    } catch {
+      cashSummary = null;
+    }
+  }
   return {
     business,
     permissions,
@@ -220,6 +239,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
       ].includes(null),
     cashStatus,
     openedAt: cash?.[0]?.opened_at,
+    cashSummary,
     accountsAllowed,
     cached: !connected,
     accounts:
