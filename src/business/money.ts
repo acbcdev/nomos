@@ -65,3 +65,33 @@ export function decimalSeparator(locale: string) {
       ?.value ?? ","
   );
 }
+
+/** Formats minor units into a plain decimal string accepted by `parseMinorUnits`. */
+export function formatInputMinorUnits(amount: bigint, currency: string, locale: string) {
+  const scale = currencyScale(currency, locale);
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  if (scale === 0) return `${negative ? "-" : ""}${abs}`;
+  const factor = 10n ** BigInt(scale);
+  const whole = abs / factor;
+  const fraction = (abs % factor).toString().padStart(scale, "0");
+  return `${negative ? "-" : ""}${whole}${decimalSeparator(locale)}${fraction}`;
+}
+
+/** Up to 3 rounded bill tenders strictly above `total`, scaled to the currency. */
+export function suggestedCashTenders(total: bigint, currency: string, locale: string) {
+  if (total <= 0n) return [];
+  const scale = currencyScale(currency, locale);
+  const factor = 10n ** BigInt(scale);
+  const steps =
+    scale === 0
+      ? [1000n, 2000n, 5000n, 10000n, 20000n, 50000n, 100000n]
+      : [1n, 2n, 5n, 10n, 20n, 50n, 100n].map((unit) => unit * factor);
+  const unique: bigint[] = [];
+  for (const step of steps) {
+    const rounded = ((total + step - 1n) / step) * step;
+    if (rounded > total && !unique.includes(rounded)) unique.push(rounded);
+    if (unique.length === 3) break;
+  }
+  return unique;
+}
