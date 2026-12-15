@@ -49,6 +49,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
     "git-cleanup": {
       "commit": "b4f3d8cc849162f7ffd7b97a17049720deabbef8",
       "computedHash": "4896fd4eae7bce7ae833ff1aad67ddfb58606b1273a910390d43b20729f7b7e0",
