@@ -20,6 +20,7 @@ const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 function PanelHome({
   frame,
   salon,
+  idle,
   below,
   side,
   head,
@@ -50,13 +51,15 @@ function PanelHome({
           ) : salon.receipt ? (
             <Receipt salon={salon} />
           ) : (
-            <div className="h-side-empty">
-              <p className="n-eyebrow">Nada abierto</p>
-              <p>
-                Toca una mesa para ver su cuenta, o usa «Venta directa» para cobrar un ticket al
-                momento.
-              </p>
-            </div>
+            (idle ?? (
+              <div className="h-side-empty">
+                <p className="n-eyebrow">Nada abierto</p>
+                <p>
+                  Toca una mesa para ver su cuenta, o usa «Venta directa» para cobrar un ticket al
+                  momento.
+                </p>
+              </div>
+            ))
           )}
           <Encargos frame={frame} limit={2} />
           {side}

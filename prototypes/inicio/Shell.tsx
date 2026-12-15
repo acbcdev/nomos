@@ -1,11 +1,11 @@
-import { useEffect, type ComponentType } from "react";
+import { useEffect, type ComponentType, type ReactNode } from "react";
 import { AreaPage, Footer, Link, MobileMenu, Nav, Root, type Frame } from "../marco/ui";
-import { management, navAreas, service, useSalon, type Salon } from "./salon";
+import { navAreas, useSalon, type Salon } from "./salon";
 import { Encargos, NewDirect, SoldList, TicketDialog, Toast } from "./SalonUI";
 import "../marco/shell.css";
 import "../marco/editorial.css";
 
-export type HomeProps = { frame: Frame; salon: Salon };
+export type HomeProps = { frame: Frame; salon: Salon; idle?: ReactNode };
 type Plan = ComponentType<{ salon: Salon }>;
 
 function Wordmark({ frame }: { frame: Frame }) {
@@ -54,7 +54,15 @@ function Status({ frame }: { frame: Frame }) {
 }
 
 // Mesas: every sale of the shift, at a table or direct.
-function MesasPage({ salon, Plan }: { salon: Salon; Plan: Plan }) {
+function MesasPage({
+  salon,
+  Plan,
+  wrap = (body) => body,
+}: {
+  salon: Salon;
+  Plan: Plan;
+  wrap?: (body: ReactNode) => ReactNode;
+}) {
   return (
     <div className="n-page">
       <header className="n-head">
@@ -62,15 +70,21 @@ function MesasPage({ salon, Plan }: { salon: Salon; Plan: Plan }) {
         <h1>Mesas</h1>
         <p className="n-lede">Todas las ventas del turno: en mesa y directas.</p>
       </header>
-      <section className="n-section" aria-labelledby="mesas-map">
-        <header className="n-section-head">
-          <h2 id="mesas-map">Salón</h2>
-          <NewDirect salon={salon} />
-        </header>
-        <Plan salon={salon} />
-        <p className="h-config-hint">Las áreas y los tipos de mesa se crean en Configuración.</p>
-      </section>
-      <SoldList salon={salon} />
+      {wrap(
+        <>
+          <section className="n-section" aria-labelledby="mesas-map">
+            <header className="n-section-head">
+              <h2 id="mesas-map">Salón</h2>
+              <NewDirect salon={salon} />
+            </header>
+            <Plan salon={salon} />
+            <p className="h-config-hint">
+              Las áreas y los tipos de mesa se crean en Configuración.
+            </p>
+          </section>
+          <SoldList salon={salon} />
+        </>,
+      )}
     </div>
   );
 }
@@ -95,14 +109,35 @@ export function Shell({
   frame,
   Home,
   Plan,
+  Page,
   mount,
+  salon: shared,
+  nav = navAreas,
+  pages,
+  mesasWrap,
+  above,
+  idle,
+  top,
 }: {
   frame: Frame;
   Home: ComponentType<HomeProps>;
   Plan: Plan;
+  // ponytail: lets another prototype (encargos) swap the Encargos page without forking the shell.
+  Page?: ComponentType<{ frame: Frame }>;
   mount: number;
+  // ponytail: slots for the caja prototype (placement is what it compares); unused elsewhere.
+  salon?: Salon;
+  nav?: readonly (typeof navAreas)[number][];
+  pages?: Record<string, ReactNode>;
+  mesasWrap?: (body: ReactNode) => ReactNode;
+  above?: ReactNode;
+  idle?: ReactNode;
+  top?: ReactNode;
 }) {
-  const salon = useSalon();
+  const own = useSalon();
+  const salon = shared ?? own;
+  const service = nav.filter(({ group }) => group === "servicio");
+  const management = nav.filter(({ group }) => group === "gestion");
   const { select, cancelDraft } = salon;
   useEffect(() => {
     select(null);
@@ -120,17 +155,25 @@ export function Shell({
       </aside>
       <div className="s-body">
         <header className="s-top">
-          <MobileMenu frame={frame} items={navAreas} />
+          <MobileMenu frame={frame} items={nav} />
           <Wordmark frame={frame} />
+          {top}
           <Status frame={frame} />
         </header>
         <main id="main" tabIndex={-1} className="s-main">
-          {frame.area === "inicio" ? (
-            <Home key={mount} frame={frame} salon={salon} />
+          {above}
+          {pages?.[frame.area] ? (
+            pages[frame.area]
+          ) : frame.area === "inicio" ? (
+            <Home key={mount} frame={frame} salon={salon} idle={idle} />
           ) : frame.area === "mesas" ? (
-            <MesasPage salon={salon} Plan={Plan} />
+            <MesasPage salon={salon} Plan={Plan} wrap={mesasWrap} />
           ) : frame.area === "pedidos" ? (
-            <EncargosPage frame={frame} />
+            Page ? (
+              <Page key={mount} frame={frame} />
+            ) : (
+              <EncargosPage frame={frame} />
+            )
           ) : (
             <AreaPage frame={frame} />
           )}

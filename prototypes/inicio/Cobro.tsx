@@ -63,7 +63,8 @@ export function Charge({
   target,
   onBack,
 }: {
-  salon: Salon;
+  // ponytail: only what it calls, so other prototypes (encargos) can charge without a full Salon.
+  salon: Pick<Salon, "charge" | "chargeDraft">;
   target: ChargeTarget;
   onBack: () => void;
 }) {
@@ -193,7 +194,7 @@ export function Charge({
   );
 }
 
-export function Receipt({ salon }: { salon: Salon }) {
+export function Receipt({ salon }: { salon: Pick<Salon, "receipt" | "clearReceipt"> }) {
   const r = salon.receipt!;
   const modal = useModal(salon.clearReceipt);
   const change = r.received - r.total;

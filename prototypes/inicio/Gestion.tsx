@@ -3,9 +3,12 @@ import { Link, type Frame } from "../marco/ui";
 
 // What each management module would say on Inicio today. Read-only; work happens in the module.
 const low = ["Leche entera", "vasos de 12 oz"];
+// Same day as prototypes/gastos/data.ts: Panadería Norte, azúcar (draft), hielo, café.
 const expenses = [
-  { amount: 86000, receipt: true },
-  { amount: 18000, receipt: false },
+  { amount: 48000, receipt: true },
+  { amount: 21000, receipt: false },
+  { amount: 24000, receipt: false },
+  { amount: 142000, receipt: true },
 ];
 const spent = expenses.reduce((sum, e) => sum + e.amount, 0);
 const minis = [
