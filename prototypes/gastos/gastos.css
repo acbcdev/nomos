@@ -1,0 +1,550 @@
+/* Gastos: history rows, the new-gasto form in three placements, detail and link. Tokens from marco/base.css;
+   forms, strip, days and the role switcher are reused from inventario.css. */
+
+/* Rows: time · concept + detail · state · importe. No dividers: the hover is a rounded wash that sits inside a
+   0.75rem gutter, so it never crosses a line, the column edge or the side panel. */
+.g-rows > li {
+  margin-bottom: 0.125rem;
+}
+.g-row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto 6.5rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  width: calc(100% + 1.5rem);
+  min-height: 3.5rem;
+  margin-inline: -0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius);
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+.g-time {
+  grid-column: 1;
+  font-size: var(--t-sm);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.g-what {
+  grid-column: 2;
+}
+.g-what b {
+  display: block;
+  font-weight: 500;
+}
+.g-what small {
+  display: block;
+  color: var(--muted);
+}
+.g-state {
+  grid-column: 3;
+  font-size: var(--t-sm);
+}
+.g-state:empty {
+  display: none;
+}
+.g-amount {
+  grid-column: 4;
+  text-align: right;
+}
+@media (hover: hover) {
+  button.g-row:hover {
+    background: color-mix(in srgb, var(--wash) 55%, transparent);
+  }
+}
+button.g-row:active {
+  background: var(--wash);
+}
+button.g-row[aria-pressed="true"],
+button.g-row[aria-expanded="true"] {
+  background: var(--wash);
+  box-shadow: inset 0.1875rem 0 0 var(--accent);
+}
+.g-rows > li[data-new] {
+  animation: d-in 320ms var(--ease-out) both;
+}
+.d-day h2 {
+  margin-bottom: 0.25rem;
+}
+@media (max-width: 37.5rem) {
+  .g-row {
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+  }
+  .g-amount {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .g-state {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+
+/* The form (same markup in the composer, the side panel and the sheet) */
+.g-form {
+  display: grid;
+  max-width: none;
+  gap: 0 1.5rem;
+}
+.g-extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 2rem;
+}
+.g-attach {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+.g-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  cursor: pointer;
+}
+.g-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.g-file:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.g-file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-sm);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.g-check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+.g-extras .n-help {
+  margin: 0.25rem 0 0.75rem;
+}
+@media (max-width: 40rem) {
+  .g-extras {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 1 · Libro: the composer is the top of the page */
+.g-composer {
+  margin-bottom: 2rem;
+  padding: 1.25rem;
+  border-radius: calc(var(--radius) + 0.25rem);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.g-composer > h2 {
+  margin-bottom: 0.75rem;
+}
+@media (min-width: 48rem) {
+  .g-composer .g-form {
+    grid-template-columns: 11rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "amount concept submit"
+      "extras extras extras"
+      "help help help";
+    align-items: start;
+  }
+  .g-composer .g-amount-field {
+    grid-area: amount;
+  }
+  .g-composer .g-concept-field {
+    grid-area: concept;
+  }
+  .g-composer .g-extras {
+    grid-area: extras;
+  }
+  .g-composer .g-form > .n-help {
+    grid-area: help;
+    margin: 0;
+  }
+  .g-composer .g-submit {
+    grid-area: submit;
+    align-self: start;
+    height: 2.75rem;
+    margin-top: 1.4375rem; /* label height: lines the button up with the inputs */
+  }
+}
+.g-open {
+  padding: 0 0 1.25rem 4.75rem;
+  animation: d-in 240ms var(--ease-out) both;
+}
+@media (max-width: 37.5rem) {
+  .g-open {
+    padding-left: 0;
+  }
+}
+
+/* 2 · Panel */
+.s-main:has(.g-duo) {
+  max-width: 76rem;
+}
+.g-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  column-gap: 3.5rem;
+  align-items: start;
+}
+.g-side {
+  position: sticky;
+  top: 1.5rem;
+  padding: 1.25rem;
+  border-radius: calc(var(--radius) + 0.25rem);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.g-side .g-extras {
+  grid-template-columns: 1fr;
+}
+.g-side .g-submit,
+.g-sheet .g-submit {
+  justify-content: center;
+  width: 100%;
+  height: 3rem;
+}
+@media (max-width: 56rem) {
+  .g-duo {
+    grid-template-columns: 1fr;
+    row-gap: 2rem;
+  }
+  .g-side {
+    position: static;
+    order: -1;
+  }
+}
+.g-side-title {
+  margin-bottom: 1rem;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.g-side-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.g-side-head h2 {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.g-big {
+  margin-top: 0.25rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+/* 3 · Hoja */
+.g-sheet {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.g-sheet .c-sheet-head {
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+.g-sheet .g-extras {
+  grid-template-columns: 1fr;
+  margin-top: 0.75rem;
+}
+.g-sheet .c-keypad {
+  margin-bottom: 1rem;
+}
+.g-tasks > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+}
+.s-main:has(.g-hoja) .n-filter {
+  margin-left: auto;
+}
+
+/* Detail + link (shared) */
+.g-facts {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  font-size: var(--t-sm);
+}
+.g-facts dt {
+  color: var(--muted);
+}
+.g-link {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.g-link summary {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.g-link .n-help {
+  margin-top: 0.5rem;
+}
+.g-pick {
+  margin-top: 0.5rem;
+}
+.g-pick li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+}
+.g-pick li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.g-pick small {
+  display: block;
+  color: var(--muted);
+}
+[data-tone="ok"].n-state {
+  color: var(--ok, var(--muted));
+}
+
+/* Round 2: volume — search, month navigator, load more, pager */
+.g-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.5rem;
+}
+.g-tools .g-search {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+  height: 2.25rem;
+}
+.g-tools .n-filter {
+  margin-left: auto;
+}
+.g-month {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.g-month p {
+  flex: 1;
+  text-align: center;
+}
+.g-month b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.g-month small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.g-month .n-icon:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.g-more,
+.g-pager {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.g-more .n-help,
+.g-pager .n-help {
+  margin: 0;
+}
+.g-pager {
+  justify-content: space-between;
+}
+
+/* Round 3: Páginas refined */
+.g-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: -0.5rem 0 0.75rem;
+}
+.g-range .n-help {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.g-range .n-filter {
+  align-items: center;
+  margin-left: 0;
+}
+.g-range-label {
+  padding: 0 0.5rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.g-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.g-pages button {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition: background-color 120ms ease;
+}
+.g-pages [aria-current="page"] {
+  background: var(--wash);
+  color: var(--ink);
+  font-weight: 600;
+}
+.g-pages span {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 2.25rem;
+  color: var(--faint);
+}
+@media (hover: hover) {
+  .g-pages button:not([aria-current]):hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--wash) 55%, transparent);
+  }
+}
+@media (max-width: 37.5rem) {
+  .g-pager .n-button {
+    padding: 0 0.625rem;
+  }
+}
+
+/* Round 4: paging controls */
+.g-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none; /* the <ol> numbers were drawing under the buttons */
+}
+.g-pages li {
+  display: block;
+}
+.g-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.g-size select {
+  width: auto;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  font-size: var(--t-sm);
+}
+.n-icon:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.g-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1.5rem 0 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.g-bar .n-help {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.g-bar-pages {
+  display: flex;
+  align-items: center;
+}
+.g-bar .g-size {
+  justify-self: end;
+}
+@media (max-width: 48rem) {
+  .g-bar {
+    grid-template-columns: 1fr auto;
+  }
+  .g-bar-pages {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: center;
+  }
+}
+.g-steps {
+  margin-top: 0;
+}
+.g-steps-ctl {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.g-steps-ctl .g-size {
+  margin-right: 0.75rem;
+}
+.g-older {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 2.75rem;
+  margin: 1rem 0 2rem;
+}
+.g-end {
+  margin: 1rem 0 2rem;
+}
+.g-days b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.g-days small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pager: every control is 2.25rem, numbers centred, one even rhythm */
+.g-bar .n-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.g-bar-pages {
+  gap: 0.25rem;
+}
+.g-pages [aria-current="page"] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
