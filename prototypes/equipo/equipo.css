@@ -1,0 +1,1537 @@
+/* Equipo: people, permissions, devices. Tokens come from marco/base.css; forms from inventario.css. */
+.s-main:has(.e-split, .e-perm-row) {
+  max-width: 76rem;
+}
+.n-page:has(.i-head) {
+  padding-bottom: 6rem; /* room for the prototype picker */
+}
+.n-help {
+  margin: 0.25rem 0 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.e-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.e-list > li {
+  border-top: 1px solid var(--line);
+}
+.e-list > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.e-card {
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Rows */
+.e-row {
+  display: grid;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  width: 100%;
+  padding: 0.875rem 0;
+  text-align: left;
+}
+.e-person {
+  grid-template-columns: 2.25rem minmax(0, 1fr) 16rem 11rem;
+}
+.e-person.e-compact {
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  padding: 0.75rem 0.75rem;
+  margin: 0 -0.75rem;
+  width: calc(100% + 1.5rem);
+  border-radius: var(--radius);
+}
+.e-person.e-compact[aria-current="true"] {
+  background: var(--wash);
+}
+@media (hover: hover) {
+  .e-person:hover {
+    background: var(--wash);
+  }
+}
+.e-who {
+  display: grid;
+  min-width: 0;
+}
+.e-who strong,
+.e-row strong {
+  font-weight: 600;
+}
+.e-who strong em {
+  margin-left: 0.5rem;
+  font-style: normal;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--faint);
+}
+.e-who small,
+.e-row small {
+  display: block;
+  font-size: var(--t-sm);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.e-person .n-state {
+  white-space: nowrap;
+}
+.e-sum {
+  font-size: var(--t-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.n-avatar[data-pending="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--faint);
+}
+@media (max-width: 48rem) {
+  .e-person {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+  }
+  .e-person > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+}
+
+/* Editor */
+.e-editor {
+  padding: 0.25rem 0 1.5rem;
+}
+.e-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.e-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 2rem;
+}
+.e-groups fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.e-groups legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.e-perm {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.4rem 0;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.e-perm input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.125rem;
+  accent-color: var(--accent);
+}
+.e-perm small {
+  display: block;
+  color: var(--muted);
+}
+.e-perm:has(input:disabled) {
+  cursor: not-allowed;
+}
+.e-perm:has(input:disabled) span {
+  opacity: 0.6;
+}
+.e-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1.25rem;
+}
+.e-editor-actions .n-help {
+  margin: 0;
+}
+.e-danger:not(:disabled) {
+  color: var(--warn);
+}
+.e-invite {
+  max-width: 44rem;
+}
+.e-invite .n-primary {
+  margin-top: 0.5rem;
+}
+@media (max-width: 40rem) {
+  .e-groups {
+    grid-template-columns: 1fr;
+  }
+}
+[data-error] {
+  margin-left: 0.5rem;
+  color: var(--warn);
+}
+
+/* Panel */
+.e-split {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  gap: 3rem;
+  margin-bottom: 3rem;
+  align-items: start;
+}
+.e-new {
+  margin-left: auto;
+}
+.e-new[aria-pressed="true"] {
+  background: var(--wash);
+}
+.e-pane {
+  position: sticky;
+  top: 1.5rem;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.e-pane-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.e-pane-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.e-pane-head h2 {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+.e-pane-head p {
+  margin: 0.125rem 0 0.25rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.e-sub {
+  margin: 1.5rem 0 0.5rem;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.e-mini {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--t-sm);
+}
+.e-mini li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0;
+}
+.e-pane .e-groups {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 60rem) {
+  .e-split {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .e-pane {
+    position: static;
+  }
+}
+
+/* Por permiso */
+.e-legend {
+  max-width: 44ch;
+  margin: 0 0 2rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.e-perm-row {
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) 3rem;
+  align-items: start;
+}
+.e-perm-row small {
+  white-space: normal;
+}
+.e-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.e-chip {
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--t-sm);
+  color: var(--faint);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 120ms var(--ease-out);
+}
+.e-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+.e-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.e-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.e-perm-row .e-sum {
+  text-align: right;
+  padding-top: 0.375rem;
+}
+@media (max-width: 48rem) {
+  .e-perm-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .e-perm-row .e-chips {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Devices */
+.e-device {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem) auto;
+}
+.e-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+@media (max-width: 48rem) {
+  .e-device {
+    grid-template-columns: 1fr;
+  }
+  .e-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Blocked */
+.e-blocked {
+  max-width: 34rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.e-blocked p:first-child {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .e-chip {
+    transition: none;
+  }
+}
+
+/* ---- Configuración as a dialog with a sidebar ---- */
+.e-settings {
+  width: min(62rem, calc(100vw - 2rem));
+  height: min(46rem, calc(100dvh - 2rem));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) * 2);
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 64px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+.e-settings[open] {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  animation: e-pop 200ms var(--ease-out);
+}
+.e-settings::backdrop {
+  background: rgba(10, 10, 10, 0.5);
+}
+@keyframes e-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.e-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1.5rem 0.75rem;
+  background: var(--wash);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.e-side-title {
+  margin: 0 0.75rem 1rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+}
+.e-side button {
+  padding: 0.5rem 0.75rem;
+  border-radius: calc(var(--radius) - 0.125rem);
+  font-size: var(--t-sm);
+  text-align: left;
+  color: var(--muted);
+}
+.e-side button[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (hover: hover) {
+  .e-side button:hover {
+    color: var(--ink);
+  }
+}
+.e-body {
+  --pad-x: 2.5rem;
+  --pad-y: 2rem;
+  position: relative;
+  overflow-y: auto;
+  padding: var(--pad-y) var(--pad-x);
+}
+.e-x {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+.e-body .n-page {
+  padding: 0;
+  max-width: none;
+}
+.e-body .n-eyebrow {
+  display: none;
+}
+.e-body .n-head h1 {
+  font-size: 1.75rem;
+}
+.e-body .n-lede {
+  font-size: var(--t-sm);
+  max-width: 52ch;
+}
+.e-body .n-head {
+  margin-bottom: 1.5rem;
+}
+.e-body .e-pane {
+  position: static;
+}
+.e-body .e-split {
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 1.75rem;
+}
+.e-body .e-groups {
+  grid-template-columns: 1fr;
+}
+.e-body .e-person {
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+}
+.e-body .e-person .e-sum {
+  grid-column: 2 / -1;
+}
+.e-body .e-perm-row {
+  grid-template-columns: minmax(0, 1fr) 2rem;
+}
+.e-body .e-perm-row .e-chips {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.e-body .e-device {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.e-body .e-device .n-state {
+  grid-column: 1;
+  grid-row: 2;
+}
+.e-body .e-device .e-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.e-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.e-swatches [aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+@media (max-width: 44rem) {
+  .e-settings[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .e-side {
+    flex-direction: row;
+    padding: 0.75rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .e-side-title {
+    display: none;
+  }
+  .e-side button {
+    white-space: nowrap;
+  }
+  .e-body {
+    padding: 1.5rem 1rem;
+  }
+  .e-body .e-split {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .e-settings[open] {
+    animation: none;
+  }
+}
+
+/* Picker and permission chooser as popovers (top layer, above the dialog): reset the UA popover box. */
+.proto-picker[popover] {
+  inset: auto auto 24px 50%;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+}
+.proto-role[popover] {
+  inset: auto 1rem 1.5rem auto;
+  margin: 0;
+  border: 0;
+}
+.proto-role[popover]:popover-open {
+  display: flex;
+}
+.proto-picker[popover]:popover-open {
+  display: flex;
+}
+.e-settings:focus {
+  outline: none;
+}
+
+/* ---- Settings: grouped sidebar, toast, forms ---- */
+.e-side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 1rem;
+}
+.e-side-group > p {
+  margin: 0 0.75rem 0.25rem;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.e-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  translate: -50% 0;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-sm);
+  pointer-events: none;
+}
+.e-toast:empty {
+  display: none;
+}
+.e-offline {
+  margin: 2rem 0 0;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.e-group {
+  margin-bottom: 2rem;
+}
+.e-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5rem;
+  max-width: 40rem;
+}
+.e-form > .i-field:first-child:not(.e-two *) {
+  grid-column: 1 / -1;
+}
+.e-form.e-two {
+  max-width: 28rem;
+}
+.e-switch {
+  grid-template-columns: minmax(0, 1fr) auto;
+  cursor: pointer;
+}
+.e-switch input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+.e-ref {
+  padding: 0 0 0.75rem;
+  max-width: 24rem;
+}
+.e-ref .i-field {
+  margin: 0;
+}
+.e-savebar {
+  position: sticky;
+  bottom: -2rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin: 2rem -2.5rem -2rem;
+  padding: 0.875rem 2.5rem;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.e-savebar .n-state {
+  margin-right: auto;
+}
+.e-tabs {
+  margin-left: 0;
+}
+.e-locked {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0.7;
+}
+.e-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.e-inline .i-in {
+  width: 14rem;
+  height: 2.25rem;
+}
+.e-preset {
+  grid-template-columns: minmax(0, 1fr);
+}
+.e-prod {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.e-search {
+  width: 11rem;
+  height: 2.25rem;
+}
+.e-cat-group {
+  margin-bottom: 1.25rem;
+}
+.e-cat-group .e-sub {
+  margin-top: 0;
+}
+
+/* Mesas editor */
+.e-areas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 1.5rem;
+}
+.e-areas > button {
+  display: inline-flex;
+  gap: 0.375rem;
+}
+.e-map {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 17rem);
+}
+.e-map .n-section-head {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.75rem 1.5rem;
+}
+.e-area-name {
+  width: 11rem;
+  height: 2.25rem;
+}
+.e-size {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.e-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+/* One pill: [ − 4 + ]. Buttons reset to a centered square so the glyphs never clip. */
+.e-stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.e-stepper button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.125rem;
+  border-radius: calc(var(--radius) - 0.125rem);
+  transition:
+    background-color 150ms ease,
+    transform 120ms var(--ease-out);
+}
+.e-stepper button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.e-stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.e-stepper b {
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .e-stepper button:hover:not(:disabled) {
+    background: var(--wash);
+  }
+}
+.e-grid {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border-radius: calc(var(--radius) + 0.25rem);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.e-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  border: 1px dashed transparent;
+  color: transparent;
+  font-size: 1.25rem;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms var(--ease-out);
+}
+/* Empty slot: quiet dashed outline, "+" wakes up on hover/focus. */
+.e-cell:not([data-filled]) {
+  border-color: var(--line);
+  color: var(--faint);
+}
+.e-cell:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.e-cell:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.e-cell[data-filled] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.e-cell[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.e-cell[aria-pressed="true"] .g-top {
+  fill: color-mix(in oklab, var(--accent) 16%, transparent);
+  stroke: var(--accent);
+}
+.e-cell[aria-pressed="true"] .g-seat {
+  fill: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.e-cell .g {
+  width: 100%;
+  max-width: 5.5rem;
+  height: auto;
+}
+/* Tables read as objects here: a soft filled top and slightly heavier seats. */
+.e-cell .g-top {
+  fill: color-mix(in oklab, var(--ink) 12%, transparent);
+  stroke: var(--muted);
+}
+.e-cell .g-seat {
+  fill: color-mix(in oklab, var(--ink) 22%, transparent);
+  stroke: none;
+  opacity: 1;
+}
+.e-cell b {
+  position: absolute;
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .e-cell:hover:not(:disabled) {
+    background: var(--wash);
+  }
+  .e-cell:not([data-filled]):hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+.e-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.e-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: 0.5rem;
+}
+.e-kinds button {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--t-sm);
+}
+.e-kinds button[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.e-kinds .g {
+  width: 4.5rem;
+  height: 3.25rem;
+}
+.e-kinds small {
+  margin-left: 0.375rem;
+  color: var(--faint);
+}
+@media (max-width: 60rem) {
+  .e-map {
+    grid-template-columns: 1fr;
+  }
+  .e-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Specificity fixes inside the dialog */
+.e-body .e-split {
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+}
+.e-body .e-map {
+  grid-template-columns: minmax(0, 1fr) 16rem;
+}
+.e-body .e-prod {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.e-body .e-prod .e-sum {
+  grid-column: auto;
+}
+.e-body .e-preset {
+  grid-template-columns: minmax(0, 1fr);
+}
+.e-body .e-preset .e-sum {
+  grid-column: auto;
+}
+.e-search {
+  flex: 1;
+  width: auto;
+}
+@media (max-width: 60rem) {
+  .e-body .e-split,
+  .e-body .e-map {
+    grid-template-columns: 1fr;
+  }
+}
+
+.e-body .e-below {
+  position: static;
+  margin-top: 1rem;
+}
+.e-subhead {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.e-arearows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.e-arearows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- Mesas: floor of cells; an area is any set of cells, outlined on its open sides ---- */
+.e-floor {
+  --row: 6.5rem;
+  /* a column is what it would be with the floor at its widest, so cells keep their size as the floor shrinks */
+  --col: calc((100cqw - 1rem - 2px) / var(--fit));
+  display: grid;
+  width: fit-content;
+  grid-auto-rows: var(--row);
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--surface);
+  user-select: none;
+  touch-action: none;
+}
+.e-sq {
+  --edge: color-mix(in oklab, var(--area, var(--ink)) 40%, transparent);
+  --gap: 0.25rem;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  --pad: 0.5rem;
+  min-height: var(--row);
+  padding: var(--pad);
+  container-type: inline-size;
+}
+/* Content keeps the same breathing room from the area's outline on every open side (the outline is inset by --gap).
+   Only the cells on an area's top edge make room for its name. */
+.e-sq[data-edge~="t"] {
+  padding-top: 2.75rem;
+}
+.e-sq[data-edge~="r"] {
+  padding-right: calc(var(--pad) + var(--gap));
+}
+.e-sq[data-edge~="b"] {
+  padding-bottom: calc(var(--pad) + var(--gap));
+}
+.e-sq[data-edge~="l"] {
+  padding-left: calc(var(--pad) + var(--gap));
+}
+/* The area's shape is drawn by ::before: inset on every open side (so areas never touch), flush on shared sides. */
+.e-sq[data-owned]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* edges are inset shadows (not borders) so adjacent cells join without a notch */
+  --t: inset 0 0 0 0 transparent;
+  --r: inset 0 0 0 0 transparent;
+  --b: inset 0 0 0 0 transparent;
+  --l: inset 0 0 0 0 transparent;
+  box-shadow: var(--t), var(--r), var(--b), var(--l);
+  background: color-mix(in oklab, var(--area) 9%, var(--surface));
+  transition: background-color 120ms var(--ease-out);
+}
+.e-sq[data-edge~="t"]::before {
+  top: var(--gap);
+  --t: inset 0 1px 0 0 var(--edge);
+}
+.e-sq[data-edge~="r"]::before {
+  right: var(--gap);
+  --r: inset -1px 0 0 0 var(--edge);
+}
+.e-sq[data-edge~="b"]::before {
+  bottom: var(--gap);
+  --b: inset 0 -1px 0 0 var(--edge);
+}
+.e-sq[data-edge~="l"]::before {
+  left: var(--gap);
+  --l: inset 1px 0 0 0 var(--edge);
+}
+.e-sq[data-edge~="t"][data-edge~="l"]::before {
+  border-top-left-radius: var(--radius);
+}
+.e-sq[data-edge~="t"][data-edge~="r"]::before {
+  border-top-right-radius: var(--radius);
+}
+.e-sq[data-edge~="b"][data-edge~="l"]::before {
+  border-bottom-left-radius: var(--radius);
+}
+.e-sq[data-edge~="b"][data-edge~="r"]::before {
+  border-bottom-right-radius: var(--radius);
+}
+.e-sq[data-i="0"] {
+  --area: var(--accent);
+}
+.e-sq[data-i="1"] {
+  --area: oklch(from var(--accent) l c calc(h + 55));
+}
+.e-sq[data-i="2"] {
+  --area: oklch(from var(--accent) l c calc(h - 55));
+}
+.e-sq[data-i="3"] {
+  --area: oklch(from var(--accent) l c calc(h + 110));
+}
+.e-sq[data-i="4"] {
+  --area: oklch(from var(--accent) l c calc(h - 110));
+}
+.e-sq[data-active] {
+  --edge: var(--area);
+}
+.e-sq[data-owned] {
+  cursor: grab;
+}
+.e-floor[data-moving],
+.e-floor[data-moving] * {
+  cursor: grabbing;
+}
+/* Dragged area: lifted, follows the pointer; the cells it would take are outlined where it would land. */
+.e-sq[data-lifted] {
+  --edge: var(--accent);
+  z-index: 5;
+  pointer-events: none;
+}
+.e-sq[data-lifted]::before {
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface));
+}
+/* Each lifted cell is its own transformed layer, so neighbours leave hairline seams; overlap them on shared sides. */
+.e-sq[data-lifted]:not([data-edge~="t"])::before {
+  top: -1px;
+}
+.e-sq[data-lifted]:not([data-edge~="r"])::before {
+  right: -1px;
+}
+.e-sq[data-lifted]:not([data-edge~="b"])::before {
+  bottom: -1px;
+}
+.e-sq[data-lifted]:not([data-edge~="l"])::before {
+  left: -1px;
+}
+.e-sq[data-target]::after {
+  content: "";
+  position: absolute;
+  inset: var(--gap);
+  z-index: -1;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.e-sq[data-target="bad"]::after {
+  border-color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+}
+/* Free cells: a faint dot grid while an area is selected, so it is clear where it can grow. */
+.e-floor[data-shaping] .e-sq:not([data-owned]),
+.e-floor[data-moving] .e-sq:not([data-owned]) {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--ink) 22%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 1.25rem 1.25rem;
+  background-position: center;
+}
+.e-sq[data-preview="add"] {
+  background-color: color-mix(in oklab, var(--accent) 22%, var(--surface));
+}
+.e-sq[data-preview="remove"]::before {
+  background: color-mix(in oklab, var(--warn) 22%, var(--surface));
+}
+.e-floor .e-slot {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 8rem;
+  height: 5.75rem; /* same footprint as a table card */
+  border-radius: var(--radius);
+  color: transparent;
+  font-size: 1.25rem;
+  transition:
+    color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
+}
+.e-floor .e-sq[data-owned]:hover .e-slot {
+  color: var(--faint);
+  background: color-mix(in oklab, var(--ink) 5%, transparent);
+}
+.e-floor[data-dragging] .e-sq[data-owned]:not([data-busy]) .e-slot {
+  color: var(--faint);
+}
+/* the name cell rises so its header can run over the area's next cells */
+.e-sq:has(> .e-ahead) {
+  z-index: 1;
+}
+.e-ahead {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.5rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  cursor: grab;
+}
+.e-ahead:active {
+  cursor: grabbing;
+}
+.e-grip {
+  color: var(--faint);
+  opacity: 0.7;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.e-aname {
+  min-width: 2rem;
+  max-width: 100%;
+  field-sizing: content;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--area) 75%, var(--ink));
+  cursor: text;
+}
+.e-aname:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--area) 60%, transparent);
+}
+.e-aname:hover:not(:focus) {
+  background: color-mix(in oklab, var(--area) 14%, transparent);
+}
+.e-ahead-x {
+  margin-left: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.375rem;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.e-sq:hover .e-ahead-x,
+.e-ahead-x:focus-visible {
+  opacity: 1;
+}
+.e-floor .t-sil {
+  width: 100%;
+  max-width: 8rem;
+  grid-template-rows: 3.75rem 1.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius); /* nests inside the area's corner, like the slots */
+  touch-action: none;
+  cursor: grab;
+}
+.e-floor .g {
+  width: min(4.75rem, 100%);
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.e-floor[data-dragging] .t-sil:not([data-lifted]) {
+  opacity: 0.55;
+}
+/* Each cell is its own stacking context, so the cell holding the lifted table must rise above its neighbours. */
+.e-sq:has(.t-sil[data-lifted], .t-sil[data-landing]) {
+  z-index: 6;
+}
+/* settling into its cell after a drop (animated from JS): stays above the cells it crosses */
+.e-floor .t-sil[data-landing] {
+  position: relative;
+  z-index: 5;
+  background: color-mix(in oklab, var(--area, var(--ink)) 14%, var(--surface));
+}
+/* Drop target: the slot footprint, dashed like an area's landing cells, with a ghost of the table being moved. */
+.e-floor .e-sq[data-drop][data-owned] .e-slot {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  box-shadow: none;
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+.e-sq[data-drop] .e-slot .g {
+  width: min(3.5rem, 70%);
+  opacity: 0.55;
+}
+.e-floor .t-sil[data-lifted] {
+  position: relative;
+  z-index: 5;
+  cursor: grabbing;
+  pointer-events: none;
+  opacity: 1;
+  background: color-mix(in oklab, var(--area, var(--ink)) 14%, var(--surface));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 150ms var(--ease-out);
+}
+.e-floor-help {
+  margin: 0.75rem 0 0;
+}
+.e-floor-foot {
+  margin-top: 0.75rem;
+}
+.e-body .e-below {
+  position: static;
+  margin-top: 1rem;
+}
+
+/* ---- Mesas: page, toolbar, action bar ---- */
+/* The page fills the body so the bar sits at the bottom even when the floor is short. */
+.e-body:has(.e-mesas) {
+  display: flex;
+  flex-direction: column;
+}
+.e-mesas {
+  container-type: inline-size; /* the floor sizes its columns from this width */
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.e-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 2.25rem; /* tools come and go with the selection; the floor never moves */
+  margin-bottom: 0.75rem;
+}
+.e-toolbar .i-in {
+  height: 2.25rem;
+  width: 11rem;
+  font-size: var(--t-sm);
+}
+
+/* Floor grows a spare row while an area is selected and gives it back after: same track count, so it animates. */
+/* Up to FLOOR_FIT columns show at once; wider plans scroll sideways (dragging near an edge scrolls too). */
+.e-floor-scroll {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-bottom: 1.5rem;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border-radius: calc(var(--radius) * 1.5);
+}
+.e-floor {
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    grid-template-columns 220ms var(--ease-out);
+}
+/* spare cells are always empty; they must be able to collapse to a 0px track */
+.e-sq[data-spare] {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Selected table: Inicio's "estado" style, in the area's tint (config tables have no status). Others step back. */
+.e-floor .t-sil {
+  --sel: var(--area, var(--accent));
+}
+.e-floor:has(.t-sil[aria-pressed="true"]):not([data-dragging]) .t-sil:not([aria-pressed="true"]) {
+  opacity: 0.4;
+}
+@media (hover: hover) {
+  .e-floor:has(.t-sil[aria-pressed="true"]) .t-sil:not([aria-pressed="true"]):hover {
+    opacity: 0.8;
+  }
+}
+.e-floor .t-sil[aria-pressed="true"] .t-free {
+  color: var(--ink);
+  font-weight: 600;
+}
+.e-floor .t-sil:focus-visible {
+  outline: 2px solid var(--sel);
+  outline-offset: -2px;
+}
+
+/* Mover: the selected area's empty cells always show where a table goes (touch has no hover). */
+.e-floor[data-shaping] .e-sq[data-active]:not([data-busy]) .e-slot {
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent);
+}
+/* Recortar: the area's edge and its empty cells turn to the warning tint; free cells stop inviting growth. */
+.e-floor[data-trim] .e-sq[data-active] {
+  --edge: var(--warn);
+}
+.e-floor[data-trim] .e-sq[data-active]:not([data-busy]) {
+  cursor: crosshair;
+}
+.e-floor[data-trim] .e-sq[data-active]:not([data-busy]) .e-slot {
+  color: var(--warn);
+  box-shadow: none;
+  outline: 1px dashed color-mix(in oklab, var(--warn) 55%, transparent);
+  outline-offset: -1px;
+}
+.e-floor[data-trim] .e-sq:not([data-owned]) {
+  background-image: none;
+}
+
+/* Bar: pinned to the bottom, same three zones in every state so it keeps its height:
+   [who: name over meta] [hint] [exit: quiet remove | Listo]. The selection's tools live in the top toolbar. */
+.e-bar {
+  position: sticky;
+  bottom: calc(
+    -1 * var(--pad-y)
+  ); /* flush: the scroller's padding is not part of the sticky edge */
+  z-index: 4;
+  display: grid;
+  grid-template: "who hint exit" 2.75rem / minmax(7rem, 12rem) minmax(0, 1fr) auto;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  margin: auto calc(-1 * var(--pad-x)) calc(-1 * var(--pad-y));
+  padding: 1rem var(--pad-x) 1.125rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.e-who {
+  grid-area: who;
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.e-who-name {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* the table's name edits in place: reads as the title until hovered or focused */
+input.e-who-name {
+  width: 100%;
+  margin: -0.25rem -0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+input.e-who-name:hover:not(:focus, :disabled) {
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+}
+input.e-who-name:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+input.e-who-name[aria-invalid="true"] {
+  outline: 2px solid var(--warn);
+  outline-offset: -2px;
+}
+.e-meta {
+  overflow: hidden;
+  font-size: var(--t-sm);
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.e-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.e-hint {
+  grid-area: hint;
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.25rem;
+  color: var(--muted);
+  /* up to two lines, so the bar keeps its height */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.e-hint[data-error] {
+  color: var(--warn);
+}
+.e-exit {
+  grid-area: exit;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.e-exit-rule {
+  width: 1px;
+  height: 1.5rem;
+  background: var(--line);
+}
+/* destructive stays quiet and apart from the default action */
+.e-bar .e-remove {
+  border-color: transparent;
+  color: var(--warn);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .e-bar .e-remove:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--warn) 12%, transparent);
+  }
+}
+.e-bar .e-done {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg);
+}
+@media (hover: hover) {
+  .e-bar .e-done:hover {
+    background: color-mix(in oklab, var(--ink) 85%, var(--bg));
+  }
+}
+/* narrow: who + exit on top, tools and hint under, full width */
+@container (max-width: 40rem) {
+  .e-bar {
+    grid-template:
+      "who exit" auto
+      "hint hint" 2.5rem
+      / minmax(0, 1fr) auto;
+  }
+}
+
+/* Mover | Recortar: one segmented tool (icon + label), same height as the buttons. A filled thumb slides under
+   the active mode: ink for Mover, the warning tint for Recortar (same as the area's edge while trimming). */
+.e-mode {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  flex: none;
+  height: 2.25rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.e-mode-thumb {
+  position: absolute;
+  inset: 0.1875rem auto 0.1875rem 0.1875rem;
+  width: calc(50% - 0.1875rem);
+  border-radius: calc(var(--radius) - 0.1875rem);
+  background: var(--ink);
+  transition:
+    transform 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+.e-mode[data-trim] .e-mode-thumb {
+  transform: translateX(100%);
+  background: var(--warn);
+}
+.e-mode button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  padding: 0 0.5rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+.e-mode button[aria-checked="true"] {
+  color: var(--bg);
+}
+@media (hover: hover) {
+  .e-mode button:not([aria-checked="true"]):hover:not(:disabled) {
+    color: var(--ink);
+  }
+}
+.e-mode button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  border-radius: calc(var(--radius) - 0.1875rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .e-mode-thumb {
+    transition: none;
+  }
+}
+
+.e-ico {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Table type: icon buttons, the hint names the chosen one. */
+.e-kinds-row {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+}
+.e-kinds-row button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.25rem;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  transition:
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+.e-kinds-row button[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+}
+.e-kinds-row svg {
+  width: 1.625rem;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .e-floor,
+  .e-mode-thumb {
+    transition: none;
+  }
+}

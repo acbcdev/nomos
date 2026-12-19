@@ -4,7 +4,7 @@ import { tone, totalOf, type Salon, type Ticket } from "./salon";
 import { areas, grid, kinds, tables, type Kind, type Table } from "./seating";
 
 // Top-view glyphs, hairline strokes. Table top uses .g-top, chairs .g-seat.
-function Glyph({ kind }: { kind: Kind }) {
+export function Glyph({ kind }: { kind: Kind }) {
   const seat = (x: number, y: number, w: number, h: number) => (
     <rect className="g-seat" x={x} y={y} width={w} height={h} rx={Math.min(w, h) / 2} />
   );

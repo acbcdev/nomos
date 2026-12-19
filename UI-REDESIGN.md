@@ -38,7 +38,7 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 
 - [ ] **Login**: pantalla de acceso independiente, solo si se decide separar el formulario de acceso actual de `/configuracion`; definir su ruta y retorno al Home `/`.
 - [ ] **Mesas**: vista de servicio que muestre disponibilidad, cuentas activas y acceso rápido a cada mesa. Decidido en prototipo: plano por áreas con ventas directas incluidas (ver «Decisiones del prototipo de Inicio»); falta acordar pestaña o ruta.
-- [ ] **Configuración › Mesas**: crear áreas, mesas, tipo de mesa y su casilla en la cuadrícula del área.
+- [ ] **Configuración › Mesas**: crear áreas, mesas, tipo de mesa y su casilla en la cuadrícula del área. Decidido en prototipo: plano de casillas con barra fija y herramientas sobre el plano (ver «Decisiones del prototipo de Configuración › Mesas»); falta el dominio.
 - [ ] **Caja y turno**: resumen de caja, movimientos y cierre. Decidido en prototipo: tarjeta en el panel derecho de Inicio, sujeta a permisos (ver «Decisiones del prototipo de Caja y turno»); falta acordar cómo se llega a ella desde Mesas.
 - [ ] **Encargos** (antes «Pedidos programados»): registro y seguimiento de encargos con entrega posterior, aparte del servicio en mesa. «Nuevo encargo» decidido en prototipo (ver «Decisiones del prototipo de Encargos»); «Detalle» y entrega/cobro del saldo decididos (Fila); faltan editar y cancelar.
 - [ ] **Bandeja “Por revisar”**: lista priorizada con filtros por tipo/estado y un detalle por caso; evitar replicar la lógica de revisión ya existente.
@@ -263,6 +263,27 @@ Lista de trabajo anterior:
 - [ ] Cubrir listas vacías, permisos de escritura/consulta y errores de carga/guardado.
 
 ## 7. Configuración (`/configuracion`)
+
+### Decisiones del prototipo de Configuración › Mesas (2026-12-19)
+
+Referencia viva: `prototypes/equipo/` (sección Mesas del diálogo de Configuración, variante **Barra**; `?s=mesas`). Variantes descartadas del control de modo: Segmento (solo texto), Interruptor (un switch «Recortar») y En el área (el botón en el encabezado del área). No está en producción.
+
+- **Plano de casillas:** un área es cualquier conjunto de casillas (rectángulo, L…); cada mesa ocupa una casilla de su área. Las áreas se tiñen del acento de la paleta, como en Inicio.
+- **Tamaño mínimo:** el plano mide lo que ocupan las áreas y siempre empieza en la esquina superior izquierda. Crece hacia la derecha y hacia abajo, hasta 12 columnas y 10 filas. Se ven 6 columnas a la vez y lo demás se recorre con scroll horizontal; cerca del borde, el arrastre desplaza el plano.
+- **Se expande cuando hace falta:** se abre una fila y una columna de reserva al seleccionar un área o al nombrar una nueva, y todas (tantas como el área más grande) al arrastrar un área o pintar un rectángulo. Abrir y cerrar es animado. Un área nueva o movida fuera de la vista se desplaza hasta verse.
+- **Herramientas en una fila sobre el plano:** a la izquierda, las de la selección (Mover/Recortar y «+ Mesa» para un área; el tipo de mesa, con íconos, para una mesa); a la derecha, Deshacer y «+ Área». La fila tiene alto fijo, así que el plano no se mueve al seleccionar.
+- **Mover / Recortar:** un control segmentado con ícono y nombre; el modo activo va relleno (ámbar en Recortar). Teclas V y X, visibles en el tooltip. En Mover se arrastra el área y una casilla libre la amplía; en Recortar se sueltan sus casillas vacías, el borde del área se pone ámbar y las casillas muestran «−». Shift hace de Recortar en escritorio.
+- **Barra fija abajo, del mismo alto en todos los estados:** qué está seleccionado (nombre y datos; el nombre de la mesa se edita ahí), una ayuda de hasta dos líneas que también muestra errores y el aviso sin conexión, y la salida: quitar o eliminar en texto ámbar discreto, separado de **Listo**, que es el único botón destacado.
+- **Arrastre de mesas:** la casilla destino se calcula desde el centro de la mesa, no desde el cursor, y se marca con un contorno punteado y la silueta del tipo de mesa. Al soltar, la mesa se asienta animada en su casilla; si el destino no es válido, vuelve a su lugar animada.
+- **Selección como en Inicio:** la mesa elegida toma el tinte de su área y las demás se atenúan.
+- **Siempre se puede deshacer**, una acción a la vez. Cambiar el plano necesita conexión.
+
+Falta para implementar:
+
+- [ ] **Dominio:** `business_tables` solo tiene `name` y `status`; hace falta guardar áreas (conjunto de casillas), tipo de mesa y casilla (migración + RPC). Ver también «Decisiones del prototipo de Inicio».
+- [ ] Quitar una mesa o un área conserva su historial (así lo dice el prototipo); confirmarlo en el dominio.
+- [ ] No probado en el prototipo: móvil, la barra en ancho angosto, y crecer hacia la izquierda o hacia arriba (no está soportado).
+- [ ] Ideas pendientes: intercambiar dos mesas al soltar una sobre otra, y asentar animada también un área al soltarla.
 
 - [ ] Convertir el acceso y la creación del negocio en un inicio guiado, sin mezclarlo con la operación diaria.
 - [ ] Separar Identidad y operación, Equipo, Catálogo y Acceso de consulta.
