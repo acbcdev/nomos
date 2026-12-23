@@ -50,24 +50,42 @@ function Wordmark({
   );
 }
 
+function initialsFor(label: string) {
+  const clean = label.includes("@") ? label.split("@")[0] : label;
+  const parts = clean
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2);
+  if (parts.length === 0) return "··";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 function Profile({ operator, device }: { operator?: string | null; device?: string | null }) {
   if (!operator && !device) return null;
+  const label = operator ?? device ?? "";
   return (
-    <p className="mt-auto pt-8 text-[0.8125rem] font-semibold wrap-anywhere">
-      {operator ?? device}
-      {operator && device && (
-        <small className="block font-normal text-muted-foreground">{device}</small>
-      )}
-    </p>
+    <div className="mt-auto flex items-center gap-2.5 pt-8">
+      <span
+        aria-hidden="true"
+        className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[0.6875rem] font-semibold tracking-[0.04em] text-foreground"
+      >
+        {initialsFor(label)}
+      </span>
+      <p className="min-w-0 text-[0.8125rem] leading-snug font-semibold wrap-anywhere">
+        {label}
+        {operator && device && (
+          <small className="block font-normal text-muted-foreground">{device}</small>
+        )}
+      </p>
+    </div>
   );
 }
 
 const pendingWords = { ventas: ["venta", "ventas"], negocio: ["operación", "operaciones"] };
 
 function statusDetail(online: boolean, count: number, scope: "negocio" | "ventas" = "negocio") {
-  const network = online
-    ? "Red disponible."
-    : "Sin conexión. Lo que registres se guarda en este celular.";
+  const network = online ? "Red disponible." : "Sin conexión. Lo que registres se guarda aquí.";
   const [one, many] = pendingWords[scope];
   if (count === 1) return `${network} Una ${one} espera sincronizarse.`;
   if (count > 1) return `${network} ${count} ${many} esperan sincronizarse.`;
@@ -75,8 +93,20 @@ function statusDetail(online: boolean, count: number, scope: "negocio" | "ventas
   return `${network} Se enviará al volver la red.`;
 }
 
-function Status({ online, pending }: { online: boolean; pending?: Props["pending"] }) {
+function Status({
+  online,
+  pending,
+  operator,
+  device,
+}: {
+  online: boolean;
+  pending?: Props["pending"];
+  operator?: string | null;
+  device?: string | null;
+}) {
   const count = pending?.count ?? 0;
+  const heading =
+    operator && device ? `${operator} · ${device}` : (operator ?? device ?? "Este dispositivo");
   return (
     <div className="ml-auto" aria-live="polite">
       <button
@@ -90,20 +120,18 @@ function Status({ online, pending }: { online: boolean; pending?: Props["pending
         />
         {online ? "En línea" : "Sin conexión"}
         {count > 0 && (
-          <>
+          <span className="max-[30rem]:hidden">
             <span aria-hidden="true"> · </span>
-            <span>
-              {count} {count === 1 ? "pendiente" : "pendientes"}
-            </span>
-          </>
+            {count} {count === 1 ? "pendiente" : "pendientes"}
+          </span>
         )}
       </button>
       <div
         id="business-status-detail"
         popover="auto"
-        className="inset-auto mt-1 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-4 text-[0.8125rem] text-foreground [position-anchor:--business-status] [position-area:bottom_span-left]"
+        className="inset-auto mt-1 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-4 text-[0.8125rem] text-foreground shadow-sm [position-anchor:--business-status] [position-area:bottom_span-left]"
       >
-        <p className="mb-1 font-semibold">Este dispositivo</p>
+        <p className="mb-1 font-semibold wrap-anywhere">{heading}</p>
         <p role="status">{statusDetail(online, count, pending?.scope)}</p>
       </div>
     </div>
@@ -187,7 +215,7 @@ export function BusinessFrame({
               </DialogTrigger>
               <DialogContent
                 data-sidebar
-                className="top-0 left-0 flex h-dvh w-[min(290px,calc(100%-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-auto overscroll-contain rounded-none! border-r border-border bg-background px-8! pt-8! pb-6! text-[0.9375rem] ring-0 max-h-none! data-closed:animate-none data-open:animate-none sm:max-w-none"
+                className="top-0 left-0 flex h-dvh w-[min(290px,calc(100%-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-auto overscroll-contain rounded-none! border-r border-border bg-background px-8! pt-8! pb-6! text-[0.9375rem] ring-0 max-h-none! duration-200 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left sm:max-w-none"
               >
                 <DialogHeader className="sr-only">
                   <DialogTitle>Navegación</DialogTitle>
@@ -201,7 +229,12 @@ export function BusinessFrame({
             name={business?.name}
             className={`mr-auto [&_small]:hidden ${business ? "min-[860px]:hidden" : ""}`}
           />
-          <Status online={online} pending={business ? pending : undefined} />
+          <Status
+            online={online}
+            pending={business ? pending : undefined}
+            operator={operator}
+            device={device}
+          />
         </header>
         {children}
       </div>

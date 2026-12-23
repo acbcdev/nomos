@@ -367,7 +367,12 @@ export function BusinessSetup() {
 
   const feedback: Feedback = { working, perform, fail: setError, confirm: setNotice };
   return (
-    <BusinessFrame business={business} permissions={myPermissions} active="configuracion">
+    <BusinessFrame
+      business={business}
+      permissions={myPermissions}
+      active="configuracion"
+      operator={session?.user.email}
+    >
       <>
         <main
           id="business-content"
