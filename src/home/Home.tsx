@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { Lede, PageHead, Section, State } from "@/business/page";
 import {
@@ -10,6 +11,8 @@ import {
   type HomeData,
 } from "./home-data";
 import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./HomePanels";
+import { ReviewHoldBanner, ReviewSheet } from "./HomeReviews";
+import { reviewKindLabel, type HomeReviewCase } from "./home-reviews";
 import { useOnline } from "@/lib/use-online";
 
 function AccessPanel({ title, children }: { title: string; children: ReactNode }) {
@@ -46,7 +49,7 @@ function getHomeNotices(data: HomeData, online: boolean) {
         "Los datos guardados en este celular pueden no reflejar los últimos cambios del negocio.",
       tone: "warn",
     });
-  if (data.reviewCount)
+  if (data.reviewCount && !data.reviewCases?.length)
     notices.push({
       title: `${data.reviewCount} ${data.reviewCount === 1 ? "operación por revisar" : "operaciones por revisar"}`,
       description: "Consulta los casos que requieren revisión en Ventas.",
@@ -87,14 +90,77 @@ function Retry({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Attention({ notices, onRetry }: { notices: Notice[]; onRetry: () => void }) {
+function Attention({
+  notices,
+  reviewCases,
+  openReviewId,
+  onOpenReview,
+  onRetry,
+}: {
+  notices: Notice[];
+  reviewCases: HomeReviewCase[];
+  openReviewId: string | null;
+  onOpenReview: (id: string) => void;
+  onRetry: () => void;
+}) {
+  const [showAllCases, setShowAllCases] = useState(false);
+  const shownCases = showAllCases ? reviewCases : reviewCases.slice(0, 4);
+  const totalCount = notices.length + reviewCases.length;
+
   return (
     <Section
       id="home-attention"
       title="Por atender"
-      count={`${notices.length} ${notices.length === 1 ? "aviso" : "avisos"}`}
+      count={`${totalCount} ${totalCount === 1 ? "aviso" : "avisos"}`}
     >
       <ul>
+        {shownCases.map((item) => {
+          const active = openReviewId === item.id;
+          return (
+            <li key={item.id} className="border-t border-border">
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => onOpenReview(item.id)}
+                className={`flex min-h-11 w-full items-center justify-between gap-2 py-2.5 text-left transition-colors ${
+                  active
+                    ? "rounded-md bg-primary/30 px-2 -mx-2"
+                    : "hover:bg-muted/45 hover:px-2 hover:-mx-2 hover:rounded-md"
+                }`}
+              >
+                <span className="min-w-0">
+                  <State
+                    tone={item.blocks ? "warn" : "info"}
+                    className="font-medium [&>span:last-child]:text-foreground"
+                  >
+                    {reviewKindLabel[item.kind]}
+                  </State>
+                  <span className="mt-0.5 block pl-3 text-[0.75rem] text-muted-foreground wrap-anywhere">
+                    {item.title}
+                    {item.blocks ? " · bloquea el cierre" : ""}
+                  </span>
+                </span>
+                <ChevronRight
+                  size={16}
+                  strokeWidth={1.6}
+                  className="shrink-0 text-faint"
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
+          );
+        })}
+        {reviewCases.length > 4 && (
+          <li className="border-t border-border py-1.5">
+            <button
+              type="button"
+              onClick={() => setShowAllCases((current) => !current)}
+              className="text-[0.8125rem] font-semibold underline decoration-border underline-offset-[3px] hover:decoration-foreground"
+            >
+              {showAllCases ? "Ver menos" : `Ver los ${reviewCases.length}`}
+            </button>
+          </li>
+        )}
         {notices.map(({ title, description, tone, links, retry }) => (
           <li key={title} className="border-t border-border">
             <details className="group">
@@ -249,16 +315,37 @@ function Workspace({
   onRetry: () => void;
 }) {
   const [selected, setSelected] = useState<string>();
+  const [openReviewId, setOpenReviewId] = useState<string | null>(null);
+  const [reviewToast, setReviewToast] = useState<string | null>(null);
   const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
   const mesas = data.links.find(({ key }) => key === "mesas");
+  const reviewCases = data.reviewCases ?? [];
   const notices = getHomeNotices(data, online);
   const available = data.links.some(({ key }) => key !== "configuracion");
   const accounts = data.accounts ?? undefined;
   const account =
     selected === "" ? undefined : (accounts?.find(({ id }) => id === selected) ?? accounts?.[0]);
-  const toggleSelect = (id: string) =>
-    setSelected((current) => (current === id && data.cashSummary ? "" : id));
-  const side = sales || notices.length > 0;
+  const openReview = openReviewId
+    ? (reviewCases.find((item) => item.id === openReviewId) ?? null)
+    : null;
+  const toggleSelect = (id: string) => {
+    setOpenReviewId(null);
+    setSelected((current) => {
+      const activeId = current === undefined ? accounts?.[0]?.id : current;
+      return activeId === id && data.cashSummary ? "" : id;
+    });
+  };
+  const openReviewCase = (id: string) => {
+    setSelected("");
+    setOpenReviewId((current) => (current === id ? null : id));
+  };
+  const openFirstReview = () => {
+    const target = reviewCases.find((item) => item.blocks) ?? reviewCases[0];
+    if (!target) return;
+    setSelected("");
+    setOpenReviewId(target.id);
+  };
+  const side = sales || notices.length > 0 || reviewCases.length > 0;
   return (
     <>
       {!available && <NoModules data={data} business={business} />}
@@ -271,7 +358,9 @@ function Workspace({
             <MesasPlan
               tables={data.tables}
               accounts={data.accounts}
-              selectedId={account?.id}
+              cachedItems={data.cachedItems}
+              business={business}
+              selectedId={openReview ? undefined : account?.id}
               onSelect={toggleSelect}
               href={mesas.href}
               cached={data.cached}
@@ -280,7 +369,31 @@ function Workspace({
         )}
         {side && (
           <aside className="mb-12 grid min-w-0 content-start gap-10 min-[1024px]:sticky min-[1024px]:top-24 min-[1024px]:col-start-2 min-[1024px]:row-span-2 min-[1024px]:row-start-1 min-[1024px]:self-start">
-            {sales && (
+            {openReview ? (
+              <ReviewSheet
+                key={openReview.id}
+                reviewCase={openReview}
+                index={reviewCases.indexOf(openReview)}
+                total={reviewCases.length}
+                permissions={data.permissions}
+                online={online}
+                onClose={() => setOpenReviewId(null)}
+                onSubmit={async (choiceId, values, reason) => {
+                  if (!data.resolveReview) {
+                    return { ok: false, error: "Sin conexión para guardar la revisión." };
+                  }
+                  const result = await data.resolveReview(openReview, choiceId, values, reason);
+                  if (result.ok) {
+                    const idx = reviewCases.indexOf(openReview);
+                    const nextCase = reviewCases[idx + 1] ?? reviewCases[idx - 1] ?? null;
+                    setOpenReviewId(nextCase?.id ?? null);
+                    setReviewToast(result.message);
+                    onRetry();
+                  }
+                  return result;
+                }}
+              />
+            ) : sales ? (
               <TurnoPanel
                 data={data}
                 business={business}
@@ -288,9 +401,33 @@ function Workspace({
                 account={account}
                 online={online}
                 onSelect={toggleSelect}
+                onReview={reviewCases.length > 0 ? openFirstReview : undefined}
+              />
+            ) : reviewCases.length > 0 ? (
+              <section
+                aria-label="Casos por revisar"
+                className="min-w-0 rounded-lg border border-border bg-card p-5"
+              >
+                <ReviewHoldBanner cases={reviewCases} onReview={openFirstReview} />
+              </section>
+            ) : null}
+            {reviewToast && (
+              <p
+                role="status"
+                className="rounded-lg border border-border bg-card px-4 py-2.5 text-[0.8125rem] text-foreground"
+              >
+                {reviewToast}
+              </p>
+            )}
+            {(notices.length > 0 || reviewCases.length > 0) && (
+              <Attention
+                notices={notices}
+                reviewCases={reviewCases}
+                openReviewId={openReview?.id ?? null}
+                onOpenReview={openReviewCase}
+                onRetry={onRetry}
               />
             )}
-            {notices.length > 0 && <Attention notices={notices} onRetry={onRetry} />}
           </aside>
         )}
         <div className="min-w-0">

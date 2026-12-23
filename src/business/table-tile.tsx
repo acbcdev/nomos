@@ -43,6 +43,7 @@ export function TableTile({
   name,
   state,
   status,
+  value,
   label,
   selected,
   onClick,
@@ -51,6 +52,7 @@ export function TableTile({
   name: string;
   state: TableState;
   status: string;
+  value?: string;
   label: string;
   selected?: boolean;
   onClick?: () => void;
@@ -69,6 +71,7 @@ export function TableTile({
       ) : (
         <State tone={tones[state]}>{status}</State>
       )}
+      {value && <span className="text-xs font-semibold text-foreground tabular-nums">{value}</span>}
     </>
   );
   return (

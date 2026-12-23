@@ -5,8 +5,17 @@ import { availableBusinessLinks } from "@/business/business-navigation-links";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import { expenseStorage } from "@/expenses/storage";
 import { inventoryStorage } from "@/inventory/storage";
-import type { CashSummary } from "@/sales/sales-types";
+import type { PendingCashMovement } from "@/sales/CashBreakdown";
+import type {
+  AccountPaymentConflict,
+  CashSummary,
+  PendingCashReview,
+  RefundReview,
+  TimeReview,
+  UnverifiedOperationReview,
+} from "@/sales/sales-types";
 import { salesStorage } from "@/sales/storage";
+import { buildHomeReviewCases, resolveHomeReviewCase, type HomeReviewCase } from "./home-reviews";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 type Client = SupabaseClient<Database>;
@@ -117,7 +126,8 @@ export async function readHome(deviceId: string, online: boolean, client = backe
   const tablesAllowed = !!actor && has("mesas");
   const stockAllowed = has("inventario");
   const expensesAllowed = has("gastos");
-  const reviewAllowed = sales && permissions?.["operations.review"];
+  const reviewAllowed = sales && Boolean(permissions?.["operations.review"]);
+  const cashReviewOnly = sales && !reviewAllowed && Boolean(permissions?.["cash.open"]);
   const notesAllowed = has("notas");
   const [
     cash,
@@ -128,6 +138,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     notes,
     recipes,
     reviews,
+    cashOnlyReviews,
     salesCache,
     inventoryCache,
     pending,
@@ -143,7 +154,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
             .rpc("list_business_inventory_items", args)
             .eq("active", true)
             .order("name")
-            .limit(3),
+            .limit(50),
         )
       : undefined,
     connected && expensesAllowed
@@ -151,7 +162,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
           connected
             .rpc("list_business_expenses", args)
             .order("recorded_at", { ascending: false })
-            .limit(1),
+            .limit(20),
         )
       : undefined,
     connected && notesAllowed
@@ -176,7 +187,11 @@ export async function readHome(deviceId: string, online: boolean, client = backe
           rows(connected.rpc("list_business_refund_review_queue", args)),
           rows(connected.rpc("list_business_unverified_operations", args)),
           rows(connected.rpc("list_business_pending_cash_reviews", args)),
+          rows(connected.rpc("list_business_account_payment_conflicts", args)),
         ])
+      : undefined,
+    connected && cashReviewOnly
+      ? rows(connected.rpc("list_business_pending_cash_reviews", args))
       : undefined,
     !connected && (accountsAllowed || tablesAllowed)
       ? salesStorage.readSnapshot(args.p_business_id).catch(() => null)
@@ -214,6 +229,27 @@ export async function readHome(deviceId: string, online: boolean, client = backe
       cashSummary = null;
     }
   }
+  const reviewCases: HomeReviewCase[] = business
+    ? buildHomeReviewCases(
+        {
+          times: reviews?.[0] as TimeReview[] | null | undefined,
+          refunds: reviews?.[1] as RefundReview[] | null | undefined,
+          unverified: reviews?.[2] as UnverifiedOperationReview[] | null | undefined,
+          closes: (reviews?.[3] ?? cashOnlyReviews) as PendingCashReview[] | null | undefined,
+          payments: reviews?.[4] as AccountPaymentConflict[] | null | undefined,
+        },
+        business,
+      )
+    : [];
+  const pendingCashMovements: PendingCashMovement[] = (pending?.[0] ?? [])
+    .filter((item) => item.kind === "cash_movement")
+    .map((item) => ({
+      id: item.operationId,
+      direction: item.payload.direction === "in" ? "in" : "out",
+      amount_minor_units: String(item.payload.amount ?? "0"),
+      reason: String(item.payload.reason ?? "Movimiento"),
+      created_at: item.createdAt,
+    }));
   return {
     business,
     permissions,
@@ -232,6 +268,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
         expenses,
         notes,
         recipes,
+        cashOnlyReviews,
         salesCache,
         inventoryCache,
         ...(reviews ?? []),
@@ -240,6 +277,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     cashStatus,
     openedAt: cash?.[0]?.opened_at,
     cashSummary,
+    pendingCashMovements,
     accountsAllowed,
     cached: !connected,
     accounts:
@@ -250,13 +288,33 @@ export async function readHome(deviceId: string, online: boolean, client = backe
       null,
     readAccount:
       connected && accountsAllowed ? (id: string) => readHomeAccount(connected, id) : null,
+    resolveReview:
+      connected && business
+        ? (
+            reviewCase: HomeReviewCase,
+            choiceId: string,
+            values: Record<string, string>,
+            reason: string,
+          ) =>
+            resolveHomeReviewCase({
+              client: connected,
+              businessId: business.id,
+              deviceId,
+              actorId: actor?.id ?? null,
+              reviewCase,
+              choiceId,
+              values,
+              reason,
+            })
+        : null,
     cachedItems: salesCache?.items,
     tables: tables ?? (tablesAllowed ? salesCache?.tables : undefined) ?? null,
-    stock: stock ?? inventoryCache?.items.filter(({ active }) => active).slice(0, 3) ?? null,
+    stock: stock ?? inventoryCache?.items.filter(({ active }) => active) ?? null,
     expenses: expenses ?? null,
     notes: notes ?? null,
     recipes: recipes ?? null,
-    reviewCount: reviews?.reduce((count, result) => count + (result?.length ?? 0), 0) ?? 0,
+    reviewCases,
+    reviewCount: reviewCases.length,
     pending: pending
       ? {
           pedidos: pending[0]?.length ?? 0,

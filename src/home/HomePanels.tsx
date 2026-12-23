@@ -4,6 +4,7 @@ import { formatMinorUnits } from "@/business/money";
 import { Section, State } from "@/business/page";
 import { TableFloor, TableTile } from "@/business/table-tile";
 import { CashMovementsList, CashOverview } from "@/sales/CashBreakdown";
+import { ReviewHoldBanner } from "./HomeReviews";
 import {
   cashLabel,
   time,
@@ -55,6 +56,8 @@ type Accounts = NonNullable<HomeData["accounts"]>;
 export function MesasPlan({
   tables,
   accounts,
+  cachedItems,
+  business,
   selectedId,
   onSelect,
   href,
@@ -62,6 +65,8 @@ export function MesasPlan({
 }: {
   tables: HomeData["tables"];
   accounts: HomeData["accounts"];
+  cachedItems?: HomeData["cachedItems"];
+  business?: HomeBusiness;
   selectedId?: string;
   onSelect: (id: string) => void;
   href: string;
@@ -80,15 +85,33 @@ export function MesasPlan({
           {tables.map((table) => {
             const busy = table.status === "occupied";
             const account = accounts?.find(({ table_id }) => table_id === table.id);
-            const state = busy ? "busy" : "free";
-            const status = busy ? "En servicio" : "Libre";
+            const items = account ? cachedItems?.[account.id] : undefined;
+            const total = items?.reduce(
+              (sum, item) => sum + BigInt(item.line_total_minor_units),
+              ZERO,
+            );
+            const allDelivered =
+              items &&
+              items.length > 0 &&
+              items.every((item) => item.service_status === "delivered");
+            const state = !busy ? "free" : allDelivered ? "bill" : "busy";
+            const status = !busy
+              ? "Libre"
+              : allDelivered
+                ? "Por cobrar"
+                : items && items.length === 0
+                  ? "Recién abierta"
+                  : "En servicio";
+            const value =
+              business && total !== undefined && total > ZERO ? money(total, business) : undefined;
             return account ? (
               <TableTile
                 key={table.id}
                 name={table.name}
                 state={state}
                 status={status}
-                label={`${table.name}, en servicio, ver su cuenta`}
+                value={value ?? undefined}
+                label={`${table.name}, ${status.toLowerCase()}, ver su cuenta`}
                 selected={account.id === selectedId}
                 onClick={() => onSelect(account.id)}
               />
@@ -217,6 +240,7 @@ export function TurnoPanel({
   account,
   online = true,
   onSelect,
+  onReview,
 }: {
   data: HomeData;
   business: HomeBusiness;
@@ -224,17 +248,22 @@ export function TurnoPanel({
   account?: Accounts[number];
   online?: boolean;
   onSelect: (id: string) => void;
+  onReview?: () => void;
 }) {
   const canOpen = Boolean(data.cashStatus === "closed" && data.permissions?.["cash.open"]);
   const shown = account && !canOpen ? account : undefined;
   const { title, description } = prompt(canOpen, data.accounts?.length);
   const cashSummary = data.cashSummary ?? null;
   const hasAccounts = Boolean(accounts?.length && !canOpen);
+  const reviewCases = data.reviewCases ?? [];
   return (
     <section
       aria-label="Cuenta del turno"
       className="min-w-0 rounded-lg border border-border bg-card p-5"
     >
+      {!shown && onReview && reviewCases.length > 0 && (
+        <ReviewHoldBanner cases={reviewCases} onReview={onReview} />
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <State tone={data.cashStatus === "open" ? "ok" : "warn"}>
           {cashLabel(data.cashStatus)}
@@ -282,7 +311,23 @@ export function TurnoPanel({
             online={online}
             compact
           />
-          <CashMovementsList movements={cashSummary.movements} business={business} limit={3} />
+          <CashMovementsList
+            movements={cashSummary.movements}
+            pendingMovements={data.pendingCashMovements}
+            business={business}
+            limit={3}
+            compact
+          />
+          {!data.permissions?.["cash.collect"] && (
+            <p className="text-[0.75rem] text-muted-foreground">
+              Registrar movimientos requiere «Cobrar en efectivo».
+            </p>
+          )}
+          {!data.permissions?.["cash.open"] && (
+            <p className="text-[0.75rem] text-muted-foreground">
+              Cerrar la caja requiere «Abrir y preparar caja».
+            </p>
+          )}
         </div>
       ) : (
         <div className="mt-3">
@@ -308,25 +353,52 @@ export function TurnoPanel({
 
 function sentences(data: HomeData, business: HomeBusiness) {
   const quantity = new Intl.NumberFormat(business.locale, { maximumFractionDigits: 6 });
+  const stockOut = data.stock?.filter(({ quantity_on_hand }) => quantity_on_hand === 0) ?? [];
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: business.time_zone }).format(
+    new Date(),
+  );
+  const todayExpenses =
+    data.expenses?.filter(
+      ({ recorded_at }) =>
+        new Intl.DateTimeFormat("en-CA", { timeZone: business.time_zone }).format(
+          new Date(recorded_at),
+        ) === todayKey,
+    ) ?? [];
   const expense = data.expenses?.[0];
   const note = data.notes?.[0];
   const recipe = data.recipes?.[0];
+  let gastosText: string;
+  if (todayExpenses.length > 0) {
+    const sum = todayExpenses.reduce((acc, item) => acc + BigInt(item.amount_minor_units), ZERO);
+    const noReceipt = todayExpenses.filter((item) => !item.receipt_path).length;
+    gastosText = `Hoy ${money(sum, business)} en ${todayExpenses.length} ${
+      todayExpenses.length === 1 ? "gasto" : "gastos"
+    }${noReceipt > 0 ? ` · ${noReceipt} sin comprobante` : ""}`;
+  } else if (expense) {
+    gastosText = `Último gasto ${money(expense.amount_minor_units, business)} · ${expense.description}`;
+  } else if (data.expenses) {
+    gastosText = "Aún no hay gastos sincronizados.";
+  } else {
+    gastosText = "No hay un resumen de gastos disponible.";
+  }
   return {
-    inventario: data.stock?.length
-      ? data.stock
-          .map(
-            ({ name, base_unit, quantity_on_hand }) =>
-              `${name} ${quantity.format(quantity_on_hand)} ${base_unit === "unit" ? "un." : base_unit}`,
-          )
-          .join(" · ")
-      : data.stock
-        ? "Aún no hay artículos activos."
-        : "No hay un resumen de existencias disponible.",
-    gastos: expense
-      ? `Último gasto ${money(expense.amount_minor_units, business)} · ${expense.description}`
-      : data.expenses
-        ? "Aún no hay gastos sincronizados."
-        : "No hay un resumen de gastos disponible.",
+    inventario: stockOut.length
+      ? `${stockOut.length} ${stockOut.length === 1 ? "artículo por reponer" : "artículos por reponer"}: ${stockOut
+          .slice(0, 3)
+          .map(({ name }) => name)
+          .join(", ")}`
+      : data.stock?.length
+        ? data.stock
+            .slice(0, 3)
+            .map(
+              ({ name, base_unit, quantity_on_hand }) =>
+                `${name} ${quantity.format(quantity_on_hand)} ${base_unit === "unit" ? "u" : base_unit}`,
+            )
+            .join(" · ")
+        : data.stock
+          ? "Aún no hay artículos activos."
+          : "No hay un resumen de existencias disponible.",
+    gastos: gastosText,
     notas: note
       ? `Último apunte: ${note.title}`
       : recipe
