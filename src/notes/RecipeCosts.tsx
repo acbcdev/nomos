@@ -1,199 +1,184 @@
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
+import { formatMinorUnits } from "@/business/money";
+import { State } from "@/business/page";
 import { Input } from "@/components/ui/input";
-import {
-  formatMinorUnits,
-  parseMinorUnits,
-  currencyScale,
-  decimalSeparator,
-} from "@/business/money";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
-import {
-  displayIngredientCost,
-  estimateIngredientCosts,
-  estimateRecipeTotal,
-  type CostInput,
-  type CostIngredient,
-} from "./recipe-costs";
+import { unitLabel, type RecipeExtra } from "./notes-types";
+import type { computeRecipeCost } from "./use-recipe-costs";
 
-type Recipe = {
-  id: string;
-  version: number;
-  name: string;
-  yield_quantity: number | null;
-  yield_unit: string | null;
-  ingredients: CostIngredient[];
-};
-type Extra = { description: string; amount: string };
-const url = import.meta.env.VITE_SUPABASE_URL,
-  key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-export function RecipeCosts({
-  businessId,
+export function RecipeCostCell({
+  ingredientName,
+  unit,
+  manualValue,
+  source,
+  costMinor,
   currency,
   locale,
-  recipes,
-  canReadCosts,
+  onChangeManual,
 }: {
-  businessId: string;
+  ingredientName: string;
+  unit: string;
+  manualValue: string;
+  source: string | null;
+  costMinor: bigint | null;
   currency: string;
   locale: string;
-  recipes: Recipe[];
-  canReadCosts: boolean;
+  onChangeManual: (value: string) => void;
 }) {
-  const [inputs, setInputs] = useState<CostInput[]>([]),
-    [manual, setManual] = useState<Record<string, string>>({}),
-    [extras, setExtras] = useState<Record<string, Extra[]>>({}),
-    [error, setError] = useState("");
-  useEffect(() => {
-    if (!canReadCosts || !url || !key) return;
-    let active = true;
-    const client = createBackendClient(url, key);
-    void getSessionOrCreateAnonymous(client)
-      .then(() => client.rpc("list_business_recipe_cost_inputs", { p_business_id: businessId }))
-      .then((result) => {
-        if (!active) return;
-        if (result.error) setError(result.error.message);
-        else setInputs(result.data as CostInput[]);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "No se pudo cargar costos.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [businessId, canReadCosts]);
-  const separator = decimalSeparator(locale);
-  if (!canReadCosts)
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
     return (
-      <section className="business-card">
-        <h2>Costos estimados</h2>
-        <p>Hace falta el permiso «Consultar costos» para ver precios de compra y estimaciones.</p>
-      </section>
+      <input
+        autoFocus
+        className="h-9 w-28 min-w-0 rounded-md border border-input bg-card px-2.5 text-right text-[0.875rem] tabular-nums"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={`Precio por ${unitLabel(unit)} de ${ingredientName || "ingrediente"}`}
+        placeholder={`Precio / ${unitLabel(unit)}`}
+        value={manualValue}
+        onChange={(event) => onChangeManual(event.target.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            setEditing(false);
+          }
+        }}
+      />
     );
+  }
+
   return (
-    <section className="business-card">
-      <h2>Costos estimados</h2>
-      <p>
-        Son estimaciones de ingredientes y conceptos adicionales; no son costo real de lo vendido ni
-        ganancia.
+    <button
+      type="button"
+      className="grid min-h-9 w-28 shrink-0 content-center justify-items-end rounded-md px-1.5 text-right transition-colors hover:bg-muted/60"
+      onClick={() => setEditing(true)}
+    >
+      {costMinor !== null ? (
+        <>
+          <span className="text-[0.875rem] font-medium tabular-nums">
+            {formatMinorUnits(costMinor, currency, locale)}
+          </span>
+          {source && (
+            <small
+              title={source}
+              className="block max-w-full truncate text-[0.6875rem] text-muted-foreground"
+            >
+              {source}
+            </small>
+          )}
+        </>
+      ) : (
+        <State tone="warn" className="text-[0.8125rem] font-medium">
+          Poner precio
+        </State>
+      )}
+    </button>
+  );
+}
+
+export function RecipeCostExtras({
+  extras,
+  currency,
+  onChange,
+}: {
+  extras: RecipeExtra[];
+  currency: string;
+  onChange: (next: RecipeExtra[]) => void;
+}) {
+  function patch(id: string, next: Partial<RecipeExtra>) {
+    onChange(extras.map((item) => (item.id === id ? { ...item, ...next } : item)));
+  }
+
+  return (
+    <div className="mt-3 grid gap-2">
+      {extras.map((extra) => (
+        <div
+          key={extra.id}
+          className="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-center gap-2"
+        >
+          <Input
+            aria-label="Concepto del adicional"
+            placeholder="Adicional (empaque, gas…)"
+            className="h-9 min-h-9!"
+            value={extra.description}
+            onChange={(event) => patch(extra.id, { description: event.target.value })}
+          />
+          <Input
+            aria-label={`Importe del adicional (${currency})`}
+            inputMode="decimal"
+            placeholder="Importe"
+            className="h-9 min-h-9! tabular-nums"
+            value={extra.amount}
+            onChange={(event) => patch(extra.id, { amount: event.target.value })}
+          />
+          <button
+            type="button"
+            aria-label="Quitar adicional"
+            className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => onChange(extras.filter((item) => item.id !== extra.id))}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="inline-flex w-fit items-center gap-1.5 py-1 text-[0.8125rem] font-semibold text-muted-foreground underline decoration-border underline-offset-[3px] hover:text-foreground"
+        onClick={() =>
+          onChange([...extras, { id: crypto.randomUUID(), description: "", amount: "" }])
+        }
+      >
+        <Plus size={14} aria-hidden="true" /> Costo adicional
+      </button>
+    </div>
+  );
+}
+
+export function RecipeCostFooter({
+  cost,
+  hasYield,
+  currency,
+  locale,
+  costError,
+}: {
+  cost: ReturnType<typeof computeRecipeCost>;
+  hasYield: boolean;
+  currency: string;
+  locale: string;
+  costError?: string;
+}) {
+  return (
+    <div className="mt-3">
+      {costError && (
+        <p role="alert" className="mb-2 text-[0.8125rem] text-destructive">
+          {costError}
+        </p>
+      )}
+      {cost.total !== null ? (
+        <p className="flex items-baseline justify-between gap-3 border-t border-foreground pt-3">
+          Elaboración estimada:{" "}
+          <b className="font-serif text-[1.875rem] leading-none font-normal tracking-[-0.02em] tabular-nums">
+            {formatMinorUnits(cost.total, currency, locale)}
+          </b>
+        </p>
+      ) : (
+        <p className="flex items-baseline justify-between gap-3 border-t border-foreground pt-3">
+          <span className="text-[0.875rem] text-muted-foreground">Estimación incompleta</span>
+          <b className="font-serif text-[1.25rem] font-normal text-warn">
+            {cost.missing > 0 ? `Faltan ${cost.missing}` : "Revisar"}
+          </b>
+        </p>
+      )}
+      <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+        {cost.total === null && cost.missing > 0
+          ? "Toca «Poner precio» o vincula el ingrediente a Inventario. "
+          : ""}
+        Son estimaciones de ingredientes y adicionales; no son el costo real de lo vendido ni la
+        ganancia. Los precios manuales y adicionales no se guardan.
+        {!hasYield && " Sin rendimiento no se puede dividir por unidad."}
       </p>
-      {error && <p role="alert">{error}</p>}
-      {recipes.map((recipe) => {
-        const manualPrices = Object.fromEntries(
-          recipe.ingredients.map((_, index) => [index, manual[`${recipe.id}:${index}`] ?? ""]),
-        );
-        const estimates = estimateIngredientCosts(
-          recipe.ingredients,
-          inputs,
-          manualPrices,
-          currencyScale(currency, locale),
-          separator,
-        );
-        const recipeExtras = extras[recipe.id] ?? [];
-        const extraMinor = recipeExtras.map((extra) =>
-          extra.description.trim()
-            ? parseMinorUnits(extra.amount, currencyScale(currency, locale), separator)
-            : null,
-        );
-        const total = extraMinor.some((amount) => amount === null)
-          ? null
-          : estimateRecipeTotal(
-              estimates.map((line) => line.costMinor),
-              extraMinor as bigint[],
-            );
-        return (
-          <article className="member-card" key={recipe.id}>
-            <h3>
-              {recipe.name} · v{recipe.version}
-            </h3>
-            <p>
-              {recipe.yield_quantity
-                ? `Rendimiento: ${recipe.yield_quantity} ${recipe.yield_unit}`
-                : "Falta rendimiento; el costo total de la receta sí puede consultarse, pero no dividirse por unidad."}
-            </p>
-            {estimates.map((line, index) => (
-              <Field key={index}>
-                <FieldLabel htmlFor={`manual-price-${recipe.id}-${index}`}>
-                  {line.name}:{" "}
-                  {line.costMinor === null
-                    ? line.reason
-                    : `${formatMinorUnits(displayIngredientCost(line.costMinor), currency, locale)} · ${line.source}`}
-                </FieldLabel>
-                <Input
-                  id={`manual-price-${recipe.id}-${index}`}
-                  inputMode="decimal"
-                  placeholder={`Precio manual por ${recipe.ingredients[index]?.unit} (${currency}); opcional`}
-                  value={manual[`${recipe.id}:${index}`] ?? ""}
-                  onChange={(event) => {
-                    const key = `${recipe.id}:${index}`;
-                    setManual((current) => ({ ...current, [key]: event.target.value }));
-                  }}
-                />
-              </Field>
-            ))}
-            <h4>Adicionales estimados</h4>
-            <FieldGroup>
-              {recipeExtras.map((extra, index) => (
-                <div className="inline-form" key={index}>
-                  <Field>
-                    <FieldLabel htmlFor={`extra-label-${recipe.id}-${index}`}>Concepto</FieldLabel>
-                    <Input
-                      id={`extra-label-${recipe.id}-${index}`}
-                      value={extra.description}
-                      onChange={(event) =>
-                        setExtras((current) => ({
-                          ...current,
-                          [recipe.id]: recipeExtras.map((item, i) =>
-                            i === index ? { ...item, description: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor={`extra-amount-${recipe.id}-${index}`}>
-                      Importe ({currency})
-                    </FieldLabel>
-                    <Input
-                      id={`extra-amount-${recipe.id}-${index}`}
-                      inputMode="decimal"
-                      value={extra.amount}
-                      onChange={(event) =>
-                        setExtras((current) => ({
-                          ...current,
-                          [recipe.id]: recipeExtras.map((item, i) =>
-                            i === index ? { ...item, amount: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </Field>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setExtras((current) => ({
-                    ...current,
-                    [recipe.id]: [...recipeExtras, { description: "", amount: "" }],
-                  }))
-                }
-              >
-                Añadir costo adicional estimado
-              </Button>
-            </FieldGroup>
-            <strong>
-              {total === null
-                ? "Estimación incompleta"
-                : `Elaboración estimada: ${formatMinorUnits(total, currency, locale)}`}
-            </strong>
-          </article>
-        );
-      })}
-      {!recipes.length && <p>Guarda una receta para estimar sus costos.</p>}
-    </section>
+    </div>
   );
 }
