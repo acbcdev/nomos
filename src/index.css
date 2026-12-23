@@ -593,19 +593,19 @@ html[data-theme="dark"][data-palette="menta"] [data-sidebar] {
   color: inherit;
 }
 [data-slot="alert"][data-tone="warning"] {
-  background: #f1d49c;
-  color: var(--charcoal);
-  border-color: #9a792e;
+  background: color-mix(in oklab, var(--warn) 14%, var(--card));
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--warn) 42%, var(--border));
 }
 [data-slot="alert"][data-tone="success"] {
-  background: var(--mint);
-  color: var(--charcoal);
-  border-color: #7eac94;
+  background: color-mix(in oklab, var(--ok) 14%, var(--card));
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--ok) 40%, var(--border));
 }
 [data-slot="alert"][data-tone="error"] {
-  background: #f0b7ae;
-  color: var(--charcoal);
-  border-color: #b65749;
+  background: color-mix(in oklab, var(--destructive) 12%, var(--card));
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--destructive) 42%, var(--border));
 }
 [data-slot="field-error"] {
   font-size: 0.875rem;
