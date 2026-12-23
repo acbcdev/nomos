@@ -1,0 +1,336 @@
+/* Acceso. Scale: 4 8 12 16 24 32 48 64 96. */
+.a-door {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.a-title {
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.a-lede {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.a-lede b {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.a-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.a-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.a-help {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.a-tab {
+  font-variant-numeric: tabular-nums;
+}
+.a-error {
+  display: flex;
+  gap: 0.5rem;
+  line-height: 1.25rem;
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+.a-error svg {
+  color: var(--warn);
+  flex: none;
+  margin-top: 0.125rem;
+}
+.a-notice {
+  grid-area: auto; /* .n-state names an area on small screens */
+  color: var(--ink);
+}
+.a-input {
+  width: 100%;
+  height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid color-mix(in oklab, var(--muted) 80%, var(--bg));
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 1rem;
+}
+.a-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  border-radius: var(--radius);
+}
+.a-input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+/* Chrome paints autofilled and previewed fields blue; keep ours. */
+.a-input:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  transition: background-color 99999s step-end;
+}
+.a-door :is(.n-primary, .n-button) {
+  height: 3rem;
+  justify-content: center;
+  font-size: var(--t-md);
+}
+.a-wide {
+  width: 100%;
+  text-align: center;
+}
+.v button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.a-link {
+  min-height: 2.75rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
+  text-underline-offset: 0.25rem;
+  transition: color 150ms ease;
+}
+.a-link:active {
+  color: var(--ink);
+}
+.a-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Six cells under one real input */
+.a-digits {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.a-digits input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  opacity: 0;
+  font-size: 1rem;
+  cursor: text;
+}
+.a-digits input:disabled {
+  cursor: not-allowed;
+}
+.a-digits span {
+  display: grid;
+  place-items: center;
+  height: 3.5rem;
+  border: 1px solid color-mix(in oklab, var(--muted) 80%, var(--bg));
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.a-digits input:focus ~ span[data-next="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+.a-digits[data-error="true"] span {
+  border-color: var(--warn);
+}
+.a-digits[data-disabled="true"] span {
+  border-color: var(--line);
+  background: var(--wash);
+}
+/* Directo */
+.d-page {
+  min-height: 100dvh;
+  padding: 2rem 1.5rem 6rem;
+}
+.d-page > .s-wordmark {
+  text-align: center;
+}
+.d-page main {
+  width: min(24rem, 100%);
+  margin: clamp(2.5rem, 16vh, 9rem) auto 0;
+}
+.d-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.d-page main {
+  gap: 2rem;
+}
+.d-choices {
+  display: grid;
+  gap: 0.75rem;
+}
+.d-who {
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+.d-who b {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.d-who .a-link {
+  margin: -0.625rem 0 -0.625rem 0.5rem; /* 44px target without pushing the lines apart */
+}
+.d-reveal {
+  animation: d-in 220ms var(--ease-out);
+}
+@keyframes d-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+/* The row under a control: help or way out at rest, tinted in place on an error */
+.f-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  border-radius: var(--radius);
+}
+.f-row > :is(.a-link, span.a-help) {
+  flex: none;
+  margin-left: auto;
+}
+.f-row[data-error="true"] {
+  padding-inline: 0.75rem;
+  background: color-mix(in oklab, var(--warn) 14%, var(--bg));
+}
+.f-row[data-error="true"] .a-link {
+  color: var(--ink);
+}
+.d-group > div:has(> .f-row) + button {
+  margin-top: -0.75rem; /* the row already adds air */
+}
+
+/* Inside */
+.a-nav {
+  margin-top: 3rem;
+}
+.s-main h1:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .a-link:hover:not(:disabled) {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-reveal {
+    animation: none;
+  }
+}
+
+/* Harness only */
+.a-demo {
+  position: fixed;
+  right: 1rem;
+  top: 1rem;
+  z-index: 50;
+  display: flex;
+  gap: 1rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(10, 10, 10, 0.82);
+  color: rgba(255, 255, 255, 0.8);
+  font:
+    11px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}
+.a-demo label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.a-demo input {
+  margin: 0;
+}
+@media (max-width: 53.75rem) {
+  .a-demo {
+    position: static;
+    justify-content: center;
+    padding-bottom: 5.5rem;
+    border-radius: 0;
+  }
+}
+
+/* State chip: different axis, different look. */
+.proto-picker-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.1);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.22) inset;
+  color: #fbbf24;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.proto-picker-state-count {
+  color: rgba(251, 191, 36, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-picker-state-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.proto-picker-state-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(251, 191, 36, 0.55);
+  font: inherit;
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-state-step:hover {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.14);
+  }
+}
+
+.proto-picker-state-step:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.5);
+  outline-offset: 1px;
+}
