@@ -24,6 +24,8 @@ type LedgerEntry = {
   draft?: InventoryDraft;
 };
 
+const displayUnit = (unit: string) => (unit === "unit" ? "u" : unit);
+
 const entryNames: Record<string, string> = {
   purchase: "Compra",
   manual_entry: "Entrada manual",
@@ -95,8 +97,8 @@ function buildLedgerEntries({
         : "";
     const qtyText =
       draft.movementKind === "purchase"
-        ? `${draft.packageCount ?? 0} paq.${draft.packageContent ? ` · ${draft.packageContent} ${draft.packageUnit}` : ""}`
-        : `+ ${qtyFormat.format(draft.quantity ?? 0)} ${draft.unit ?? ""}`;
+        ? `${draft.packageCount ?? 0} paq.${draft.packageContent ? ` · ${draft.packageContent} ${displayUnit(draft.packageUnit ?? "")}` : ""}`
+        : `+ ${qtyFormat.format(draft.quantity ?? 0)} ${displayUnit(draft.unit ?? "")}`;
     rows.push({
       key: `draft-${draft.operationId}`,
       itemId: draft.itemId,
@@ -133,7 +135,7 @@ function buildLedgerEntries({
       signedQtyText:
         movement.quantity_base === null
           ? "Sin contenido"
-          : `+ ${qtyFormat.format(movement.quantity_base)} ${unit}`,
+          : `+ ${qtyFormat.format(movement.quantity_base)} ${displayUnit(unit)}`,
       timestampMs: date.getTime(),
       dayKey: dayKeyFor(date, dateOnly ? "UTC" : timeZone),
       dayLabel: dayLabelFor(date, locale, timeZone, dateOnly),
@@ -153,7 +155,7 @@ function buildLedgerEntries({
       unit,
       kindLabel,
       detail: [kindLabel, adjustment.reason].filter(Boolean).join(" · "),
-      signedQtyText: `${sign} ${qtyFormat.format(adjustment.quantity)} ${unit}`,
+      signedQtyText: `${sign} ${qtyFormat.format(adjustment.quantity)} ${displayUnit(unit)}`,
       timestampMs: date.getTime(),
       dayKey: dayKeyFor(date, timeZone),
       dayLabel: dayLabelFor(date, locale, timeZone),
@@ -210,7 +212,9 @@ export function ItemFicha({
             out ? "text-warn" : "text-foreground"
           }`}
         >
-          {out ? "Agotado" : `${qtyFormat.format(item.quantity_on_hand)} ${item.base_unit}`}
+          {out
+            ? "Agotado"
+            : `${qtyFormat.format(item.quantity_on_hand)} ${displayUnit(item.base_unit)}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

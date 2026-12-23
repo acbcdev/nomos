@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { ModuleAccessNotice } from "@/business/ModuleAccess";
 import { Lede, PageHead, Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/lib/utils";
@@ -246,54 +247,43 @@ function InventoryBody({
         </Button>
       </div>
     );
-  if (!data.session)
-    return (
-      <p className="rounded-lg border border-border bg-card p-5">
-        Inicia sesión en{" "}
-        <a href="/configuracion" className="font-semibold underline underline-offset-[3px]">
-          Configuración
-        </a>
-        .
-      </p>
-    );
+  if (!data.session) return <ModuleAccessNotice cause={{ kind: "no-session" }} />;
   if (data.offlineSnapshotMissing)
     return (
       <p className="rounded-lg border border-border bg-card p-5">
         No hay existencias guardadas en este dispositivo. Conéctate para consultar Inventario.
       </p>
     );
-  if (!business)
+  if (!business) return <ModuleAccessNotice cause={{ kind: "no-business" }} />;
+  if (!data.permissions?.["inventory.write"]) {
+    const operator = data.authorization?.authorizedUsers.find((u) => u.id === data.actor)?.email;
     return (
-      <p className="rounded-lg border border-border bg-card p-5">
-        No hay un negocio disponible. Revisa tu acceso en{" "}
-        <a href="/configuracion" className="font-semibold underline underline-offset-[3px]">
-          Configuración
-        </a>
-        .
-      </p>
+      <ModuleAccessNotice
+        cause={{
+          kind: "no-permission",
+          moduleName: "Inventario",
+          permissionLabel: "Operar Inventario",
+          operator,
+          device: data.authorization?.name,
+          canSwitchPerson: (data.authorization?.authorizedUsers.length ?? 0) > 1,
+        }}
+      />
     );
-  if (!data.permissions?.["inventory.write"])
-    return (
-      <p className="rounded-lg border border-border bg-card p-5">
-        No tienes permiso para consultar Inventario. Pide a la persona que administra el negocio que
-        revise tu acceso.
-      </p>
-    );
+  }
   if (!business.enabled_modules.includes("inventario"))
     return (
-      <>
-        <p className="rounded-lg border border-border bg-card p-5">
-          Inventario está desactivado. Su historial se conserva.
-        </p>
+      <ModuleAccessNotice cause={{ kind: "module-disabled", moduleName: "Inventario" }}>
         {client && (
-          <ReactivationCount
-            client={client}
-            business={business}
-            items={data.items}
-            feedback={feedback}
-          />
+          <div className="mt-6">
+            <ReactivationCount
+              client={client}
+              business={business}
+              items={data.items}
+              feedback={feedback}
+            />
+          </div>
         )}
-      </>
+      </ModuleAccessNotice>
     );
   return workspace;
 }
