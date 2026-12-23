@@ -88,7 +88,7 @@ export function CashKeypadDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm gap-4 p-5">
+      <DialogContent className="max-w-sm gap-4 p-5 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none">
         <DialogHeader className="text-left">
           <DialogTitle className="font-serif text-[1.375rem] font-normal">{title}</DialogTitle>
           <DialogDescription className="flex items-baseline justify-between gap-2 text-[0.8125rem]">
@@ -105,15 +105,22 @@ export function CashKeypadDialog({
           >
             {mode === "collect" ? "Efectivo recibido" : "Efectivo contado"}
           </label>
-          <input
-            id="cash-keypad-display"
-            className="w-full border-b border-border bg-transparent pb-1.5 text-[2.25rem] leading-none font-semibold tracking-[-0.02em] text-foreground tabular-nums outline-none focus:border-foreground"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={formatMinorUnits(ZERO, currency, locale)}
-            value={raw}
-            onChange={(event) => setRaw(event.target.value)}
-          />
+          <div className="border-b border-border pb-1.5 focus-within:border-foreground">
+            <input
+              id="cash-keypad-display"
+              className="w-full bg-transparent text-[2.5rem] leading-none font-semibold tracking-[-0.02em] text-foreground tabular-nums outline-none"
+              inputMode="none"
+              autoComplete="off"
+              placeholder={formatMinorUnits(ZERO, currency, locale)}
+              value={raw}
+              onChange={(event) => setRaw(event.target.value)}
+            />
+            {parsed !== null && (
+              <p className="mt-1 text-[0.75rem] text-muted-foreground tabular-nums">
+                {formatMinorUnits(parsed, currency, locale)}
+              </p>
+            )}
+          </div>
           {mode === "collect" ? (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Importes rápidos">
               {tenders.map((value) => {
