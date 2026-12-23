@@ -50,6 +50,14 @@ export function summarizeCash(summary: CashSummary, pendingCount = 0) {
   return { opening, expected, movedIn, movedOut, netSales, hasLost, unfinished, partial };
 }
 
+export type PendingCashMovement = {
+  id: string;
+  direction: "in" | "out";
+  amount_minor_units: string;
+  reason: string;
+  created_at: string;
+};
+
 export function CashOverview({
   summary,
   business,
@@ -75,6 +83,13 @@ export function CashOverview({
         ? "Total parcial"
         : "Todos sincronizados";
   const tone = hasLost || !online || partial ? "warn" : "ok";
+  const openedLabel = summary.register.opened_at
+    ? `Fondo inicial · ${new Intl.DateTimeFormat(business.locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: business.time_zone,
+      }).format(new Date(summary.register.opened_at))}`
+    : "Fondo inicial";
 
   return (
     <div className="grid gap-3">
@@ -92,7 +107,7 @@ export function CashOverview({
         </State>
       </div>
       <dl className="grid grid-cols-[1fr_auto] text-[0.8125rem]">
-        <dt className="border-t border-border py-2 text-muted-foreground">Fondo inicial</dt>
+        <dt className="border-t border-border py-2 text-muted-foreground">{openedLabel}</dt>
         <dd className="border-t border-border py-2 font-medium tabular-nums">
           {money(opening, business)}
         </dd>
@@ -115,18 +130,44 @@ export function CashOverview({
 
 export function CashMovementsList({
   movements,
+  pendingMovements = [],
   business,
   limit,
+  compact = false,
 }: {
   movements: CashSummary["movements"];
+  pendingMovements?: PendingCashMovement[];
   business: BusinessFormat;
   limit?: number;
+  compact?: boolean;
 }) {
   const [filter, setFilter] = useState<MovementFilter>("all");
   const [expanded, setExpanded] = useState(false);
-  const filtered = movements.filter(
-    (movement) => filter === "all" || movement.direction === filter,
-  );
+  const combined = [
+    ...pendingMovements.map((item) => ({
+      key: `pending:${item.id}`,
+      direction: item.direction,
+      amount_minor_units: item.amount_minor_units,
+      reason: item.reason,
+      at: item.created_at,
+      pending: true as const,
+      actor: null as string | null,
+      device_id: null as string | null,
+      permission: null as string | null,
+    })),
+    ...movements.map((movement, index) => ({
+      key: `${movement.created_at}-${index}`,
+      direction: movement.direction,
+      amount_minor_units: movement.amount_minor_units,
+      reason: movement.reason,
+      at: movement.recorded_at || movement.created_at,
+      pending: false as const,
+      actor: movement.actor,
+      device_id: movement.device_id,
+      permission: movement.permission,
+    })),
+  ];
+  const filtered = combined.filter((movement) => filter === "all" || movement.direction === filter);
   const visible = limit && !expanded ? filtered.slice(0, limit) : filtered;
   const timeFormat = new Intl.DateTimeFormat(business.locale, {
     hour: "2-digit",
@@ -161,23 +202,31 @@ export function CashMovementsList({
       </div>
       {visible.length > 0 ? (
         <ul>
-          {visible.map((movement, index) => {
+          {visible.map((movement) => {
             const amount = BigInt(movement.amount_minor_units);
             const signed = movement.direction === "in" ? amount : -amount;
             return (
               <li
-                key={`${movement.created_at}-${index}`}
+                key={movement.key}
                 className="flex items-baseline justify-between gap-3 border-t border-border py-2 text-[0.8125rem]"
               >
                 <span className="min-w-0 wrap-anywhere">
                   <span className="font-medium text-foreground">
                     {movement.direction === "in" ? "Entrada" : "Salida"} · {movement.reason}
                   </span>
-                  <small className="block text-[0.75rem] text-muted-foreground">
-                    {timeFormat.format(new Date(movement.recorded_at || movement.created_at))} ·{" "}
-                    {movement.actor} · {movement.device_id} ·{" "}
-                    {movement.permission === "cash.collect" ? "Cobrar caja" : movement.permission}
-                  </small>
+                  {movement.pending ? (
+                    <State tone="warn" className="mt-0.5 text-[0.75rem]">
+                      Sin sincronizar · {timeFormat.format(new Date(movement.at))}
+                    </State>
+                  ) : (
+                    <small className="block text-[0.75rem] text-muted-foreground">
+                      {timeFormat.format(new Date(movement.at))} · {movement.actor}
+                      {!compact && movement.device_id ? ` · ${movement.device_id}` : ""}
+                      {!compact && movement.permission
+                        ? ` · Permiso: ${movement.permission === "cash.collect" ? "Cobrar caja" : movement.permission}`
+                        : ""}
+                    </small>
+                  )}
                 </span>
                 <strong className="shrink-0 font-semibold whitespace-nowrap tabular-nums">
                   {signedMoney(signed, business)}
@@ -188,7 +237,7 @@ export function CashMovementsList({
         </ul>
       ) : (
         <p className="border-t border-border pt-2.5 text-[0.8125rem] text-muted-foreground">
-          {movements.length ? "Sin movimientos en este filtro." : "Aún no hay movimientos de caja."}
+          {combined.length ? "Sin movimientos en este filtro." : "Aún no hay movimientos de caja."}
         </p>
       )}
       {limit && filtered.length > limit && (
