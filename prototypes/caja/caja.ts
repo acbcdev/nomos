@@ -10,7 +10,7 @@ import type { Salon } from "../inicio/salon";
 export const scenarios = [
   ["active", "Turno en curso"],
   ["empty", "Caja por abrir"],
-  ["lost", "Celular perdido"],
+  ["lost", "Dispositivo perdido"],
 ] as const;
 export type Scenario = (typeof scenarios)[number][0];
 
@@ -51,8 +51,9 @@ export type Closed = {
   incomplete: boolean;
 };
 
-export const here = "Caja 1";
-export const deviceOptions = [here, "Salón"];
+// The people working this caja, named by person; `here` is the active session.
+export const here = "Camila Gómez";
+export const deviceOptions = [here, "Mateo Ruiz"];
 const actor = "Camila Gómez";
 
 function seed(scenario: Scenario): Register | null {
@@ -62,7 +63,7 @@ function seed(scenario: Scenario): Register | null {
     opening: 180000,
     devices: [
       { name: here, status: "active" },
-      { name: "Salón", status: scenario === "lost" ? "lost" : "finished" },
+      { name: "Mateo Ruiz", status: scenario === "lost" ? "lost" : "finished" },
     ],
     movements: [
       {
@@ -71,7 +72,7 @@ function seed(scenario: Scenario): Register | null {
         amount: 48000,
         reason: "Pago a Panadería Norte",
         actor: "Mateo Ruiz",
-        device: "Salón",
+        device: "Mateo Ruiz",
         time: "10:15",
       },
       {
@@ -101,6 +102,8 @@ export function useCaja(
   scenario: Scenario,
   online: boolean,
   role: Role,
+  // ponytail: lets the revision prototype hold the close on pending reviews; unused elsewhere.
+  extra: string[] = [],
 ) {
   const [register, setRegister] = useState(() => seed(scenario));
   const [closed, setClosed] = useState<Closed | null>(null);
@@ -126,6 +129,7 @@ export function useCaja(
   const blockers = [
     !online && "Sin conexión: el cierre necesita la red.",
     pending > 0 && `${pending} ${pending === 1 ? "movimiento" : "movimientos"} sin sincronizar.`,
+    ...extra,
   ].filter((b): b is string => !!b);
   const canClose = canOpen && !!register && blockers.length === 0;
 
@@ -165,7 +169,7 @@ export function useCaja(
         ? direction === "in"
           ? "Entrada registrada."
           : "Retiro registrado."
-        : "Guardado en este celular. Sincroniza al volver la red; hasta entonces no suma al total.",
+        : "Guardado sin conexión. Sincroniza al volver la red; hasta entonces no suma al total.",
     );
     return true;
   }

@@ -108,7 +108,9 @@ export function Strip({ g, online }: { g: Gastos; online: boolean }) {
           {!online && " · sin conexión"}
         </span>
       ) : (
-        <span className="n-state">Sin conexión. Los gastos nuevos se guardan en este celular.</span>
+        <span className="n-state">
+          Sin conexión. Los gastos nuevos quedan guardados hasta sincronizar.
+        </span>
       )}
       {pending.length > 0 && (
         <button
@@ -296,7 +298,7 @@ export function NewForm({
           </div>
           <p className="n-help" data-error={fileError ? "" : undefined}>
             {fileError ||
-              "JPG, PNG, WebP o PDF · máximo 5 MB. Queda en este celular hasta completar la carga."}
+              "JPG, PNG, WebP o PDF · máximo 5 MB. Queda guardado hasta completar la carga."}
           </p>
         </div>
         <div className="i-field">
@@ -327,11 +329,11 @@ export function NewForm({
       </div>
       {!online && (
         <p className="n-help">
-          Sin conexión: queda «Por sincronizar» en este celular y no cambia nada más hasta enviarlo.
+          Sin conexión: queda «Por sincronizar» y no cambia nada más hasta enviarlo.
         </p>
       )}
       <button className="n-primary g-submit" type="submit">
-        {online ? "Guardar gasto" : "Guardar en este celular"}
+        {online ? "Guardar gasto" : "Guardar sin conexión"}
       </button>
     </form>
   );
@@ -503,7 +505,7 @@ export function Detail({
             <>
               <span>{x.receipt}</span>{" "}
               {x.pending ? (
-                <span className="n-state">Guardado en este celular</span>
+                <span className="n-state">Guardado sin conexión</span>
               ) : (
                 <button
                   type="button"

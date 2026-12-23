@@ -107,7 +107,7 @@ export function EncargosPage({ frame }: { frame: Frame }) {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const offline = frame.offline ? " · guardado en este celular, se enviará al volver la red" : "";
+  const offline = frame.offline ? " · guardado sin conexión, se enviará al volver la red" : "";
   function save(data: Omit<Encargo, "code">) {
     const code = `E-0${17 + list.length + done.length}`;
     setList((all) => [...all, { ...data, code }].sort((a, b) => stamp(a).localeCompare(stamp(b))));

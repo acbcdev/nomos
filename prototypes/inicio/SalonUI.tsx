@@ -339,7 +339,7 @@ export function AlertList({ frame }: { frame: Frame }) {
           <p className="n-note-title" data-tone="warn">
             Sin conexión
           </p>
-          <p>Mostrando los últimos datos de este celular.</p>
+          <p>Mostrando los últimos datos guardados.</p>
         </li>
       )}
       <li>
@@ -359,7 +359,7 @@ export function AlertList({ frame }: { frame: Frame }) {
           <summary>
             <span className="n-note-title" data-tone="info">
               Dos pendientes de sincronizar
-              <small>Guardadas en este celular</small>
+              <small>Guardadas sin conexión</small>
             </span>
             <ChevronDown size={16} strokeWidth={1.6} aria-hidden="true" />
           </summary>

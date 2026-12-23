@@ -39,7 +39,7 @@ export function Status({ caja }: { caja: Caja }) {
   return (
     <p className="n-state" data-tone={partial ? "warn" : "ok"}>
       {hasLost
-        ? "Faltan datos del celular perdido"
+        ? "Faltan datos de un dispositivo perdido"
         : !online
           ? "Total parcial · sin conexión"
           : partial
@@ -79,16 +79,16 @@ export function Devices({ caja }: { caja: Caja }) {
   const label = {
     active: "En turno",
     finished: "Terminó su turno",
-    lost: "Reportado como perdido",
+    lost: "Perdió su dispositivo",
   } as const;
   const tone = { active: "ok", finished: undefined, lost: "warn" } as const;
   return (
-    <ul className="k-devices" aria-label="Celulares de esta caja">
+    <ul className="k-devices" aria-label="Personas en esta caja">
       {caja.devices.map(({ name, status }) => (
         <li key={name}>
           <span>
             {name}
-            {name === here && <small> · este celular</small>}
+            {name === here && <small> · esta sesión</small>}
           </span>
           <span className="n-state" data-tone={tone[status]}>
             {label[status]}
@@ -129,7 +129,7 @@ export function Movements({ caja, limit }: { caja: Caja; limit?: number }) {
               <span className="n-row-name">
                 {m.reason}
                 <small>
-                  {m.time} · {m.actor} · {m.device}
+                  {m.time} · {m.actor}
                 </small>
               </span>
               {m.pending ? (
@@ -202,7 +202,7 @@ export function MoveForm({ caja, onDone }: { caja: Caja; onDone: () => void }) {
       </div>
       {!caja.online && (
         <p className="n-help">
-          Sin conexión: se guarda en este celular y no suma al total hasta sincronizar.
+          Sin conexión: se guarda sin conexión y no suma al total hasta sincronizar.
         </p>
       )}
       <div className="k-actions">
@@ -233,7 +233,7 @@ export function OpenForm({ caja }: { caja: Caja }) {
     >
       <Amount id="open-fund" label="Fondo inicial" value={raw} onChange={setRaw} />
       <fieldset className="k-field">
-        <legend>Celulares en esta caja</legend>
+        <legend>Personas en esta caja</legend>
         {deviceOptions.map((name) => (
           <label key={name} className="k-check">
             <input
@@ -247,7 +247,7 @@ export function OpenForm({ caja }: { caja: Caja }) {
               }
             />
             {name}
-            {name === here && <small> · este celular</small>}
+            {name === here && <small> · esta sesión</small>}
           </label>
         ))}
       </fieldset>
@@ -336,7 +336,7 @@ function CloseSheet({ caja, onBack }: { caja: Caja; onBack: () => void }) {
         )}
         {caja.hasLost && (
           <div className="k-field">
-            <label htmlFor="close-reason">Motivo del cierre sin el celular perdido</label>
+            <label htmlFor="close-reason">Motivo del cierre con un dispositivo perdido</label>
             <input
               id="close-reason"
               autoComplete="off"

@@ -176,7 +176,7 @@ export function useGastos(online: boolean, role: Role) {
           ? input.cash
             ? "Gasto registrado y salida de caja guardada."
             : "Gasto registrado."
-          : "Gasto guardado en este celular. Pendiente de sincronizar.",
+          : "Gasto guardado sin conexión. Pendiente de sincronizar.",
       );
     },
     sync(ids: string[]) {

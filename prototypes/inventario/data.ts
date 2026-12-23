@@ -145,7 +145,7 @@ export function useStock(online: boolean) {
       setNotice(
         online
           ? "Entrada registrada. El saldo ya cambió."
-          : "Entrada guardada en este celular. El saldo cambia al sincronizar.",
+          : "Entrada guardada sin conexión. El saldo cambia al sincronizar.",
       );
     },
     sync(id: string, moveId: string) {

@@ -25,7 +25,7 @@ export const permsOf = (role: Role): Perms => ({
 export const need = {
   notes: "Esta persona no tiene permiso para operar Notas. Necesitas el permiso «Operar Notas».",
   costs: "Hace falta el permiso «Consultar costos» para ver precios de compra y estimaciones.",
-  offline: "Guardar necesita conexión. Notas no guarda borradores en este celular.",
+  offline: "Guardar necesita conexión; Notas no guarda borradores.",
 };
 export type VariantProps = { n: Notas; perms: Perms };
 

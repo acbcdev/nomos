@@ -162,10 +162,10 @@ export function EntryForm({
       <p className="n-help">
         {online
           ? "Con valor pagado queda como compra; sin él, como entrada manual."
-          : "Sin conexión: queda «Por sincronizar» en este celular y el saldo no cambia hasta enviarla."}
+          : "Sin conexión: queda «Por sincronizar» y el saldo no cambia hasta enviarla."}
       </p>
       <button className="n-primary" type="submit">
-        {online ? "Registrar entrada" : "Guardar en este celular"}
+        {online ? "Registrar entrada" : "Guardar sin conexión"}
       </button>
     </form>
   );
@@ -351,8 +351,8 @@ const admin = [
   ["Recetas", "3 productos con receta", "Qué ingredientes se descuentan al vender."],
   [
     "Cupos por dispositivo",
-    "2 celulares con cupo",
-    "Cuánto puede vender cada celular sin conexión.",
+    "2 dispositivos con cupo",
+    "Cuánto se puede vender en cada dispositivo sin conexión.",
   ],
   ["Vínculos con gastos", "2 compras vinculadas", "Compras de Inventario que ya tienen un gasto."],
 ] as const;

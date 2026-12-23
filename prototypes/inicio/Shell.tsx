@@ -39,7 +39,7 @@ function Status({ frame }: { frame: Frame }) {
         <span className="n-status-pending">· 2 pendientes</span>
       </button>
       <div id="n-status-detail" className="n-popover" popover="auto">
-        <p className="n-popover-title">Este celular · Caja 1</p>
+        <p className="n-popover-title">Camila Gómez · Caja 1</p>
         <p role="status">
           {frame.offline
             ? "Sin conexión. Las operaciones se guardan aquí y se enviarán al volver la red."
