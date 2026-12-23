@@ -36,8 +36,8 @@ export function Head({ children }: { children?: ReactNode }) {
         <p className="n-eyebrow">Configuración</p>
         <h1>Equipo</h1>
         <p className="n-lede">
-          Quién puede entrar y qué puede hacer. Invita por correo o celular; cada persona entra con
-          un código y su celular queda registrado en el primer ingreso.
+          Quién puede entrar y qué puede hacer. Invita por correo; cada persona entra con un código
+          y su dispositivo queda registrado en el primer ingreso.
         </p>
       </div>
       {children && <div className="i-head-actions">{children}</div>}
@@ -171,14 +171,16 @@ export function PermGroups({
 }
 
 export function InviteForm({ eq, onDone }: { eq: Equipo; onDone?: () => void }) {
+  const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [perms, setPerms] = useState<Perms>({});
   const [error, setError] = useState<string>();
   function submit(event: FormEvent) {
     event.preventDefault();
-    const failed = eq.invite(contact, perms);
+    const failed = eq.invite(name, contact, perms);
     setError(failed ?? undefined);
     if (failed) return;
+    setName("");
     setContact("");
     setPerms({});
     onDone?.();
@@ -187,15 +189,25 @@ export function InviteForm({ eq, onDone }: { eq: Equipo; onDone?: () => void }) 
   return (
     <form className="i-form e-invite" onSubmit={submit} noValidate>
       <label className="i-field">
+        <span className="i-label">Nombre</span>
+        <input
+          className="i-in"
+          autoComplete="off"
+          maxLength={80}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label className="i-field">
         <span className="i-label">
-          Correo o celular
+          Correo
           {error && <span data-error>{error}</span>}
         </span>
         <input
           className="i-in"
           inputMode="email"
           autoComplete="off"
-          placeholder="nombre@correo.co o 3xx xxx xxxx"
+          placeholder="nombre@correo.co"
           value={contact}
           aria-invalid={!!error}
           onChange={(e) => setContact(e.target.value)}
@@ -213,7 +225,7 @@ export function InviteForm({ eq, onDone }: { eq: Equipo; onDone?: () => void }) 
           : `${n} de 15 permisos.`}{" "}
         Recibirá un código para entrar; no necesita contraseña.
       </p>
-      <button className="n-primary" disabled={!contact.trim()}>
+      <button className="n-primary" disabled={!name.trim() || !contact.trim()}>
         Invitar
       </button>
     </form>
@@ -226,7 +238,7 @@ export function Devices({ eq }: { eq: Equipo }) {
   return (
     <section className="n-section e-devices" aria-labelledby="e-dev">
       <header className="n-section-head">
-        <h2 id="e-dev">Celulares</h2>
+        <h2 id="e-dev">Dispositivos</h2>
         <span className="n-count">{eq.devices.length}</span>
       </header>
       <p className="n-help">

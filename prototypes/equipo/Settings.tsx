@@ -22,7 +22,7 @@ const groups: readonly (readonly [string, readonly (readonly [SectionId, string]
     "Personas",
     [
       ["equipo", "Equipo"],
-      ["celulares", "Celulares"],
+      ["dispositivos", "Dispositivos"],
     ],
   ],
   ["Este navegador", [["apariencia", "Apariencia"]]],
@@ -36,7 +36,7 @@ function Appearance({ frame }: { frame: Frame }) {
       <header className="n-head">
         <h1>Apariencia</h1>
         <p className="n-lede">
-          Paleta de color. Claro u oscuro sigue al celular. Se guarda en este navegador.
+          Paleta de color. Claro u oscuro sigue al sistema. Se guarda en este navegador.
         </p>
       </header>
       <div className="e-swatches" role="radiogroup" aria-label="Paleta">
@@ -138,7 +138,7 @@ export function Settings({
             {section === "catalogo" && <Catalogo cat={cat} />}
             {section === "mesas" && <Mesas salon={salon} />}
             {section === "equipo" && <EquipoPage eq={eq} frame={frame} />}
-            {section === "celulares" && (
+            {section === "dispositivos" && (
               <div className="n-page">
                 <Devices eq={eq} />
               </div>

@@ -172,7 +172,7 @@ export function General({ biz, online }: { biz: BizState; online: boolean }) {
       </Group>
       <Group
         title="Sin conexión"
-        help="Cuánto puede trabajar un celular sin red antes de pedir sincronizar."
+        help="Cuánto se puede trabajar sin conexión antes de pedir sincronizar."
       >
         <div className="e-form e-two">
           <Field label="Margen (horas)">
@@ -409,7 +409,7 @@ function ProductEditor({
           type="checkbox"
           role="switch"
           checked={active}
-          onChange={(e) => select(e.target.checked)}
+          onChange={(e) => setActive(e.target.checked)}
         />
       </label>
       <div className="e-editor-actions">

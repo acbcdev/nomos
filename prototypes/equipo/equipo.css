@@ -78,6 +78,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.e-person .e-who {
+  grid-area: auto; /* .e-who names an area in the table dock */
+}
 .e-person .n-state {
   white-space: nowrap;
 }
@@ -457,7 +460,7 @@
 .e-body .e-groups {
   grid-template-columns: 1fr;
 }
-.e-body .e-person {
+.e-body .e-person:not(.e-compact) {
   grid-template-columns: 2.25rem minmax(0, 1fr) auto;
 }
 .e-body .e-person .e-sum {

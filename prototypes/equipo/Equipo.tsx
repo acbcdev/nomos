@@ -140,12 +140,12 @@ function PeoplePane({ eq }: { eq: Equipo }) {
                 ×
               </button>
             </header>
-            <h3 className="e-sub">Celulares</h3>
+            <h3 className="e-sub">Dispositivos</h3>
             {mine.length === 0 ? (
               <p className="n-help">
                 {p.pending
-                  ? "Su celular se registra cuando entre por primera vez."
-                  : "Sin celulares registrados."}
+                  ? "Su dispositivo se registra cuando entre por primera vez."
+                  : "Sin dispositivos registrados."}
               </p>
             ) : (
               <ul className="e-mini">
@@ -170,7 +170,7 @@ function PeoplePane({ eq }: { eq: Equipo }) {
             <header className="e-pane-head">
               <div>
                 <h2>Invitar persona</h2>
-                <p>Correo o celular, más lo que podrá hacer.</p>
+                <p>Nombre, correo y lo que podrá hacer.</p>
               </div>
             </header>
             <InviteForm eq={eq} />
@@ -348,8 +348,8 @@ export function EquipoPage({ eq }: PageProps) {
         <div>
           <h1>Equipo</h1>
           <p className="n-lede">
-            Quién puede entrar y qué puede hacer. Invita por correo o celular; entra con un código y
-            su celular queda registrado en el primer ingreso.
+            Quién puede entrar y qué puede hacer. Invita por correo; entra con un código y su
+            dispositivo queda registrado en el primer ingreso.
           </p>
         </div>
         <div className="n-filter e-tabs" role="group" aria-label="Vista">

@@ -5,8 +5,8 @@ import { permissions, type Permission } from "@/business/business-types";
 // UI-REDESIGN.md §8 (2026-12-14, NOT final):
 // - Real permission ids/labels from business-types.ts. Managing the team = «Gestionar equipo» (team.manage).
 // - At least one person must keep team.manage (production only guards the signed-in person; here: anyone).
-// - Direction: invite by email OR phone with permissions in one step; the invite stays «pendiente» until the
-//   person enters for the first time (code, no password) and that phone is registered then.
+// - Direction: invite by email (phone later) with permissions in one step; the invite stays «pendiente» until the
+//   person enters for the first time (code, no password) and that device is registered then.
 // - Changes need connection (RPCs); the page reads what was loaded.
 export type Role = "admin" | "unico" | "sin" | "catalogo";
 export const roles: readonly [Role, string][] = [
@@ -21,7 +21,6 @@ export type Person = {
   id: string;
   name: string | null; // null while pending: only the contact is known
   contact: string;
-  kind: "email" | "phone";
   me?: boolean;
   pending?: string; // «enviada hace 2 h»
   perms: Perms;
@@ -40,8 +39,8 @@ export const effect: Record<Permission, string> = {
   "business.configure": "Cambia nombre, módulos, moneda y reglas de cobro.",
   "team.manage": "Invita personas y cambia sus permisos.",
   "catalog.manage": "Crea y edita productos y precios.",
-  "devices.authorize": "Registra y renueva celulares.",
-  "devices.revoke": "Revoca celulares o los declara perdidos.",
+  "devices.authorize": "Registra y renueva dispositivos.",
+  "devices.revoke": "Revoca dispositivos o los declara perdidos.",
   "operations.review": "Resuelve cobros, horas y cierres por revisar.",
   "cash.open": "Abre y cierra la caja del turno.",
   "cash.collect": "Cobra en efectivo y registra movimientos de caja.",
@@ -111,17 +110,10 @@ const builtinPresets: Preset[] = [
 const presetByName = (name: string) => builtinPresets.find((p) => p.name === name)!.perms;
 export const count = (p: Perms) => Object.values(p).filter(Boolean).length;
 
-export function parseContact(raw: string): { kind: "email" | "phone"; value: string } | null {
-  const text = raw.trim();
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return { kind: "email", value: text.toLowerCase() };
-  let digits = text.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("57")) digits = digits.slice(2);
-  if (/^3\d{9}$/.test(digits))
-    return {
-      kind: "phone",
-      value: `+57 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`,
-    };
-  return null;
+// Email only for now: a phone needs a paid channel (SMS or WhatsApp) to deliver the code.
+export function parseEmail(raw: string): string | null {
+  const text = raw.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? text : null;
 }
 
 export const initials = (p: Person) =>
@@ -139,7 +131,6 @@ const seed = (role: Role): Person[] => [
     id: "camila",
     name: "Camila Gómez",
     contact: "camila@cafelaurel.co",
-    kind: "email",
     me: true,
     perms: presetByName("Administración"),
   },
@@ -147,7 +138,6 @@ const seed = (role: Role): Person[] => [
     id: "andres",
     name: "Andrés Rojas",
     contact: "andres.rojas@gmail.com",
-    kind: "email",
     perms: asPerms(
       role === "unico"
         ? ["catalog.manage", "operations.review", "inventory.write", "expenses.write", "costs.read"]
@@ -164,22 +154,19 @@ const seed = (role: Role): Person[] => [
   {
     id: "laura",
     name: "Laura Peña",
-    contact: "+57 311 456 7890",
-    kind: "phone",
+    contact: "laura.pena@gmail.com",
     perms: presetByName("Caja"),
   },
   {
     id: "mateo",
     name: "Mateo Silva",
     contact: "mateo.silva@outlook.com",
-    kind: "email",
     perms: presetByName("Servicio"),
   },
   {
     id: "pend",
-    name: null,
-    contact: "+57 320 998 1122",
-    kind: "phone",
+    name: "Sofía León",
+    contact: "sofia.leon@gmail.com",
     pending: "Enviada hace 2 h",
     perms: asPerms(["orders.write", "tables.write"]),
   },
@@ -195,7 +182,7 @@ const devices = (): Device[] => [
   },
   {
     id: "cam",
-    name: "Celular de Camila",
+    name: "Dispositivo de Camila",
     holders: ["camila"],
     shared: false,
     status: "ok",
@@ -203,7 +190,7 @@ const devices = (): Device[] => [
   },
   {
     id: "and",
-    name: "Celular de Andrés",
+    name: "Dispositivo de Andrés",
     holders: ["andres"],
     shared: false,
     status: "expired",
@@ -279,17 +266,19 @@ export function useEquipo(role: Role, online: boolean) {
       update(id, (x) => ({ ...x, perms }));
     },
     // returns the error to show in the form, or null when sent
-    invite(raw: string, perms: Perms): string | null {
+    invite(name: string, raw: string, perms: Perms): string | null {
       if (!online) return "Invitar necesita conexión.";
-      const c = parseContact(raw);
-      if (!c) return "Escribe un correo o un celular de 10 dígitos (3xx xxx xxxx).";
-      if (people.some((p) => p.contact === c.value)) return "Esa persona ya está en el equipo.";
+      const email = parseEmail(raw);
+      if (!email) return "Escribe un correo completo.";
+      if (people.some((p) => p.contact === email)) return "Esa persona ya está en el equipo.";
       const id = `n${++ids}`;
       setPeople((list) => [
         ...list,
-        { id, name: null, contact: c.value, kind: c.kind, pending: "Enviada ahora", perms },
+        { id, name: name.trim(), contact: email, pending: "Enviada ahora", perms },
       ]);
-      setNotice(`Invitación enviada a ${c.value}. Entra con un código; no necesita contraseña.`);
+      setNotice(
+        `Invitación enviada a ${name.trim()} (${email}). Entra con un código; no necesita contraseña.`,
+      );
       return null;
     },
     resend(id: string) {
@@ -328,7 +317,7 @@ export type SectionId =
   | "catalogo"
   | "mesas"
   | "equipo"
-  | "celulares"
+  | "dispositivos"
   | "apariencia";
 export const needs: Record<SectionId, Permission | null> = {
   general: "business.configure",
@@ -336,7 +325,7 @@ export const needs: Record<SectionId, Permission | null> = {
   catalogo: "catalog.manage",
   mesas: "business.configure",
   equipo: "team.manage",
-  celulares: "devices.authorize",
+  dispositivos: "devices.authorize",
   apariencia: null,
 };
 export const allowed = (role: Role, id: SectionId) =>
