@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { formatMinorUnits } from "@/business/money";
+import { State } from "@/business/page";
 import { salesStorage } from "./storage";
 import {
   unverifiedCorrectionFields,
@@ -302,14 +303,16 @@ export function TimeReviews({
 }) {
   const { client, business, working, perform, fail, confirm, refresh } = ctx;
   const [reviewTimes, setReviewTimes] = useState<Record<string, string>>({});
-  const [timeReviewReason, setTimeReviewReason] = useState("");
+  const [timeReviewReasons, setTimeReviewReasons] = useState<Record<string, string>>({});
 
   async function reviewOperationTime(operation: TimeReview, decision: "accepted" | "corrected") {
-    if (!timeReviewReason.trim()) {
+    const key = `${operation.source}:${operation.operation_id}`;
+    const reason = timeReviewReasons[key]?.trim();
+    if (!reason) {
       fail("Escribe el motivo de la revisión.");
       return;
     }
-    const localTime = reviewTimes[`${operation.source}:${operation.operation_id}`];
+    const localTime = reviewTimes[key];
     const correctedAt =
       decision === "corrected" && localTime ? new Date(localTime).toISOString() : null;
     if (decision === "corrected" && !correctedAt) {
@@ -324,11 +327,11 @@ export function TimeReviews({
         p_operation_id: operation.operation_id,
         p_decision: decision,
         p_corrected_at: correctedAt,
-        p_reason: timeReviewReason.trim(),
+        p_reason: reason,
       });
       if (error) fail(error.message);
       else {
-        setTimeReviewReason("");
+        setTimeReviewReasons((current) => ({ ...current, [key]: "" }));
         const [queue, history] = await Promise.all([
           client.rpc("list_business_time_review_queue", { p_business_id: business.id }),
           client.rpc("list_business_operation_time_review_history", { p_business_id: business.id }),
@@ -351,67 +354,68 @@ export function TimeReviews({
         diferencia superior a cinco minutos o una operación que cae en una jornada ya cerrada
         requiere revisión.
       </p>
-      {timeReviews.map((operation) => (
-        <article key={`${operation.source}:${operation.operation_id}`} className="member-card">
-          <strong>
-            {operation.source} · {operation.actor} · {operation.device_id}
-          </strong>
-          <p>
-            Operado {new Date(operation.recorded_at).toLocaleString(business?.locale)} · recibido{" "}
-            {new Date(operation.received_at).toLocaleString(business?.locale)} · jornada{" "}
-            {operation.operational_day}
-          </p>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`review-reason-${operation.operation_id}`}>Motivo</FieldLabel>
-              <Input
-                id={`review-reason-${operation.operation_id}`}
-                value={timeReviewReason}
-                onChange={(event) => setTimeReviewReason(event.target.value)}
-                maxLength={500}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`review-time-${operation.operation_id}`}>
-                Hora corregida
-              </FieldLabel>
-              <Input
-                id={`review-time-${operation.operation_id}`}
-                type="datetime-local"
-                value={reviewTimes[`${operation.source}:${operation.operation_id}`] ?? ""}
-                onChange={(event) => {
-                  const key = `${operation.source}:${operation.operation_id}`;
-                  setReviewTimes((current) => ({
-                    ...current,
-                    [key]: event.target.value,
-                  }));
-                }}
-              />
-            </Field>
-            <div className="sales-actions">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={working || !timeReviewReason.trim()}
-                onClick={() => void reviewOperationTime(operation, "accepted")}
-              >
-                Confirmar hora recibida
-              </Button>
-              <Button
-                type="button"
-                disabled={
-                  working ||
-                  !timeReviewReason.trim() ||
-                  !reviewTimes[`${operation.source}:${operation.operation_id}`]
-                }
-                onClick={() => void reviewOperationTime(operation, "corrected")}
-              >
-                Corregir hora
-              </Button>
-            </div>
-          </FieldGroup>
-        </article>
-      ))}
+      {timeReviews.map((operation) => {
+        const key = `${operation.source}:${operation.operation_id}`;
+        const reason = timeReviewReasons[key] ?? "";
+        return (
+          <article key={key} className="member-card">
+            <strong>
+              {operation.source} · {operation.actor} · {operation.device_id}
+            </strong>
+            <p>
+              Operado {new Date(operation.recorded_at).toLocaleString(business?.locale)} · recibido{" "}
+              {new Date(operation.received_at).toLocaleString(business?.locale)} · jornada{" "}
+              {operation.operational_day}
+            </p>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor={`review-reason-${operation.operation_id}`}>Motivo</FieldLabel>
+                <Input
+                  id={`review-reason-${operation.operation_id}`}
+                  value={reason}
+                  onChange={(event) =>
+                    setTimeReviewReasons((current) => ({ ...current, [key]: event.target.value }))
+                  }
+                  maxLength={500}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`review-time-${operation.operation_id}`}>
+                  Hora corregida
+                </FieldLabel>
+                <Input
+                  id={`review-time-${operation.operation_id}`}
+                  type="datetime-local"
+                  value={reviewTimes[key] ?? ""}
+                  onChange={(event) => {
+                    setReviewTimes((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }));
+                  }}
+                />
+              </Field>
+              <div className="sales-actions">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={working || !ctx.isOnline || !reason.trim()}
+                  onClick={() => void reviewOperationTime(operation, "accepted")}
+                >
+                  Confirmar hora recibida
+                </Button>
+                <Button
+                  type="button"
+                  disabled={working || !ctx.isOnline || !reason.trim() || !reviewTimes[key]}
+                  onClick={() => void reviewOperationTime(operation, "corrected")}
+                >
+                  Corregir hora
+                </Button>
+              </div>
+            </FieldGroup>
+          </article>
+        );
+      })}
       {timeReviewHistory.length > 0 && (
         <div className="sales-history">
           <p className="eyebrow">HISTORIAL DE REVISIÓN</p>
@@ -442,10 +446,11 @@ export function CashReviews({
 }) {
   const { client, business, localPerson, working, perform, fail, confirm, markReviewQueueChanged } =
     ctx;
-  const [cashReviewReason, setCashReviewReason] = useState("");
+  const [cashReviewReasons, setCashReviewReasons] = useState<Record<string, string>>({});
 
   async function resolveCashReview(review: PendingCashReview) {
-    if (!cashReviewReason.trim()) {
+    const reason = cashReviewReasons[review.register_id]?.trim();
+    if (!reason) {
       fail("Escribe el motivo para declarar irrecuperables las operaciones locales.");
       return;
     }
@@ -455,11 +460,11 @@ export function CashReviews({
         p_business_id: business.id,
         p_register_id: review.register_id,
         p_outcome: "irrecoverable",
-        p_reason: cashReviewReason.trim(),
+        p_reason: reason,
       });
       if (error) fail(error.message);
       else {
-        setCashReviewReason("");
+        setCashReviewReasons((current) => ({ ...current, [review.register_id]: "" }));
         markReviewQueueChanged();
         confirm(
           "El cierre quedó resuelto como irrecuperable con motivo e historial. No se reconstruyeron operaciones ausentes.",
@@ -474,46 +479,54 @@ export function CashReviews({
         Estas cajas admiten operaciones no verificadas de celulares perdidos y no se consideran
         completas.
       </p>
-      {pendingCashReviews.map((review) => (
-        <article key={review.register_id} className="member-card">
-          <strong>
-            Caja {review.register_id.slice(0, 8)} · cerrada{" "}
-            {new Date(review.closed_at).toLocaleString(business?.locale)}
-          </strong>
-          <p>
-            Celulares: {review.unresolved_device_ids.join(", ")} · diferencia registrada{" "}
-            {formatMinorUnits(
-              BigInt(review.difference_minor_units),
-              business!.currency,
-              business!.locale,
+      {pendingCashReviews.map((review) => {
+        const reason = cashReviewReasons[review.register_id] ?? "";
+        return (
+          <article key={review.register_id} className="member-card">
+            <strong>
+              Caja {review.register_id.slice(0, 8)} · cerrada{" "}
+              {new Date(review.closed_at).toLocaleString(business?.locale)}
+            </strong>
+            <p>
+              Celulares: {review.unresolved_device_ids.join(", ")} · diferencia registrada{" "}
+              {formatMinorUnits(
+                BigInt(review.difference_minor_units),
+                business!.currency,
+                business!.locale,
+              )}
+            </p>
+            <p>Motivo del cierre: {review.reason}</p>
+            {localPerson?.permissions["operations.review"] && (
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor={`cash-review-reason-${review.register_id}`}>
+                    Motivo de declarar irrecuperables las operaciones
+                  </FieldLabel>
+                  <Input
+                    id={`cash-review-reason-${review.register_id}`}
+                    value={reason}
+                    onChange={(event) =>
+                      setCashReviewReasons((current) => ({
+                        ...current,
+                        [review.register_id]: event.target.value,
+                      }))
+                    }
+                    maxLength={500}
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={working || !ctx.isOnline || !reason.trim()}
+                  onClick={() => void resolveCashReview(review)}
+                >
+                  Declarar operaciones irrecuperables
+                </Button>
+              </FieldGroup>
             )}
-          </p>
-          <p>Motivo del cierre: {review.reason}</p>
-          {localPerson?.permissions["operations.review"] && (
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor={`cash-review-reason-${review.register_id}`}>
-                  Motivo de declarar irrecuperables las operaciones
-                </FieldLabel>
-                <Input
-                  id={`cash-review-reason-${review.register_id}`}
-                  value={cashReviewReason}
-                  onChange={(event) => setCashReviewReason(event.target.value)}
-                  maxLength={500}
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={working || !cashReviewReason.trim()}
-                onClick={() => void resolveCashReview(review)}
-              >
-                Declarar operaciones irrecuperables
-              </Button>
-            </FieldGroup>
-          )}
-        </article>
-      ))}
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -553,14 +566,15 @@ export function RefundReviews({
   onReviewed: (queue: RefundReview[], history: RefundReviewHistory[]) => void;
 }) {
   const { client, business, localPerson, working, perform, fail, confirm, refresh } = ctx;
-  const [refundReviewReason, setRefundReviewReason] = useState("");
+  const [refundReviewReasons, setRefundReviewReasons] = useState<Record<string, string>>({});
 
   async function reviewRefundConflict(
     review: RefundReview,
     outcome: "duplicate" | "two_returns",
     duplicateOperationId: string | null,
   ) {
-    if (!refundReviewReason.trim()) {
+    const reason = refundReviewReasons[review.payment_id]?.trim();
+    if (!reason) {
       fail("Escribe el motivo de la revisión.");
       return;
     }
@@ -571,11 +585,11 @@ export function RefundReviews({
         p_payment_id: review.payment_id,
         p_outcome: outcome,
         p_duplicate_operation_id: duplicateOperationId,
-        p_reason: refundReviewReason.trim(),
+        p_reason: reason,
       });
       if (error) fail(error.message);
       else {
-        setRefundReviewReason("");
+        setRefundReviewReasons((current) => ({ ...current, [review.payment_id]: "" }));
         const [queue, history] = await Promise.all([
           client.rpc("list_business_refund_review_queue", { p_business_id: business.id }),
           client.rpc("list_business_refund_review_history", { p_business_id: business.id }),
@@ -604,64 +618,78 @@ export function RefundReviews({
           ? " Tu rol puede consultar, pero no conciliar efectivo."
           : ""}
       </p>
-      {refundReviews.map((review) => (
-        <article key={review.payment_id} className="member-card">
-          <strong>
-            {review.account_name} · cobro {review.payment_id.slice(0, 8)}
-          </strong>
-          {review.refunds.map((refund) => (
-            <p key={refund.operation_id}>
-              {formatMinorUnits(
-                BigInt(refund.amount_minor_units),
-                business.currency,
-                business.locale,
-              )}{" "}
-              · {refund.reason} · {refund.actor} · {refund.device_id} · Operado{" "}
-              {new Date(refund.recorded_at).toLocaleString(business.locale)} · recibido{" "}
-              {new Date(refund.received_at).toLocaleString(business.locale)}
-            </p>
-          ))}
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`refund-review-reason-${review.payment_id}`}>Motivo</FieldLabel>
-              <Input
-                id={`refund-review-reason-${review.payment_id}`}
-                value={refundReviewReason}
-                onChange={(event) => setRefundReviewReason(event.target.value)}
-                maxLength={500}
-              />
-            </Field>
-            <div className="sales-actions">
-              {review.refunds.map((refund) => (
+      {refundReviews.map((review) => {
+        const reason = refundReviewReasons[review.payment_id] ?? "";
+        return (
+          <article key={review.payment_id} className="member-card">
+            <strong>
+              {review.account_name} · cobro {review.payment_id.slice(0, 8)}
+            </strong>
+            {review.refunds.map((refund) => (
+              <p key={refund.operation_id}>
+                {formatMinorUnits(
+                  BigInt(refund.amount_minor_units),
+                  business.currency,
+                  business.locale,
+                )}{" "}
+                · {refund.reason} · {refund.actor} · {refund.device_id} · Operado{" "}
+                {new Date(refund.recorded_at).toLocaleString(business.locale)} · recibido{" "}
+                {new Date(refund.received_at).toLocaleString(business.locale)}
+              </p>
+            ))}
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor={`refund-review-reason-${review.payment_id}`}>
+                  Motivo
+                </FieldLabel>
+                <Input
+                  id={`refund-review-reason-${review.payment_id}`}
+                  value={reason}
+                  onChange={(event) =>
+                    setRefundReviewReasons((current) => ({
+                      ...current,
+                      [review.payment_id]: event.target.value,
+                    }))
+                  }
+                  maxLength={500}
+                />
+              </Field>
+              <div className="sales-actions">
+                {review.refunds.map((refund) => (
+                  <Button
+                    key={refund.operation_id}
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      working ||
+                      !ctx.isOnline ||
+                      !localPerson?.permissions["cash.collect"] ||
+                      !reason.trim()
+                    }
+                    onClick={() =>
+                      void reviewRefundConflict(review, "duplicate", refund.operation_id)
+                    }
+                  >
+                    Duplicado: excluir {refund.operation_id.slice(0, 8)}
+                  </Button>
+                ))}
                 <Button
-                  key={refund.operation_id}
                   type="button"
-                  variant="outline"
                   disabled={
                     working ||
+                    !ctx.isOnline ||
                     !localPerson?.permissions["cash.collect"] ||
-                    !refundReviewReason.trim()
+                    !reason.trim()
                   }
-                  onClick={() =>
-                    void reviewRefundConflict(review, "duplicate", refund.operation_id)
-                  }
+                  onClick={() => void reviewRefundConflict(review, "two_returns", null)}
                 >
-                  Duplicado: excluir {refund.operation_id.slice(0, 8)}
+                  Fueron dos devoluciones
                 </Button>
-              ))}
-              <Button
-                type="button"
-                disabled={
-                  working || !localPerson?.permissions["cash.collect"] || !refundReviewReason.trim()
-                }
-                onClick={() => void reviewRefundConflict(review, "two_returns", null)}
-              >
-                Fueron dos devoluciones
-              </Button>
-            </div>
-          </FieldGroup>
-        </article>
-      ))}
+              </div>
+            </FieldGroup>
+          </article>
+        );
+      })}
       {refundReviewHistory.length > 0 && (
         <div className="sales-history">
           <p className="eyebrow">HISTORIAL DE CONCILIACIÓN</p>
@@ -884,10 +912,15 @@ export function SalesReviews({
     refundReviewHistory,
   } = queues;
   const { show, visible } = reviewVisibility(queues, ctx.localPerson?.permissions);
-  if (!ctx.isOnline || !visible) return null;
+  if (!visible) return null;
   return (
     <section className="business-card">
       <h2>Por revisar</h2>
+      {!ctx.isOnline && (
+        <State tone="warn" className="mb-3">
+          Sin conexión: resolver casos necesita red. Esto es lo último que se cargó.
+        </State>
+      )}
       {show.unverified && (
         <UnverifiedReviews
           ctx={ctx}
