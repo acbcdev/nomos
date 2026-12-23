@@ -17,7 +17,7 @@ import {
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 
 // Shared: plan (Estado) left, ticket or direct composer fixed right, direct tickets under the plan.
-function PanelHome({
+export function PanelHome({
   frame,
   salon,
   idle,
