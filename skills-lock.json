@@ -8,9 +8,9 @@
       "sourceType": "github"
     },
     "autommit": {
-      "commit": "b4f3d8cc849162f7ffd7b97a17049720deabbef8",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
       "computedHash": "5cbc52e07d945955c7c3397e7f05b92f843a1a6da8bd8b8b35e8007fe8eebe59",
-      "skillPath": "skills/autommit/SKILL.md",
+      "skillPath": "skills/workflow/autommit/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
@@ -22,9 +22,9 @@
       "sourceType": "github"
     },
     "code-smells": {
-      "commit": "b4f3d8cc849162f7ffd7b97a17049720deabbef8",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
       "computedHash": "c11fa7670bfceb143c14baa7b53a0021f46ee6434d9a71f4c46e05f64e4363b2",
-      "skillPath": "skills/code-smells/SKILL.md",
+      "skillPath": "skills/code/code-smells/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
@@ -33,6 +33,13 @@
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
       "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "critique": {
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "7ea71ebefad89661d6216b35228ad07e745cf264ccc7f343694d383ae8bfab64",
+      "skillPath": "skills/code/critique/SKILL.md",
+      "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "diagnosing-bugs": {
@@ -57,9 +64,9 @@
       "sourceType": "github"
     },
     "git-cleanup": {
-      "commit": "b4f3d8cc849162f7ffd7b97a17049720deabbef8",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
       "computedHash": "4896fd4eae7bce7ae833ff1aad67ddfb58606b1273a910390d43b20729f7b7e0",
-      "skillPath": "skills/git-cleanup/SKILL.md",
+      "skillPath": "skills/workflow/git-cleanup/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
@@ -120,16 +127,16 @@
       "sourceType": "github"
     },
     "prototype": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "00fb13a91dbb746e2be91ae4dd67c4cc1f9907351f2d404a0cc6c849be1ebd95",
-      "skillPath": "skills/prototype/SKILL.md",
-      "source": "emilkowalski/skills",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "3bd05e5f5e651d80c65aa522bef8b3b8346904ccd8d52ad73d73556d46ab8d21",
+      "skillPath": "skills/ui/prototype/SKILL.md",
+      "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "readme-writer": {
-      "commit": "39a01611d6d0e0ea759fb1fd8d84fc61d2683651",
-      "computedHash": "065147014ffdd35f5639315897b68165153cceb92a2e53959e448cd2f72e5829",
-      "skillPath": "skills/readme-writer/SKILL.md",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "10b705e3d888a800f183222a6b5cb90a425c49e85dd2814ba4611edc9eb6cd32",
+      "skillPath": "skills/workflow/readme-writer/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
@@ -141,9 +148,9 @@
       "sourceType": "github"
     },
     "setup-feedback-loops": {
-      "commit": "39a01611d6d0e0ea759fb1fd8d84fc61d2683651",
-      "computedHash": "44fc685c7f472d763768ed8faa38f0e8e5bca00231cf6dc1f63c88d6804b4931",
-      "skillPath": "skills/setup-feedback-loops/SKILL.md",
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "c2d26199d04e941c7fa6993f062f0d13ff4f32ebb7cf0176198e47ea95476624",
+      "skillPath": "skills/workflow/setup-feedback-loops/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
@@ -159,6 +166,13 @@
       "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
       "skillPath": "skills/engineering/tdd/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "tla": {
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "ea2f71318aac9ce449268b3bf09d88e5bb30712c3010eca4b59a07433b161632",
+      "skillPath": "skills/code/tla/SKILL.md",
+      "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "to-questionnaire": {
@@ -187,6 +201,20 @@
       "computedHash": "4342a07c9ebe0696713ec93a883c46e56503a587a34d824fabab5ca61e3bdfbb",
       "skillPath": "skills/engineering/triage/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "599c8f5a64893274bc6a868620d61933475f485167f01085e70df3e8e11affcb",
+      "skillPath": "skills/ui/unslop/SKILL.md",
+      "source": "acbcdev/skills",
+      "sourceType": "github"
+    },
+    "unslop-anything": {
+      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "computedHash": "8ff67fa208b6680d19340a6fbee18682333c77cd705dfd5ec4ce98ae7b1f49c8",
+      "skillPath": "skills/ui/unslop-anything/SKILL.md",
+      "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "wayfinder": {
