@@ -2,13 +2,12 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Save } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { inventoryStorage } from "@/inventory/storage";
 import { currencyScale } from "./money";
+import { State } from "./page";
 import { palettes } from "./palettes";
 import type {
   BackendClient,
@@ -111,14 +110,19 @@ function ModuleChoices({
   return (
     <fieldset className="module-fieldset">
       <legend>Módulos del negocio</legend>
-      <div className="module-list">
+      <div className="divide-y divide-border border-y border-border">
         {modules.map((item) => {
+          const active = enabled.includes(item.id);
           const locked = item.id === "pedidos" && enabled.includes("mesas");
           return (
-            <label className="module-choice" key={item.id}>
+            <label
+              className="flex min-h-14 cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-muted/40"
+              key={item.id}
+            >
               <input
                 type="checkbox"
-                checked={enabled.includes(item.id)}
+                className="size-4.5 shrink-0 accent-(--accent-ink)"
+                checked={active}
                 disabled={working || locked}
                 onChange={(event) =>
                   onChange(
@@ -128,18 +132,18 @@ function ModuleChoices({
                   )
                 }
               />
-              <span>
-                <strong>{item.label}</strong>
-                <small>{item.detail}</small>
+              <span className="min-w-0 flex-1">
+                <strong className="block text-[0.9375rem] font-semibold">{item.label}</strong>
+                <small className="block text-[0.8125rem] text-muted-foreground">
+                  {item.detail}
+                </small>
               </span>
-              <Badge variant="outline">
-                {enabled.includes(item.id) ? "Activo" : "Desactivado"}
-              </Badge>
+              <State tone={active ? "ok" : "none"}>{active ? "Activo" : "Desactivado"}</State>
             </label>
           );
         })}
       </div>
-      <p className="small-note">
+      <p className="mt-3 text-[0.8125rem] text-muted-foreground">
         Habilitar un módulo no concede a nadie permiso para operar. Mesas requiere Pedidos; los
         otros módulos son independientes. La desactivación se bloquea hasta poder comprobar
         pendientes de todos los dispositivos preparados.
@@ -157,21 +161,61 @@ function AccentChoice({
 }) {
   return (
     <fieldset className="accent-fieldset">
-      <legend>Paleta</legend>
-      <ToggleGroup
+      <legend>Apariencia</legend>
+      <p className="mb-3 text-[0.8125rem] text-muted-foreground">
+        La paleta define el papel, la barra lateral y el acento del negocio. Claro u oscuro sigue al
+        dispositivo.
+      </p>
+      <div
+        role="group"
         aria-label="Paleta del negocio"
-        value={[accent]}
-        onValueChange={(values) => {
-          if (values[0]) onChange(values[0]);
-        }}
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4"
       >
-        {palettes.map(([id, name]) => (
-          <ToggleGroupItem key={id} value={id}>
-            <span className="accent-dot bg-seed" data-palette={id} aria-hidden="true" />
-            {name}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        {palettes.map(([id, name]) => {
+          const selected = accent === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChange(id)}
+              className={`group flex flex-col gap-2 rounded-lg border p-2 text-left transition-colors ${
+                selected
+                  ? "border-(--accent-ink) bg-primary/45 ring-1 ring-(--accent-ink)"
+                  : "border-border bg-card hover:bg-muted/50"
+              }`}
+            >
+              <span
+                data-palette={id}
+                aria-hidden="true"
+                className="grid h-12 w-full grid-cols-[1.5rem_minmax(0,1fr)] overflow-hidden rounded-[6px] border border-border bg-background"
+              >
+                <span data-sidebar className="flex flex-col gap-1 border-r border-border p-1.5">
+                  <span className="h-1 w-2.5 rounded-full bg-foreground/75" />
+                  <span className="h-1 w-3 rounded-full bg-(--nav-mark)" />
+                  <span className="h-1 w-2 rounded-full bg-muted-foreground/45" />
+                </span>
+                <span className="flex flex-col justify-between p-1.5">
+                  <span className="h-1.5 w-8 rounded-full bg-foreground/80" />
+                  <span className="flex items-center gap-1">
+                    <span className="h-3 flex-1 rounded-[3px] border border-border bg-card" />
+                    <span className="size-2.5 shrink-0 rounded-full bg-seed" />
+                  </span>
+                </span>
+              </span>
+              <span className="flex items-center justify-between gap-1.5 px-0.5 text-[0.8125rem] font-medium">
+                <span>{name}</span>
+                {selected && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-(--accent-ink)"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }
@@ -484,17 +528,35 @@ export function BusinessSettings({
           </AlertDescription>
         </Alert>
       )}
-      <div className="business-form-grid">
-        <IdentityFields business={business} />
-        <OperationRules rules={rules} onChange={setRules} />
-        <OfflineLimits business={business} />
+      <div className="space-y-7">
+        <div>
+          <p className="mb-3 text-[0.75rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            Identidad
+          </p>
+          <div className="business-form-grid">
+            <IdentityFields business={business} />
+          </div>
+        </div>
+        <div className="border-t border-border pt-6">
+          <p className="mb-3 text-[0.75rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            Cobros y operación
+          </p>
+          <div className="business-form-grid">
+            <OperationRules rules={rules} onChange={setRules} />
+            <OfflineLimits business={business} />
+          </div>
+        </div>
       </div>
-      <ModuleChoices
-        enabled={rules.enabled_modules}
-        working={feedback.working}
-        onChange={(enabled_modules) => setRules({ ...rules, enabled_modules })}
-      />
-      <AccentChoice accent={business.accent} onChange={onAccentChange} />
+      <div className="mt-7 border-t border-border pt-6">
+        <ModuleChoices
+          enabled={rules.enabled_modules}
+          working={feedback.working}
+          onChange={(enabled_modules) => setRules({ ...rules, enabled_modules })}
+        />
+      </div>
+      <div className="mt-7 border-t border-border pt-6">
+        <AccentChoice accent={business.accent} onChange={onAccentChange} />
+      </div>
     </form>
   );
 }
