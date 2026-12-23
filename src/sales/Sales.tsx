@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { BusinessFrame } from "@/business/BusinessFrame";
+import { ModuleAccessNotice } from "@/business/ModuleAccess";
 import { Lede, PageHead } from "@/business/page";
 import { SalesSections } from "./SalesSections";
 import { client, useSales } from "./use-sales";
@@ -67,6 +67,7 @@ export function Sales() {
       permissions={localPerson?.permissions}
       active={activeSalesLink}
       operator={localPerson?.email}
+      device={authorization?.name}
       pending={business && actorId ? { count: pendingSalesCount, scope: "ventas" } : undefined}
     >
       {content}
@@ -95,29 +96,31 @@ function SessionPrompt({
   hasBusiness: boolean;
   ready: boolean;
 }) {
-  return (
-    <>
-      {!hasBusiness && (
-        <section className="business-card">
-          <h2>Inicia sesión para vender</h2>
-          <Button
-            onClick={() => {
-              window.location.href = "/configuracion#dispositivos";
-            }}
-          >
-            Preparar o iniciar sesión local
-          </Button>
-        </section>
-      )}
-      {signedIn && hasBusiness && !ready && (
-        <Alert>
-          <AlertTitle>Celular sin sesión local</AlertTitle>
-          <AlertDescription>
-            Prepara este celular e inicia sesión con PIN antes de vender.{" "}
-            <a href="/configuracion#dispositivos">Ir a Configuración → Dispositivos</a>
-          </AlertDescription>
-        </Alert>
-      )}
-    </>
-  );
+  if (!hasBusiness) {
+    return (
+      <ModuleAccessNotice
+        cause={
+          signedIn
+            ? { kind: "no-business" }
+            : {
+                kind: "no-session",
+                detail:
+                  "Inicia sesión o entra con tu PIN local para abrir caja y registrar ventas.",
+              }
+        }
+      />
+    );
+  }
+  if (!ready) {
+    return (
+      <ModuleAccessNotice
+        cause={{
+          kind: "no-device",
+          detail:
+            "Prepara el turno e inicia sesión con PIN en Configuración → Dispositivos antes de vender.",
+        }}
+      />
+    );
+  }
+  return null;
 }
