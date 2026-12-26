@@ -2564,6 +2564,39 @@ test("an authenticated person creates and reads a synthetic operation for their 
         ).error,
         "duplicate table names are rejected",
       );
+      const layout = {
+        p_business_id: tableBusinessId,
+        p_table_id: table.data!.id,
+        p_kind: "redonda",
+        p_area: " Salón ",
+        p_col: 2,
+        p_row: 1,
+      };
+      const arranged = await person.rpc("set_business_table_layout", layout);
+      assert.equal(arranged.error, null);
+      assert.deepEqual(
+        [
+          arranged.data?.area,
+          arranged.data?.kind,
+          arranged.data?.grid_col,
+          arranged.data?.grid_row,
+        ],
+        ["Salón", "redonda", 2, 1],
+      );
+      const other = (
+        await person.rpc("list_business_tables", { p_business_id: tableBusinessId })
+      ).data!.find((entry) => entry.id !== table.data!.id)!;
+      assert.equal(
+        (await person.rpc("set_business_table_layout", { ...layout, p_table_id: other.id })).error
+          ?.code,
+        "23505",
+        "two tables cannot take the same cell",
+      );
+      assert.equal(
+        (await person.rpc("set_business_table_layout", { ...layout, p_row: null })).error?.code,
+        "23514",
+        "a cell needs area, column and row together",
+      );
       const register = await person.rpc("open_business_cash", {
         p_operation_id: randomUUID(),
         p_business_id: tableBusinessId,
@@ -2984,6 +3017,117 @@ test("an authenticated person creates and reads a synthetic operation for their 
         ).error,
         null,
       );
+      const actor = {
+        p_business_id: tableBusinessId,
+        p_device_id: deviceId,
+        p_actor_id: login.data!.user!.id,
+      };
+      const takeout = (name: string) =>
+        person.rpc("create_business_account", {
+          ...actor,
+          p_operation_id: randomUUID(),
+          p_name: name,
+          p_service_mode: "takeout",
+          p_table_id: table.data!.id,
+        });
+      const marta = await takeout("Marta");
+      const juan = await takeout("Juan");
+      const pair = await person.rpc("add_business_account_item", {
+        ...actor,
+        p_operation_id: randomUUID(),
+        p_account_id: marta.data!.id,
+        p_product_id: quantityProduct.data!,
+        p_quantity: 2,
+        p_amount: null,
+        p_delivered: false,
+      });
+      const step = { ...actor, p_item_id: pair.data!.id, p_quantity: 1 };
+      for (const movement of [
+        "mark_business_item_prepared",
+        "mark_business_item_prepared",
+        "mark_business_item_delivered",
+      ] as const)
+        assert.equal(
+          (await person.rpc(movement, { ...step, p_operation_id: randomUUID() })).error,
+          null,
+        );
+      assert.equal(
+        (
+          await person.rpc("move_business_account_item", {
+            ...actor,
+            p_operation_id: randomUUID(),
+            p_source_item_id: pair.data!.id,
+            p_destination_account_id: juan.data!.id,
+            p_quantity: 1,
+          })
+        ).error,
+        null,
+      );
+      const halves = await Promise.all(
+        [marta, juan].map(async (account) => {
+          const [line] = (
+            await person.rpc("list_business_account_items", { p_account_id: account.data!.id })
+          ).data!;
+          return [line.quantity, line.ready_quantity, line.delivered_quantity];
+        }),
+      );
+      assert.deepEqual(
+        halves.map(([quantity, ready, delivered]) => [quantity, ready! + delivered!]),
+        [
+          [1, 1],
+          [1, 1],
+        ],
+        "a split never leaves more served or ready units than the line has",
+      );
+      const rename = { ...actor, p_account_id: juan.data!.id, p_name: "  Juan y Sofía " };
+      assert.equal(
+        (await person.rpc("rename_business_account", rename)).data?.name,
+        "Juan y Sofía",
+      );
+      assert.ok(
+        (await person.rpc("rename_business_account", { ...rename, p_name: "   " })).error,
+        "an account keeps a name",
+      );
+      assert.ok(
+        (
+          await person.rpc("rename_business_account", {
+            ...rename,
+            p_account_id: destination.data!.id,
+          })
+        ).error,
+        "a paid account keeps the name printed on its receipt",
+      );
+      for (const account of [marta, juan]) {
+        const [line] = (
+          await person.rpc("list_business_account_items", { p_account_id: account.data!.id })
+        ).data!;
+        await person.rpc("mark_business_item_delivered", {
+          ...actor,
+          p_operation_id: randomUUID(),
+          p_item_id: line.id,
+        });
+        await person.rpc("mark_business_item_prepared", {
+          ...actor,
+          p_operation_id: randomUUID(),
+          p_item_id: line.id,
+        });
+        await person.rpc("mark_business_item_delivered", {
+          ...actor,
+          p_operation_id: randomUUID(),
+          p_item_id: line.id,
+        });
+        assert.equal(
+          (
+            await person.rpc("pay_business_account", {
+              ...actor,
+              p_operation_id: randomUUID(),
+              p_account_id: account.data!.id,
+              p_received: "333",
+            })
+          ).error,
+          null,
+        );
+      }
       assert.equal(
         (
           await person.rpc("release_business_table", {

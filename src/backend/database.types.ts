@@ -483,6 +483,10 @@ export type Database = {
           created_at: string;
           released_by: string | null;
           released_at: string | null;
+          area: string | null;
+          kind: string;
+          grid_col: number | null;
+          grid_row: number | null;
         };
         Insert: {
           id?: string;
@@ -493,6 +497,10 @@ export type Database = {
           created_at?: string;
           released_by?: string | null;
           released_at?: string | null;
+          area?: string | null;
+          kind?: string;
+          grid_col?: number | null;
+          grid_row?: number | null;
         };
         Update: {
           id?: string;
@@ -503,6 +511,10 @@ export type Database = {
           created_at?: string;
           released_by?: string | null;
           released_at?: string | null;
+          area?: string | null;
+          kind?: string;
+          grid_col?: number | null;
+          grid_row?: number | null;
         };
         Relationships: [];
       };
@@ -1970,6 +1982,27 @@ export type Database = {
       list_business_tables: {
         Args: { p_business_id: string };
         Returns: Database["public"]["Tables"]["business_tables"]["Row"][];
+      };
+      set_business_table_layout: {
+        Args: {
+          p_business_id: string;
+          p_table_id: string;
+          p_kind: string;
+          p_area?: string | null;
+          p_col?: number | null;
+          p_row?: number | null;
+        };
+        Returns: Database["public"]["Tables"]["business_tables"]["Row"];
+      };
+      rename_business_account: {
+        Args: {
+          p_business_id: string;
+          p_device_id: string;
+          p_actor_id: string;
+          p_account_id: string;
+          p_name: string;
+        };
+        Returns: Database["public"]["Tables"]["business_accounts"]["Row"];
       };
       release_business_table: {
         Args: { p_business_id: string; p_table_id: string };
