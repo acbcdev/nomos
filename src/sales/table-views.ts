@@ -27,6 +27,16 @@ export const tableAttention: Record<Attention, { label: string; priority: number
   available: { label: "Disponible", priority: 6 },
 };
 
+export const tableTones = {
+  deliver: "ok",
+  active: "ok",
+  pay: "warn",
+  release: "warn",
+  prepare: "info",
+  capture: "none",
+  available: "none",
+} as const satisfies Record<Attention, "ok" | "warn" | "info" | "none">;
+
 function accountAttention(
   account: Account,
   lines: Line[] | undefined,

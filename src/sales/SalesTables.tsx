@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { ChevronDown, Plus } from "lucide-react";
 import { Section, State } from "@/business/page";
-import { TableFloor, TableTile, type TableState } from "@/business/table-tile";
 import { Button } from "@/components/ui/button";
-import { tableAttention, type TableView } from "./table-views";
+import { SalesFloor } from "./SalesFloor";
+import { tableAttention, tableTones, type TableView } from "./table-views";
 
 const views = [
   { id: "plano", label: "Plano" },
@@ -13,21 +13,6 @@ const views = [
 ];
 
 type Attention = TableView["attention"];
-const tones = {
-  deliver: "ok",
-  active: "ok",
-  pay: "warn",
-  release: "warn",
-  prepare: "info",
-  capture: "none",
-  available: "none",
-} as const satisfies Record<Attention, "ok" | "warn" | "info" | "none">;
-
-function tableState(table: TableView): TableState {
-  if (table.status !== "occupied") return "free";
-  return table.attention === "pay" ? "bill" : "busy";
-}
-
 const field =
   "min-h-11 w-full max-w-72 rounded-lg border border-input bg-card px-3 text-[0.9375rem] text-foreground";
 const pane = "grid min-w-0 gap-4 outline-none focus-visible:outline-2 focus-visible:outline-ring";
@@ -44,6 +29,9 @@ type Props = {
   onOpenAccount: (tableId: string) => void;
   onSelectAccount: (accountId: string) => void;
   onReleaseTable: (table: TableView) => void;
+  /** Takes the place of the table details beside the floor, while accounts can be attended. */
+  renderPanel?: (table: TableView) => ReactNode;
+  onPickTable?: (table: TableView) => void;
 };
 
 export function SalesTables(props: Props) {
@@ -68,6 +56,12 @@ export function SalesTables(props: Props) {
     setCollapsedId("");
   }
 
+  function pickOnFloor(id: string) {
+    selectTable(id);
+    const table = tables.find((entry) => entry.id === id);
+    if (table) props.onPickTable?.(table);
+  }
+
   return (
     <div id="mesas">
       <Section
@@ -90,24 +84,14 @@ export function SalesTables(props: Props) {
           <Tabs.Panel value="plano" className={pane}>
             {selected ? (
               <>
-                <p className="text-[0.8125rem] text-muted-foreground">
-                  Selecciona una mesa en la cuadrícula para ver sus cuentas.
-                </p>
                 <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-                  <TableFloor label="Mesas del salón">
-                    {tables.map((table) => (
-                      <TableTile
-                        key={table.id}
-                        name={table.name}
-                        state={tableState(table)}
-                        status={tableAttention[table.attention].label}
-                        label={`${table.name}, ${tableAttention[table.attention].label.toLocaleLowerCase("es")}, ${table.accounts.length} ${table.accounts.length === 1 ? "cuenta" : "cuentas"}`}
-                        selected={table.id === selected.id}
-                        onClick={() => selectTable(table.id)}
-                      />
-                    ))}
-                  </TableFloor>
-                  <TableDetails table={selected} {...props} />
+                  <SalesFloor tables={tables} selectedId={selected.id} onSelect={pickOnFloor} />
+                  <TablePicker tables={tables} selectedId={selected.id} onSelect={pickOnFloor} />
+                  {props.renderPanel ? (
+                    props.renderPanel(selected)
+                  ) : (
+                    <TableDetails table={selected} {...props} />
+                  )}
                 </div>
               </>
             ) : (
@@ -206,6 +190,42 @@ export function SalesTables(props: Props) {
   );
 }
 
+/** On narrow screens the floor scrolls away, so tables can also be switched next to the panel. */
+function TablePicker({
+  tables,
+  selectedId,
+  onSelect,
+}: {
+  tables: TableView[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <ul
+      aria-label="Cambiar de mesa"
+      className="sticky top-[var(--frame-bar,4.25rem)] z-2 grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1 border-b border-border bg-background py-2 min-[900px]:hidden"
+    >
+      {tables
+        .toSorted((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }))
+        .map((table) => (
+          <li key={table.id}>
+            <button
+              type="button"
+              className="min-h-11 w-full rounded-lg bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] font-serif tabular-nums [--c:var(--foreground)] data-[state=occupied]:bg-[color-mix(in_oklab,var(--c)_25%,var(--card))] data-[tone=info]:[--c:var(--info)] data-[tone=ok]:[--c:var(--ok)] data-[tone=warn]:[--c:var(--warn)] aria-pressed:bg-(--c)! aria-pressed:text-background"
+              data-state={table.status === "occupied" ? "occupied" : "free"}
+              data-tone={tableTones[table.attention]}
+              aria-pressed={table.id === selectedId}
+              aria-label={`Cambiar a ${table.name}, ${tableAttention[table.attention].label.toLocaleLowerCase("es")}`}
+              onClick={() => onSelect(table.id)}
+            >
+              {table.name.match(/\S+$/)?.[0].slice(0, 4)}
+            </button>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
 function EmptyTables() {
   return (
     <p className="rounded-lg border border-dashed border-border p-3 text-muted-foreground">
@@ -215,7 +235,7 @@ function EmptyTables() {
 }
 
 function TableStatus({ attention }: { attention: Attention }) {
-  return <State tone={tones[attention]}>{tableAttention[attention].label}</State>;
+  return <State tone={tableTones[attention]}>{tableAttention[attention].label}</State>;
 }
 
 function TableDetails({

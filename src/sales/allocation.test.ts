@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { allocateTransfer } from "./allocation";
+import { allocateTransfer, splitService } from "./allocation";
+
+describe("splitService", () => {
+  it("never leaves a side with more served units than its quantity", () => {
+    for (let quantity = 2; quantity <= 8; quantity++)
+      for (let delivered = 0; delivered <= quantity; delivered++)
+        for (let ready = 0; ready <= quantity - delivered; ready++)
+          for (let moved = 1; moved < quantity; moved++) {
+            const split = splitService(quantity, ready, delivered, moved);
+            for (const [side, units] of [
+              [split.moved, moved],
+              [split.remaining, quantity - moved],
+            ] as const) {
+              expect(Math.min(side.ready, side.delivered)).toBeGreaterThanOrEqual(0);
+              expect(side.ready + side.delivered).toBeLessThanOrEqual(units);
+            }
+          }
+  });
+});
 
 describe("allocateTransfer", () => {
   it("preserves every minor unit when moving a quantity line in parts", () => {

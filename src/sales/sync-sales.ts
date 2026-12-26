@@ -41,7 +41,9 @@ export async function pushPendingSales({
         ? "item"
         : operation.kind === "prepared"
           ? "delivery"
-          : operation.kind;
+          : operation.kind === "rename"
+            ? "account"
+            : operation.kind;
     const reviewCheck = await client.rpc("submit_business_operation_for_review", {
       p_business_id: business.id,
       p_operation_id: operation.operationId,
@@ -242,6 +244,15 @@ export async function pushPendingSales({
           });
           if (error) failure = error;
         }
+      } else if (operation.kind === "rename") {
+        const { error } = await client.rpc("rename_business_account", {
+          p_business_id: business.id,
+          p_device_id: operation.deviceId,
+          p_actor_id: operation.actorId,
+          p_account_id: serverAccountId,
+          p_name: String(payload.name),
+        });
+        if (error) failure = error;
       } else if (operation.kind === "cancel") {
         const { error } = await client.rpc("cancel_empty_business_account", {
           p_operation_id: operation.operationId,

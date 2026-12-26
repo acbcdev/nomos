@@ -15,7 +15,7 @@ import { refreshDeviceAuthorization } from "@/devices/refresh-authorization";
 import { salesStorage } from "./storage";
 import { pushPendingSales } from "./sync-sales";
 import type { SaleTransfer, SalesCapacity, SalesOperation, SalesSnapshot } from "./storage";
-import { allocateTransfer } from "./allocation";
+import { allocateTransfer, applyTransfer, type TransferState } from "./allocation";
 import {
   ZERO,
   type Business,
@@ -51,6 +51,19 @@ import { useOnline } from "@/lib/use-online";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const client = url && key ? createBackendClient(url, key) : null;
+
+export type ItemDraft = {
+  product: Product;
+  quantity: string;
+  amount: string;
+  lineServiceStatus: "delivered" | "pending";
+  /** Kept by the caller so that retrying a line cannot add it twice. */
+  operationId?: string;
+};
+
+export type ServiceMove = { item: Line; movement: "prepared" | "delivered"; quantity: string };
+/** A whole line (quantity null) or some of its units. */
+export type TransferMove = { item: Line; quantity: number | null };
 
 /** Cash entry and payment timing frozen on the account, falling back to the business settings. */
 function accountRules(account: Account | undefined, business: Business | null) {
@@ -149,8 +162,8 @@ export function useSales() {
 
   async function saveSalesCache(update: Partial<SalesSnapshot>) {
     if (!business) return;
-    const current = salesCache ??
-      (await salesStorage.readSnapshot(business.id)) ?? {
+    const current = (await salesStorage.readSnapshot(business.id)) ??
+      salesCache ?? {
         businessId: business.id,
         cash,
         products,
@@ -687,6 +700,7 @@ export function useSales() {
 
   function selectSalesAccount(id: string) {
     setAccountId(id);
+    setItems(salesCache?.items[id] ?? []);
     setReceipt(null);
     setReceiptAccountId("");
   }
@@ -705,10 +719,13 @@ export function useSales() {
   async function createAccount({
     name,
     serviceMode,
+    tableId: requestedTableId,
   }: {
     name: string;
     serviceMode: "counter" | "takeout";
-  }) {
+    tableId?: string;
+  }): Promise<Account | undefined> {
+    let created: Account | undefined;
     if (!requirePedidosEnabled() || !client || !business || !actorId) return;
     const linkedFromId = linkedFrom.current;
     const inheritedTable = linkedFromId
@@ -716,7 +733,7 @@ export function useSales() {
           (account) => account.id === linkedFromId || account.serverId === linkedFromId,
         )?.table_id
       : null;
-    const tableId = selectedTableId || inheritedTable || null;
+    const tableId = requestedTableId || selectedTableId || inheritedTable || null;
     if (!isOnline) {
       if (!offlineAllowed() || !cash) {
         setError(
@@ -777,12 +794,13 @@ export function useSales() {
           );
         setSelectedTableId(tableId ?? "");
         setNotice("Cuenta guardada en este celular. Pendiente de sincronizar.");
+        created = account;
       });
       if (failure) {
         setError(errorOf(failure.cause));
       }
       setWorking(false);
-      return;
+      return created;
     }
     setWorking(true);
     const failure = await attempt(async () => {
@@ -818,7 +836,47 @@ export function useSales() {
           items: { ...(salesCache?.items ?? {}), [opened.id]: [] },
         });
         setNotice("Cuenta abierta.");
+        created = opened;
       }
+    });
+    if (failure) setError(errorOf(failure.cause));
+    setWorking(false);
+    return created;
+  }
+
+  async function renameAccount(id: string, name: string) {
+    if (!requirePedidosEnabled() || !client || !business || !actorId) return;
+    const account = accounts.find((entry) => entry.id === id);
+    const next = name.trim();
+    if (!account || !next || next === account.name) return;
+    if (!isOnline && !offlineAllowed()) {
+      setError("Este celular no tiene una sesión vigente para cambiar el nombre.");
+      return;
+    }
+    setWorking(true);
+    const failure = await attempt(async () => {
+      setError("");
+      if (isOnline) {
+        const { error: renameError } = await client.rpc("rename_business_account", {
+          p_business_id: business.id,
+          p_device_id: device,
+          p_actor_id: actorId,
+          p_account_id: account.serverId ?? account.id,
+          p_name: next,
+        });
+        if (renameError) throw renameError;
+      } else {
+        const operationId = await queueSalesOperation("rename", {
+          localAccountId: id,
+          name: next,
+        });
+        if (!operationId) throw new Error("No se pudo guardar el nombre en este celular.");
+      }
+      const nextAccounts = accounts.map((entry) =>
+        entry.id === id ? { ...entry, name: next } : entry,
+      );
+      setAccounts(nextAccounts);
+      await saveSalesCache({ accounts: nextAccounts });
     });
     if (failure) setError(errorOf(failure.cause));
     setWorking(false);
@@ -934,227 +992,291 @@ export function useSales() {
     return done;
   }
 
-  async function addItem({
-    product: selected,
-    quantity,
-    amount,
-    lineServiceStatus,
-  }: {
-    product: Product;
-    quantity: string;
-    amount: string;
-    lineServiceStatus: "delivered" | "pending";
-  }) {
-    let done = false;
+  /** Adds lines to the selected account. Returns how many were saved, in the given order. */
+  async function addItems(lines: ItemDraft[]) {
     if (
       !requirePedidosEnabled() ||
       !client ||
       !business ||
       !actorId ||
       !accountId ||
-      !selected ||
+      !lines.length ||
       selectedAccount?.status === "paid"
     )
-      return;
-    let productQuantity: number | null = null;
-    let amountMinor: string | null = null;
-    if (selected.sale_mode === "quantity") {
-      productQuantity = Number(quantity);
-      if (!Number.isSafeInteger(productQuantity) || productQuantity < 1) {
-        setError("Escribe una cantidad entera mayor que cero.");
-        return;
+      return 0;
+    const parsed: Array<ItemDraft & { units: number | null; minor: string | null }> = [];
+    for (const line of lines) {
+      let units: number | null = null;
+      let minor: string | null = null;
+      if (line.product.sale_mode === "quantity") {
+        units = Number(line.quantity);
+        if (!Number.isSafeInteger(units) || units < 1) {
+          setError("Escribe una cantidad entera mayor que cero.");
+          return 0;
+        }
+      } else {
+        const value = parseMinorUnits(
+          line.amount,
+          currencyScale(business.currency, business.locale),
+          decimalSeparator,
+        );
+        if (value === null || value <= ZERO) {
+          setError("Escribe un importe válido.");
+          return 0;
+        }
+        minor = value.toString();
       }
-    } else {
-      const value = parseMinorUnits(
-        amount,
-        currencyScale(business.currency, business.locale),
-        decimalSeparator,
-      );
-      if (value === null || value <= ZERO) {
-        setError("Escribe un importe válido.");
-        return;
+      if (paymentTiming === "before_service" && line.lineServiceStatus === "delivered") {
+        setError("En este flujo primero se cobra y después se entrega.");
+        return 0;
       }
-      amountMinor = value.toString();
+      parsed.push({ ...line, units, minor });
     }
-    if (paymentTiming === "before_service" && lineServiceStatus === "delivered") {
-      setError("En este flujo primero se cobra y después se entrega.");
-      return;
-    }
+    let saved = 0;
     if (!isOnline) {
       if (!offlineAllowed()) {
         setError("Este celular no tiene una sesión vigente con permiso para registrar productos.");
-        return;
+        return 0;
       }
       const tracking = selectedAccount?.service_tracking_at_open ?? true;
-      const delivered = tracking ? lineServiceStatus === "delivered" : true;
-      const capacity = salesCache?.capacities?.find((entry) => entry.product_id === selected.id);
-      if (
-        selected.sale_mode === "quantity" &&
-        business?.enabled_modules.includes("inventario") &&
-        salesCache?.capacities === undefined
-      ) {
-        setError(
-          "Sincroniza este celular para comprobar si el producto tiene control de existencias.",
-        );
-        return;
-      }
-      if (capacity && capacity.available_quantity < (productQuantity ?? 1)) {
-        setError(
-          `Este celular tiene ${capacity.available_quantity} unidades disponibles de ${selected.name}.`,
-        );
-        return;
+      // Every line is checked before any is queued, so a shortage saves nothing.
+      const wanted = new Map<string, number>();
+      for (const { product, units } of parsed) {
+        const capacity = salesCache?.capacities?.find((entry) => entry.product_id === product.id);
+        const total = (wanted.get(product.id) ?? 0) + (units ?? 1);
+        wanted.set(product.id, total);
+        if (
+          product.sale_mode === "quantity" &&
+          business.enabled_modules.includes("inventario") &&
+          salesCache?.capacities === undefined
+        ) {
+          setError(
+            "Sincroniza este celular para comprobar si el producto tiene control de existencias.",
+          );
+          return 0;
+        }
+        if (capacity && capacity.available_quantity < total) {
+          setError(
+            `Este celular tiene ${capacity.available_quantity} unidades disponibles de ${product.name}.`,
+          );
+          return 0;
+        }
       }
       setWorking(true);
       setError("");
       const failure = await attempt(async () => {
-        const operationId = await queueSalesOperation("item", {
-          localAccountId: accountId,
-          productId: selected.id,
-          quantity: productQuantity,
-          amount: amountMinor,
-          delivered,
-          recipeId: capacity?.recipe_id ?? null,
-          recipeVersion: capacity?.recipe_version ?? null,
-          recipeSnapshotKnown: true,
-        });
-        if (!operationId) throw new Error("No se pudo guardar el producto en este celular.");
-        const lineTotal =
-          selected.sale_mode === "amount"
-            ? BigInt(amountMinor!)
-            : BigInt(selected.price_minor_units) * BigInt(productQuantity!);
-        const units = productQuantity ?? 1;
-        const item: Line = {
-          id: operationId,
-          product_id: selected.id,
-          product_name: selected.name,
-          sale_mode: selected.sale_mode,
-          quantity: productQuantity,
-          line_total_minor_units: lineTotal.toString(),
-          service_status: delivered ? "delivered" : "pending",
-          ready_quantity: 0,
-          delivered_quantity: delivered ? units : 0,
-          created_device_id: capacity ? device : null,
-        };
-        const nextItems = [...items, item];
-        setItems(nextItems);
-        done = true;
-        const capacities = salesCache?.capacities?.map((entry) =>
-          entry.product_id === selected.id
-            ? {
-                ...entry,
-                available_quantity: entry.available_quantity - units,
-                reserved_quantity: entry.reserved_quantity + (delivered ? 0 : units),
-                quantity_on_hand:
-                  entry.quantity_on_hand - (entry.recipe_id ? units : delivered ? units : 0),
-              }
-            : entry,
+        let nextItems = items;
+        let capacities = salesCache?.capacities;
+        for (const { product, units, minor, lineServiceStatus } of parsed) {
+          const delivered = tracking ? lineServiceStatus === "delivered" : true;
+          const capacity = capacities?.find((entry) => entry.product_id === product.id);
+          const operationId = await queueSalesOperation("item", {
+            localAccountId: accountId,
+            productId: product.id,
+            quantity: units,
+            amount: minor,
+            delivered,
+            recipeId: capacity?.recipe_id ?? null,
+            recipeVersion: capacity?.recipe_version ?? null,
+            recipeSnapshotKnown: true,
+          });
+          if (!operationId) throw new Error("No se pudo guardar el producto en este celular.");
+          const lineTotal =
+            product.sale_mode === "amount"
+              ? BigInt(minor!)
+              : BigInt(product.price_minor_units) * BigInt(units!);
+          const count = units ?? 1;
+          const item: Line = {
+            id: operationId,
+            product_id: product.id,
+            product_name: product.name,
+            sale_mode: product.sale_mode,
+            quantity: units,
+            line_total_minor_units: lineTotal.toString(),
+            service_status: delivered ? "delivered" : "pending",
+            ready_quantity: 0,
+            delivered_quantity: delivered ? count : 0,
+            created_device_id: capacity ? device : null,
+          };
+          nextItems = [...nextItems, item];
+          capacities = capacities?.map((entry) =>
+            entry.product_id === product.id
+              ? {
+                  ...entry,
+                  available_quantity: entry.available_quantity - count,
+                  reserved_quantity: entry.reserved_quantity + (delivered ? 0 : count),
+                  quantity_on_hand:
+                    entry.quantity_on_hand - (entry.recipe_id ? count : delivered ? count : 0),
+                }
+              : entry,
+          );
+          setItems(nextItems);
+          const stored = await salesStorage.readSnapshot(business.id);
+          await saveSalesCache({
+            items: { ...(stored?.items ?? {}), [accountId]: nextItems },
+            ...(capacities ? { capacities } : {}),
+          });
+          saved += 1;
+        }
+        setNotice(
+          parsed.length === 1
+            ? "Producto guardado en este celular. Pendiente de sincronizar."
+            : "Productos guardados en este celular. Pendientes de sincronizar.",
         );
-        await saveSalesCache({
-          items: { ...(salesCache?.items ?? {}), [accountId]: nextItems },
-          ...(capacities ? { capacities } : {}),
-        });
-        setNotice("Producto guardado en este celular. Pendiente de sincronizar.");
       });
-      if (failure) {
-        setError(errorOf(failure.cause));
-      }
+      if (failure) setError(errorOf(failure.cause));
       setWorking(false);
-      return;
+      return saved;
     }
     setWorking(true);
     const failure = await attempt(async () => {
       setError("");
-      const { error: addError } = await client.rpc("add_business_account_item", {
-        p_operation_id: crypto.randomUUID(),
+      for (const { product, units, minor, lineServiceStatus, operationId } of parsed) {
+        const { error: addError } = await client.rpc("add_business_account_item", {
+          p_operation_id: operationId ?? crypto.randomUUID(),
+          p_business_id: business.id,
+          p_device_id: device,
+          p_actor_id: actorId,
+          p_account_id: accountId,
+          p_product_id: product.id,
+          p_quantity: units,
+          p_amount: minor,
+          p_delivered: lineServiceStatus === "delivered",
+        });
+        if (addError) {
+          setError(addError.message);
+          break;
+        }
+        saved += 1;
+      }
+      if (!saved) return;
+      const { data, error: itemsError } = await client.rpc("list_business_account_items", {
+        p_account_id: accountId,
+      });
+      if (itemsError) throw itemsError;
+      const serverItems = (data as Line[]).map((item) => ({ ...item, serverId: item.id }));
+      setItems(serverItems);
+      const capResult = await client.rpc("list_business_inventory_sales_capacity", {
         p_business_id: business.id,
         p_device_id: device,
         p_actor_id: actorId,
-        p_account_id: accountId,
-        p_product_id: selected.id,
-        p_quantity: productQuantity,
-        p_amount: amountMinor,
-        p_delivered: lineServiceStatus === "delivered",
       });
-      if (addError) setError(addError.message);
-      else {
-        const { data, error: itemsError } = await client.rpc("list_business_account_items", {
-          p_account_id: accountId,
-        });
-        if (itemsError) setError(itemsError.message);
-        else {
-          const serverItems = (data as Line[]).map((item) => ({ ...item, serverId: item.id }));
-          setItems(serverItems);
+      if (capResult.error) throw capResult.error;
+      const stored = await salesStorage.readSnapshot(business.id);
+      await saveSalesCache({
+        items: { ...(stored?.items ?? {}), [accountId]: serverItems },
+        capacities: capResult.data as SalesCapacity[],
+      });
+    });
+    if (failure) setError(errorOf(failure.cause));
+    setWorking(false);
+    return saved;
+  }
+
+  const addItem = async (line: ItemDraft) => (await addItems([line])) === 1;
+
+  /** Marks lines of the selected account prepared or delivered, one movement per line. */
+  async function markServiceMovements(moves: ServiceMove[]) {
+    if (
+      !requirePedidosEnabled() ||
+      !client ||
+      !business ||
+      !actorId ||
+      !selectedAccount ||
+      !moves.length
+    )
+      return;
+    const parsed: Array<ServiceMove & { units: number | null }> = [];
+    for (const move of moves) {
+      if (!selectedAccount.service_tracking_at_open && move.movement === "prepared") {
+        setError("Esta cuenta se registró sin seguimiento de preparación.");
+        return;
+      }
+      const units = move.item.sale_mode === "amount" ? null : Number(move.quantity);
+      if (move.item.sale_mode === "quantity" && (!Number.isSafeInteger(units) || units! < 1)) {
+        setError("Escribe una cantidad entera mayor que cero.");
+        return;
+      }
+      if (
+        move.movement === "delivered" &&
+        paymentTiming === "before_service" &&
+        selectedAccount.status !== "paid"
+      ) {
+        setError("Cobra la cuenta antes de entregar los productos.");
+        return;
+      }
+      parsed.push({ ...move, units });
+    }
+    setWorking(true);
+    setError("");
+    const failure = await attempt(async () => {
+      if (!isOnline && (!offlineAllowed() || !localPerson?.permissions["orders.write"]))
+        throw new Error(
+          "Este celular no tiene una sesión vigente para registrar movimientos de atención.",
+        );
+      let nextItems = items;
+      let capacities = salesCache?.capacities;
+      for (const { item, movement, units } of parsed) {
+        const count = units ?? 1;
+        if (!isOnline) {
+          const operationId = await queueSalesOperation(
+            movement === "prepared" ? "prepared" : "delivery",
+            { localAccountId: accountId, localItemId: item.id, quantity: units },
+          );
+          if (!operationId) throw new Error("No se pudo guardar el movimiento en este celular.");
+          nextItems = nextItems.map((line) => {
+            if (line.id !== item.id) return line;
+            if (movement === "prepared")
+              return { ...line, ready_quantity: (line.ready_quantity ?? 0) + count };
+            const delivered = (line.delivered_quantity ?? 0) + count;
+            return {
+              ...line,
+              // Without preparation tracking, units are delivered without ever being ready.
+              ready_quantity: Math.max(0, (line.ready_quantity ?? 0) - count),
+              delivered_quantity: delivered,
+              service_status: delivered >= (line.quantity ?? 1) ? "delivered" : "pending",
+            };
+          });
+          capacities = capacities?.map((entry) =>
+            entry.product_id === item.product_id &&
+            entry.reserved_quantity >= count &&
+            (movement === "delivered" || entry.recipe_id)
+              ? {
+                  ...entry,
+                  reserved_quantity: entry.reserved_quantity - count,
+                  quantity_on_hand: entry.recipe_id
+                    ? entry.quantity_on_hand
+                    : entry.quantity_on_hand - count,
+                }
+              : entry,
+          );
+        } else {
+          const rpc =
+            movement === "prepared"
+              ? "mark_business_item_prepared"
+              : "mark_business_item_delivered";
+          const { data, error: movementError } = await client.rpc(rpc, {
+            p_operation_id: crypto.randomUUID(),
+            p_business_id: business.id,
+            p_device_id: device,
+            p_actor_id: actorId,
+            p_item_id: item.serverId ?? item.id,
+            p_quantity: units,
+            p_recorded_at: new Date().toISOString(),
+          });
+          if (movementError) throw movementError;
+          nextItems = nextItems.map((line) =>
+            line.id === item.id ? ({ ...data, serverId: (data as Line).id } as Line) : line,
+          );
           const capResult = await client.rpc("list_business_inventory_sales_capacity", {
             p_business_id: business.id,
             p_device_id: device,
             p_actor_id: actorId,
           });
           if (capResult.error) throw capResult.error;
-          await saveSalesCache({
-            items: { ...(salesCache?.items ?? {}), [accountId]: serverItems },
-            capacities: capResult.data as SalesCapacity[],
-          });
+          capacities = capResult.data as SalesCapacity[];
         }
-        done = true;
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
-    return done;
-  }
-
-  async function markServiceMovement(
-    item: Line,
-    movement: "prepared" | "delivered",
-    quantity: string,
-  ) {
-    if (!requirePedidosEnabled() || !client || !business || !actorId || !selectedAccount) return;
-    if (!selectedAccount.service_tracking_at_open && movement === "prepared") {
-      setError("Esta cuenta se registró sin seguimiento de preparación.");
-      return;
-    }
-    const movementQuantity = item.sale_mode === "amount" ? null : Number(quantity);
-    if (
-      item.sale_mode === "quantity" &&
-      (!Number.isSafeInteger(movementQuantity) || movementQuantity! < 1)
-    ) {
-      setError("Escribe una cantidad entera mayor que cero.");
-      return;
-    }
-    if (
-      movement === "delivered" &&
-      paymentTiming === "before_service" &&
-      selectedAccount.status !== "paid"
-    ) {
-      setError("Cobra la cuenta antes de entregar los productos.");
-      return;
-    }
-    const units = movementQuantity ?? 1;
-    setWorking(true);
-    setError("");
-    const failure = await attempt(async () => {
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["orders.write"])
-          throw new Error(
-            "Este celular no tiene una sesión vigente para registrar movimientos de atención.",
-          );
-        const operationId = await queueSalesOperation(
-          movement === "prepared" ? "prepared" : "delivery",
-          { localAccountId: accountId, localItemId: item.id, quantity: movementQuantity },
-        );
-        if (!operationId) throw new Error("No se pudo guardar el movimiento en este celular.");
-        const nextItems = items.map((line) => {
-          if (line.id !== item.id) return line;
-          if (movement === "prepared")
-            return { ...line, ready_quantity: (line.ready_quantity ?? 0) + units };
-          const delivered = (line.delivered_quantity ?? 0) + units;
-          return {
-            ...line,
-            ready_quantity: (line.ready_quantity ?? 0) - units,
-            delivered_quantity: delivered,
-            service_status: delivered >= (line.quantity ?? 1) ? "delivered" : "pending",
-          };
-        });
+        // Saved after every movement, so a later failure keeps what already happened.
         const nextAccounts =
           selectedAccount.status === "paid" &&
           !nextItems.some((line) => line.service_status === "pending")
@@ -1162,63 +1284,17 @@ export function useSales() {
             : accounts;
         setItems(nextItems);
         setAccounts(nextAccounts);
-        const capacities = salesCache?.capacities?.map((entry) =>
-          entry.product_id === item.product_id &&
-          entry.reserved_quantity >= units &&
-          (movement === "delivered" || entry.recipe_id)
-            ? {
-                ...entry,
-                reserved_quantity: entry.reserved_quantity - units,
-                quantity_on_hand: entry.recipe_id
-                  ? entry.quantity_on_hand
-                  : entry.quantity_on_hand - units,
-              }
-            : entry,
-        );
+        const stored = await salesStorage.readSnapshot(business.id);
         await saveSalesCache({
           accounts: nextAccounts,
-          items: { ...(salesCache?.items ?? {}), [accountId]: nextItems },
+          items: { ...(stored?.items ?? {}), [accountId]: nextItems },
           ...(capacities ? { capacities } : {}),
         });
-        setNotice(
-          `${movement === "prepared" ? "Preparación" : "Entrega"} guardada en este celular. Pendiente de comunicar.`,
-        );
-      } else {
-        const operationId = crypto.randomUUID();
-        const rpc =
-          movement === "prepared" ? "mark_business_item_prepared" : "mark_business_item_delivered";
-        const { data, error: movementError } = await client.rpc(rpc, {
-          p_operation_id: operationId,
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_item_id: item.serverId ?? item.id,
-          p_quantity: movementQuantity,
-          p_recorded_at: new Date().toISOString(),
-        });
-        if (movementError) throw movementError;
-        const nextItems = items.map((line) =>
-          line.id === item.id ? ({ ...data, serverId: (data as Line).id } as Line) : line,
-        );
-        const nextAccounts =
-          selectedAccount.status === "paid" &&
-          !nextItems.some((line) => line.service_status === "pending")
-            ? accounts.filter((account) => account.id !== accountId)
-            : accounts;
-        setItems(nextItems);
-        setAccounts(nextAccounts);
-        const capResult = await client.rpc("list_business_inventory_sales_capacity", {
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-        });
-        if (capResult.error) throw capResult.error;
-        await saveSalesCache({
-          accounts: nextAccounts,
-          items: { ...(salesCache?.items ?? {}), [accountId]: nextItems },
-          capacities: capResult.data as SalesCapacity[],
-        });
       }
+      if (!isOnline)
+        setNotice(
+          `${parsed[0]!.movement === "prepared" ? "Preparación" : "Entrega"} guardada en este celular. Pendiente de comunicar.`,
+        );
     });
     if (failure) {
       setError(errorOf(failure.cause));
@@ -1226,157 +1302,144 @@ export function useSales() {
     setWorking(false);
   }
 
-  async function moveItem(item: Line, destinationId: string, quantity: string) {
-    let done = false;
+  const markServiceMovement = (item: Line, movement: ServiceMove["movement"], quantity: string) =>
+    markServiceMovements([{ item, movement, quantity }]);
+
+  /**
+   * Moves lines, whole or by units, from the selected account to another account of its table.
+   * The destination is passed as an object so that an account opened a moment ago works too.
+   */
+  async function moveItems(moves: TransferMove[], destination: Account) {
     if (
       !requirePedidosEnabled() ||
       !client ||
       !business ||
       !actorId ||
       !selectedAccount ||
-      selectedAccount.status === "paid"
+      selectedAccount.status === "paid" ||
+      !moves.length
     )
-      return;
-    const destination = accounts.find(
-      (account) => account.id === destinationId || account.serverId === destinationId,
-    );
+      return false;
     if (
-      !destination ||
       destination.id === selectedAccount.id ||
       destination.status === "paid" ||
       destination.table_id !== selectedAccount.table_id ||
       !selectedAccount.table_id
     ) {
       setError("Elige otra cuenta abierta de la misma mesa.");
+      return false;
+    }
+    let parsed: Array<TransferMove & { allocation: ReturnType<typeof allocateTransfer> }> = [];
+    const allocationFailure = await attempt(async () => {
+      parsed = moves.map((move) => ({
+        ...move,
+        allocation: allocateTransfer(
+          move.item.sale_mode,
+          move.item.quantity,
+          BigInt(move.item.line_total_minor_units),
+          move.quantity,
+        ),
+      }));
+    });
+    if (allocationFailure) {
+      setError(errorOf(allocationFailure.cause));
+      return false;
+    }
+    if (!isOnline && !offlineAllowed()) {
+      setError("Este celular no tiene una sesión vigente para separar productos.");
+      return false;
+    }
+    let done = false;
+    setWorking(true);
+    // Opening the destination a moment ago selected it; the move belongs to the source account.
+    setAccountId(selectedAccount.id);
+    const failure = await attempt(async () => {
+      setError("");
+      if (isOnline) {
+        const destinationServerId = destination.serverId ?? destination.id;
+        let moveError = "";
+        for (const { item, quantity } of parsed) {
+          const { error: rpcError } = await client.rpc("move_business_account_item", {
+            p_operation_id: crypto.randomUUID(),
+            p_business_id: business.id,
+            p_device_id: device,
+            p_actor_id: actorId,
+            p_source_item_id: item.serverId ?? item.id,
+            p_destination_account_id: destinationServerId,
+            p_quantity: quantity,
+          });
+          if (rpcError) {
+            moveError = rpcError.message;
+            break;
+          }
+        }
+        await reload(business.id, device, actorId);
+        const stored = await salesStorage.readSnapshot(business.id);
+        setItems(stored?.items[selectedAccount.id] ?? []);
+        if (moveError) throw new Error(moveError);
+      } else {
+        const stored = await salesStorage.readSnapshot(business.id);
+        let local: TransferState = {
+          remaining: items,
+          received: stored?.items[destination.id] ?? [],
+          transfers: stored?.transfers ?? [],
+        };
+        for (const move of parsed) {
+          const operationId = await queueSalesOperation("move_item", {
+            localAccountId: selectedAccount.id,
+            sourceLocalAccountId: selectedAccount.id,
+            destinationLocalAccountId: destination.id,
+            localItemId: move.item.id,
+            quantity: move.quantity,
+          });
+          if (!operationId) throw new Error("No se pudo guardar el traslado en este celular.");
+          local = applyTransfer(local, move, selectedAccount, destination, operationId);
+          setItems(local.remaining);
+          const latest = await salesStorage.readSnapshot(business.id);
+          await saveSalesCache({
+            items: {
+              ...latest?.items,
+              [selectedAccount.id]: local.remaining,
+              [destination.id]: local.received,
+            },
+            transfers: local.transfers,
+          });
+        }
+      }
+      const amount = parsed.reduce((sum, move) => sum + move.allocation.movedAmount, ZERO);
+      setNotice(
+        `${formatMinorUnits(amount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}.`,
+      );
+      done = true;
+    });
+    if (failure) setError(errorOf(failure.cause));
+    setWorking(false);
+    return done;
+  }
+
+  async function moveItem(item: Line, destinationId: string, quantity: string) {
+    const destination = accounts.find(
+      (account) => account.id === destinationId || account.serverId === destinationId,
+    );
+    if (!destination) {
+      setError("Elige otra cuenta abierta de la misma mesa.");
       return;
     }
-    let quantityToMove: number | null = null;
+    let units: number | null = null;
     if (item.sale_mode === "quantity") {
-      quantityToMove = Number(quantity);
-      if (!Number.isSafeInteger(quantityToMove) || quantityToMove < 1) {
+      units = Number(quantity);
+      if (!Number.isSafeInteger(units) || units < 1) {
         setError("Indica una cantidad entera mayor que cero.");
         return;
       }
     }
-    let allocation!: ReturnType<typeof allocateTransfer>;
-    const allocationFailure = await attempt(async () => {
-      allocation = allocateTransfer(
-        item.sale_mode,
-        item.quantity,
-        BigInt(item.line_total_minor_units),
-        quantityToMove,
-      );
-    });
-    if (allocationFailure) {
-      setError(errorOf(allocationFailure.cause));
-      return;
+    const done = await moveItems([{ item, quantity: units }], destination);
+    if (done) selectSalesAccount(destination.id);
+    // The lines of the destination are read after the move, not from this render.
+    if (done && business) {
+      const stored = await salesStorage.readSnapshot(business.id);
+      setItems(stored?.items[destination.id] ?? []);
     }
-    setWorking(true);
-    const failure = await attempt(async () => {
-      setError("");
-      const operationId = crypto.randomUUID();
-      const movedItem: Line = {
-        ...item,
-        id: item.quantity === quantityToMove || item.sale_mode === "amount" ? item.id : operationId,
-        quantity: allocation.remainingQuantity === 0 ? item.quantity : quantityToMove,
-        line_total_minor_units: allocation.movedAmount.toString(),
-        serverId:
-          item.quantity === quantityToMove || item.sale_mode === "amount"
-            ? item.serverId
-            : undefined,
-      };
-      const remainingItems =
-        allocation.remainingQuantity === 0
-          ? items.filter((line) => line.id !== item.id)
-          : items.map((line) =>
-              line.id === item.id
-                ? {
-                    ...line,
-                    quantity: allocation.remainingQuantity,
-                    line_total_minor_units: allocation.remainingAmount.toString(),
-                  }
-                : line,
-            );
-      const destinationItems = [...(salesCache?.items[destination.id] ?? []), movedItem];
-      if (!isOnline) {
-        if (!offlineAllowed()) {
-          setError("Este celular no tiene una sesión vigente para separar productos.");
-          return;
-        }
-        const queued = await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "move_item",
-          payload: {
-            localAccountId: selectedAccount.id,
-            sourceLocalAccountId: selectedAccount.id,
-            destinationLocalAccountId: destination.id,
-            localItemId: item.id,
-            quantity: quantityToMove,
-          },
-          createdAt: new Date().toISOString(),
-          status: "pending",
-        });
-        void queued;
-        const nextItems = {
-          ...(salesCache?.items ?? {}),
-          [selectedAccount.id]: remainingItems,
-          [destination.id]: destinationItems,
-        };
-        const transfer: SaleTransfer = {
-          operation_id: operationId,
-          source_account_id: selectedAccount.id,
-          source_account_name: selectedAccount.name,
-          destination_account_id: destination.id,
-          destination_account_name: destination.name,
-          source_item_id: item.id,
-          destination_item_id: movedItem.id,
-          quantity: quantityToMove,
-          amount_minor_units: allocation.movedAmount.toString(),
-          created_at: new Date().toISOString(),
-          status: "pending",
-        };
-        const nextTransfers = [transfer, ...(salesCache?.transfers ?? [])];
-        setItems(remainingItems);
-        setAccountId(destination.id);
-        setItems(destinationItems);
-        setPendingSalesCount((count) => count + 1);
-        await saveSalesCache({ items: nextItems, transfers: nextTransfers });
-        setNotice(
-          `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}. Ambos saldos se conservaron.`,
-        );
-        done = true;
-        return;
-      }
-      const sourceServerItemId = item.serverId ?? (isOnline ? item.id : "");
-      const destinationServerAccountId = destination.serverId ?? (isOnline ? destination.id : "");
-      if (!sourceServerItemId || !destinationServerAccountId) {
-        setError("Sincroniza la cuenta y el producto antes de trasladarlos.");
-        return;
-      }
-      const { error: moveError } = await client.rpc("move_business_account_item", {
-        p_operation_id: operationId,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_source_item_id: sourceServerItemId,
-        p_destination_account_id: destinationServerAccountId,
-        p_quantity: quantityToMove,
-      });
-      if (moveError) setError(moveError.message);
-      else {
-        await reload(business.id, device, actorId);
-        setAccountId(destination.id);
-        setNotice(
-          `${formatMinorUnits(allocation.movedAmount, business.currency, business.locale)} trasladados de ${selectedAccount.name} a ${destination.name}.`,
-        );
-      }
-    });
-    if (failure) setError(errorOf(failure.cause));
-    setWorking(false);
     return done;
   }
 
@@ -1634,6 +1697,7 @@ export function useSales() {
     activeSalesLink,
     actorId,
     addItem,
+    addItems,
     attendTableAccount,
     authorization,
     business,
@@ -1654,7 +1718,9 @@ export function useSales() {
     loadReceipt,
     localPerson,
     markServiceMovement,
+    markServiceMovements,
     moveItem,
+    moveItems,
     notice,
     openCash,
     paidAccounts,
@@ -1671,6 +1737,7 @@ export function useSales() {
     refundReviews,
     releaseTable,
     reload,
+    renameAccount,
     reviewQueues,
     salesCache,
     selectSalesAccount,

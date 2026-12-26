@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Calculator, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ import {
 } from "./sales-types";
 import type { SalesSnapshot } from "./storage";
 import { SalesTables } from "./SalesTables";
-import { describeSalesTables } from "./table-views";
+import { describeSalesTables, type TableView } from "./table-views";
 
 type ServiceMode = "counter" | "takeout";
 type LineServiceStatus = "delivered" | "pending";
@@ -89,7 +89,7 @@ export function OpenSale({
   onChooseTable: (tableId: string) => void;
   onSelectAccount: (accountId: string) => void;
   onOpenReceipt: (accountId: string) => Promise<void>;
-  onOpenAccount: (draft: { name: string; serviceMode: ServiceMode }) => Promise<void>;
+  onOpenAccount: (draft: { name: string; serviceMode: ServiceMode }) => Promise<unknown>;
 }) {
   const { business, working } = ctx;
   const [accountName, setAccountName] = useState("Mostrador");
@@ -660,7 +660,7 @@ function ServiceMovements({
 }
 
 /** Collects payment for the selected account. */
-function PayForm({
+export function PayForm({
   ctx,
   accountName,
   cashEntryMode,
@@ -827,7 +827,11 @@ export function SalesTablesSection({
   onSelectAccount,
   onReleaseTable,
   onCreateTable,
+  renderPanel,
+  onPickTable,
 }: {
+  renderPanel?: (table: TableView) => ReactNode;
+  onPickTable: (accountId: string) => void;
   ctx: SalesContext;
   tables: BusinessTable[];
   accounts: Account[];
@@ -867,6 +871,12 @@ export function SalesTablesSection({
       onOpenAccount={onOpenAccount}
       onSelectAccount={onSelectAccount}
       onReleaseTable={(table) => void onReleaseTable(table)}
+      renderPanel={renderPanel}
+      onPickTable={(table) => {
+        const first = table.accounts[0];
+        if (first && !table.accounts.some((account) => account.id === accountId))
+          onPickTable(first.id);
+      }}
       createTableForm={
         <form className="inline-form tables-create-form" onSubmit={(event) => void create(event)}>
           <Field>

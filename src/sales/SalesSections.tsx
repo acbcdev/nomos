@@ -6,6 +6,7 @@ import { OpenSale, SalesTablesSection, SalesTransfers, SelectedAccount } from ".
 import { ReceiptCorrections, SalesReceipt } from "./SalesReceipt";
 import { CashMovement, CashStatus, CashSummaryCard, CloseCash, OpenCash } from "./SalesCash";
 import { SalesManualChat } from "./SalesManualChat";
+import { TablePanel } from "./TablePanel";
 import "./sales.css";
 
 export type SalesState = ReturnType<typeof useSales>;
@@ -85,6 +86,12 @@ export function SalesSections({ sales }: { sales: SalesState }) {
           onSelectAccount={attendTableAccount}
           onReleaseTable={releaseTable}
           onCreateTable={createTable}
+          onPickTable={sales.selectSalesAccount}
+          renderPanel={
+            cash && pedidosEnabled
+              ? (table) => <TablePanel sales={sales} ctx={ctx} table={table} />
+              : undefined
+          }
         />
       )}
       <SalesManualChat

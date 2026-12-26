@@ -81,6 +81,18 @@ describe("SalesTables", () => {
     ).toBeVisible();
   });
 
+  it("places tables by area and cell, leaving the rest apart", () => {
+    renderTables({
+      tables: [{ ...tables[0], area: "Terraza", grid_col: 2, grid_row: 1 }, tables[1]],
+    });
+    const terrace = within(panel().getByRole("region", { name: "Terraza" }));
+    expect(terrace.getByRole("button", { name: /^Mesa 1/ }).closest("li")).toHaveStyle({
+      gridColumn: "2",
+    });
+    const rest = within(panel().getByRole("region", { name: "Sin ubicar" }));
+    expect(rest.getByRole("button", { name: /^Mesa 9/ })).toBeVisible();
+  });
+
   it("does not offer release offline or when a table still has service pending", () => {
     const view = renderTables({ isOnline: false, canOpenAccount: false, preferredTableId: "m9" });
     expect(panel().getByRole("button", { name: "Liberar mesa" })).toBeDisabled();

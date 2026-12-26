@@ -40,7 +40,16 @@ export type SaleAccount = {
   created_at: string;
   serverId?: string;
 };
-export type SaleTable = { id: string; name: string; status: "available" | "occupied" };
+export type SaleTable = {
+  id: string;
+  name: string;
+  status: "available" | "occupied";
+  /** Floor layout. Absent in copies saved before it existed. */
+  area?: string | null;
+  kind?: "redonda" | "cuadrada" | "rectangular" | "rectangular4" | "sofa" | "alta";
+  grid_col?: number | null;
+  grid_row?: number | null;
+};
 export type SaleTransfer = {
   operation_id: string;
   source_account_id: string;
@@ -144,6 +153,7 @@ export type SalesOperation = {
   actorId: string;
   kind:
     | "account"
+    | "rename"
     | "item"
     | "move_item"
     | "payment"
