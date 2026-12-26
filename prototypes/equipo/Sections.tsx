@@ -10,6 +10,7 @@ import { money } from "../marco/demo";
 import { Glyph } from "../inicio/TableViews";
 import { kinds } from "../inicio/seating";
 import type { Kind } from "../inicio/seating";
+import { flowOf, flows, type Rules } from "../mesas/flows";
 import {
   FLOOR_COLS,
   FLOOR_FIT,
@@ -208,10 +209,43 @@ const methodList = [
   ["bre-b", "Bre-B", "Llave Bre-B", "Se muestra al cobrar; la verificación es manual."],
   ["tarjeta", "Tarjeta", "Datáfono (opcional)", "Se confirma con el comprobante del datáfono."],
 ] as const;
-const timing = [
-  ["before_service", "Cobrar antes de entregar"],
-  ["after_service", "Cobrar después de entregar"],
-] as const;
+
+function FlowPicker({
+  name,
+  label,
+  rules,
+  onPick,
+}: {
+  name: string;
+  label: string;
+  rules: Rules;
+  onPick: (rules: Rules) => void;
+}) {
+  const current = flowOf(rules);
+  return (
+    <fieldset className="e-flows">
+      <legend className="i-label">{label}</legend>
+      <ul className="e-list">
+        {flows.map((f) => (
+          <li key={f.id}>
+            <label className="e-row e-switch">
+              <span>
+                <strong>{f.name}</strong>
+                <small>{f.steps}</small>
+              </span>
+              <input
+                type="radio"
+                name={name}
+                checked={current === f}
+                onChange={() => onPick({ timing: f.timing, tracking: f.tracking })}
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+}
 
 export function Cobros({ biz, online }: { biz: BizState; online: boolean }) {
   const d = biz.draft;
@@ -228,10 +262,6 @@ export function Cobros({ biz, online }: { biz: BizState; online: boolean }) {
       ))}
     </select>
   );
-  const track = [
-    ["true", "Preparación y entrega por cantidad"],
-    ["false", "Registrar como ya entregado, sin cola"],
-  ] as const;
   return (
     <div className="n-page">
       <Head
@@ -284,6 +314,23 @@ export function Cobros({ biz, online }: { biz: BizState; online: boolean }) {
           })}
         </ul>
       </Group>
+      <Group
+        title="Flujo de los pedidos"
+        help="Define los pasos y los botones que ve el equipo. Las cuentas ya abiertas siguen con el flujo con el que empezaron."
+      >
+        <FlowPicker
+          name="flow-counter"
+          label="En el local"
+          rules={{ timing: d.counterTiming, tracking: d.counterTracking }}
+          onPick={(r) => biz.set({ counterTiming: r.timing, counterTracking: r.tracking })}
+        />
+        <FlowPicker
+          name="flow-takeout"
+          label="Para llevar"
+          rules={{ timing: d.takeoutTiming, tracking: d.takeoutTracking }}
+          onPick={(r) => biz.set({ takeoutTiming: r.timing, takeoutTracking: r.tracking })}
+        />
+      </Group>
       <Group title="Reglas de cobro">
         <div className="e-form">
           <Field label="Forma de registrar el efectivo">
@@ -292,40 +339,12 @@ export function Cobros({ biz, online }: { biz: BizState; online: boolean }) {
               ["received", "Capturar efectivo recibido y calcular cambio"],
             ])}
           </Field>
-          <Field label="Cobro en mostrador">{sel("counterTiming", timing)}</Field>
-          <Field label="Cobro para llevar">{sel("takeoutTiming", timing)}</Field>
           <Field label="Reembolsos">
             {sel("refund", [
               ["disabled", "Deshabilitados"],
               ["total_only", "Devolución total"],
               ["total_and_items", "Total, productos y cantidades"],
             ])}
-          </Field>
-          <Field label="Seguimiento en mostrador">
-            <select
-              className="i-in"
-              value={String(d.counterTracking)}
-              onChange={(e) => biz.set({ counterTracking: e.target.value === "true" })}
-            >
-              {track.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Seguimiento para llevar">
-            <select
-              className="i-in"
-              value={String(d.takeoutTracking)}
-              onChange={(e) => biz.set({ takeoutTracking: e.target.value === "true" })}
-            >
-              {track.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
           </Field>
         </div>
       </Group>

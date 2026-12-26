@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { kinds, type Kind } from "../inicio/seating";
+import { flowOf, loadFlow, saveFlow } from "../mesas/flows";
 
 // Demo state for the Configuración sections other than Equipo. Fields and values mirror production
 // (BusinessSettings.tsx, business-types.ts); what production does not have yet is marked.
@@ -41,7 +42,7 @@ export const bizSeed: Biz = {
   takeoutTiming: "before_service",
   refund: "total_only",
   counterTracking: true,
-  takeoutTracking: false,
+  takeoutTracking: true,
   methods: {
     nequi: { on: true, ref: "300 123 4567" },
     "bre-b": { on: true, ref: "@cafelaurel" },
@@ -50,8 +51,11 @@ export const bizSeed: Biz = {
 };
 
 export function useBiz(online: boolean) {
-  const [saved, setSaved] = useState(bizSeed);
-  const [draft, setDraft] = useState(bizSeed);
+  const [saved, setSaved] = useState<Biz>(() => {
+    const flow = loadFlow();
+    return { ...bizSeed, counterTiming: flow.timing, counterTracking: flow.tracking };
+  });
+  const [draft, setDraft] = useState(saved);
   const [notice, setNotice] = useState("");
   const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
   return {
@@ -74,6 +78,8 @@ export function useBiz(online: boolean) {
     save() {
       if (!online) return setNotice("Guardar necesita conexión.");
       setSaved(draft);
+      const flow = flowOf({ timing: draft.counterTiming, tracking: draft.counterTracking });
+      if (flow) saveFlow(flow);
       setNotice("Cambios guardados.");
     },
     clear: () => setNotice(""),
@@ -205,6 +211,7 @@ export function useSalonConfig(online: boolean) {
       table(4, "cuadrada", 3, 2),
       table(5, "sofa", 4, 1),
       table(6, "rectangular", 1, 2),
+      table(11, "rectangular4", 2, 2),
       table(7, "cuadrada", 5, 1),
       table(8, "redonda", 6, 1),
       table(9, "alta", 5, 2),

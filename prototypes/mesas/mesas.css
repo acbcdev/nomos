@@ -1,0 +1,1037 @@
+/* Mesas round, on the marco tokens and the Inicio floor. */
+.s-main:has(.m-fill) {
+  max-width: 76rem;
+}
+.m-page-head {
+  margin-bottom: 32px;
+}
+.m-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+/* Panel */
+.m-split-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: 32px;
+  align-items: start;
+}
+.m-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -16px;
+  padding: 0 16px 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.m-dock:empty {
+  display: none;
+}
+.m-dock > * {
+  margin-top: 8px;
+}
+/* Long one-line rows must shrink with the shell's single mobile column. */
+.v-shell > .s-body {
+  min-width: 0;
+}
+.m-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  align-content: start;
+}
+.m-side .m-card {
+  animation: h-rise 220ms var(--ease-out) both;
+}
+
+.m-side .m-products {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.m-side .m-products button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Panel fills the viewport: floor and column stretch, only the column scrolls. */
+@media (min-width: 72.01rem) {
+  .v-shell:has(.m-fill) > .s-body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    position: relative;
+  }
+  .v-shell:has(.m-fill) .s-top {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 3;
+  }
+  .v-shell:has(.m-fill) .s-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 16px 24px 24px;
+  }
+  .v-shell:has(.m-fill) .n-footer {
+    display: none;
+  }
+  .m-fill {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .v-shell .m-fill .m-page-head {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+  .v-shell .m-fill .m-page-head h1 {
+    font-size: 2rem;
+  }
+  .m-fill .m-split-view {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .m-fill .m-left {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .m-fill .p-floor {
+    flex: none;
+  }
+  .m-fill .p-area {
+    display: flex;
+    flex-direction: column;
+    padding-top: 40px;
+  }
+  .m-fill .p-area ul {
+    align-content: start;
+    row-gap: 8px;
+  }
+  .m-fill .p-area .t-sil {
+    max-width: 9rem;
+  }
+  .m-fill .p-area .g {
+    width: min(8rem, 100cqw);
+  }
+  .m-fill .p-area .t-sil {
+    grid-template-rows: auto 3.75rem;
+  }
+  /* The button already says the amount. */
+  .m-fill .m-dock .n-total {
+    display: none;
+  }
+  .m-fill .m-dock .m-why {
+    margin-top: 4px;
+  }
+  .m-fill .t-sil-art b {
+    font-size: 1.0625rem;
+  }
+  .m-fill .m-side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .m-fill .m-side .m-card {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+.m-left {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.m-shift .n-section {
+  margin: 0;
+}
+.m-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0 0 24px;
+}
+.m-figures dt {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.m-figures dd {
+  margin: 0;
+  font-size: 1.25rem;
+}
+/* One line per ticket. */
+.m-shift .h-sold li {
+  padding: 8px 0;
+}
+.m-shift .h-sold small {
+  display: inline;
+  margin-left: 8px;
+}
+.m-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v-shell .m-queue-head h2 {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.m-queue-head p {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+/* "Por atender" rows */
+.m-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.m-task-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: var(--radius);
+}
+.m-task-open b {
+  flex: none;
+  width: 2.5rem;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  text-align: center;
+}
+.m-task-open > span {
+  min-width: 0;
+}
+.m-task-name,
+.m-task-open small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-task-go {
+  flex: none;
+  min-width: 6rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 30rem) {
+  .m-task {
+    flex-wrap: wrap;
+  }
+  .m-task-go {
+    margin-left: auto;
+  }
+}
+
+/* Account pieces */
+.m-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.m-head > div {
+  margin-right: auto;
+}
+.v-shell .m-head h2 {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.m-tabs,
+.m-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.m-tabs button,
+.m-cats button {
+  min-height: 32px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.m-tabs button[aria-pressed="true"],
+.m-cats button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--ink);
+}
+.v-shell .m-link {
+  min-height: 32px;
+  padding: 4px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.m-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.m-name {
+  flex: 1;
+  min-width: 0;
+}
+.m-line small {
+  display: block;
+}
+.m-steps {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+.v-shell .n-button[data-step="deliver"] {
+  border-color: var(--info);
+}
+.m-split-start {
+  justify-self: start;
+}
+.m-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.m-split label {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-size: var(--t-sm);
+}
+.v-shell :is(.m-split select, .m-amount input, .m-search) {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+}
+.m-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-search:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.v-shell .m-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.m-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.m-products {
+  display: grid;
+  gap: 8px;
+}
+.m-products button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition:
+    background-color 150ms ease,
+    transform 120ms var(--ease-out);
+}
+.m-products button:active {
+  transform: scale(0.97);
+}
+.m-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-sm);
+}
+.m-amount label {
+  width: 100%;
+}
+.m-amount input {
+  flex: 1;
+  min-width: 0;
+}
+.m-pending {
+  padding: 12px;
+  border: 1px dashed var(--faint);
+  border-radius: var(--radius);
+}
+.m-pending li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+.m-label {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.v-shell .m-minus {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.v-shell .m-wide {
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+  text-align: center;
+}
+.v-shell button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.m-error {
+  margin-top: 8px;
+  font-size: var(--t-sm);
+  color: var(--warn);
+}
+.m-why {
+  margin-top: 8px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.m-why button {
+  margin-left: 8px;
+}
+.m-footing .n-total {
+  display: flex;
+  justify-content: space-between;
+}
+.m-overlays > .h-detail {
+  display: none;
+}
+@media (hover: hover) {
+  .v-shell
+    :is(.m-products button, .m-tabs button, .m-cats button, .m-minus, .m-task-open):hover:not(
+      :disabled
+    ) {
+    background: var(--wash);
+  }
+  .v-shell .m-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@media (max-width: 72rem) {
+  .m-split-view,
+  .m-fill .p-floor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 30rem) {
+  .m-task {
+    flex-wrap: wrap;
+  }
+  .m-task-go {
+    margin-left: auto;
+  }
+}
+@media (pointer: coarse) {
+  .v-shell :is(.m-tabs button, .m-cats button, .m-link, .m-minus, .n-button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-side .m-card {
+    animation: none;
+  }
+}
+
+/* Loading: the real layout, with a quiet placeholder where data is pending. */
+.m-ghost {
+  display: inline-block;
+  width: 3rem;
+  height: 0.625rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 10%, transparent);
+  animation: m-pulse 900ms ease-in-out infinite alternate;
+}
+.m-task > b.m-ghost {
+  width: 2.5rem;
+  height: 1.5rem;
+}
+.m-task > span:not(.m-ghost) {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-height: 48px;
+  align-content: center;
+}
+.m-task i.m-ghost {
+  width: 70%;
+}
+.m-task i.m-ghost + i {
+  width: 45%;
+}
+.m-task > span.m-ghost {
+  width: 6rem;
+  height: 2.25rem;
+  border-radius: var(--radius);
+}
+.m-shift-loading {
+  display: flex;
+  gap: 32px;
+}
+.m-shift-loading .m-ghost {
+  width: 7rem;
+  height: 2.5rem;
+  border-radius: var(--radius);
+}
+@keyframes m-pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-ghost {
+    animation: none;
+  }
+}
+
+/* Table looks. --c is the status color of the table. */
+.p-floor[data-look] .t-sil {
+  --c: var(--tone, var(--ink));
+}
+.p-floor[data-look] .t-sil[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--c) 18%, transparent);
+}
+.p-floor[data-look] .t-sil-art b {
+  color: var(--ink);
+}
+.mt-top,
+.mt-seat,
+.mt-back,
+.mt-arc {
+  transition:
+    fill 150ms ease,
+    stroke 150ms ease,
+    opacity 150ms ease;
+}
+.mt-top {
+  fill: color-mix(in oklab, var(--ink) 24%, var(--surface));
+  /* Hairline in a soft tone of the table itself. */
+  stroke: color-mix(in oklab, var(--ink) 13%, var(--surface));
+  stroke-width: 1.5;
+}
+.mt-seat {
+  fill: color-mix(in oklab, var(--ink) 14%, var(--surface));
+}
+.mt-back {
+  fill: color-mix(in oklab, var(--ink) 27%, var(--surface));
+}
+.mt-arc {
+  fill: none;
+  stroke: color-mix(in oklab, var(--ink) 27%, var(--surface));
+  stroke-width: 2.75;
+  stroke-linecap: round;
+}
+[data-state]:not([data-state="free"]) .mt-top {
+  fill: color-mix(in oklab, var(--c) 48%, var(--surface));
+  stroke: color-mix(in oklab, var(--c) 27%, var(--surface));
+}
+[data-state]:not([data-state="free"]) .mt-seat {
+  fill: color-mix(in oklab, var(--c) 25%, var(--surface));
+}
+[data-state]:not([data-state="free"]) .mt-back {
+  fill: color-mix(in oklab, var(--c) 75%, var(--surface));
+}
+[data-state]:not([data-state="free"]) .mt-arc {
+  stroke: color-mix(in oklab, var(--c) 75%, var(--surface));
+}
+/* Selected: the top takes the full status color. */
+.p-floor[data-look] .t-sil[aria-pressed="true"] .mt-top {
+  fill: var(--c);
+  stroke: var(--c);
+}
+.p-floor[data-look] .t-sil[aria-pressed="true"] .t-sil-art b {
+  color: var(--bg);
+}
+/* Chairs take the status color, translucent, on hover and when selected. */
+.p-floor[data-look] .t-sil[aria-pressed="true"] .mt-seat {
+  fill: var(--c);
+  opacity: 0.28;
+}
+@media (hover: hover) and (pointer: fine) {
+  .p-floor[data-look] .t-sil:hover:not(:disabled, [aria-pressed="true"]) .mt-seat {
+    fill: var(--c);
+    opacity: 0.2;
+  }
+}
+.p-floor[data-look] .t-sil:focus-visible .mt-top {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+@media (hover: hover) {
+  .p-floor[data-look] .t-sil[data-state="free"]:hover:not(:disabled) .mt-top {
+    fill: color-mix(in oklab, var(--ink) 34%, var(--surface));
+  }
+}
+
+/* State select. Browsers without base-select keep their own native menu. */
+.proto-picker-state {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  color-scheme: dark;
+  font: inherit;
+  cursor: pointer;
+}
+
+.proto-picker-state:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: -2px;
+}
+
+@supports (appearance: base-select) {
+  .proto-picker-state,
+  .proto-picker-state::picker(select) {
+    appearance: base-select;
+  }
+
+  .proto-picker-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .proto-picker-state::picker-icon {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='white' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+    height: 12px;
+    opacity: 0.55;
+  }
+
+  .proto-picker-state::picker(select) {
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block;
+    min-width: anchor-size(width);
+    margin: 0 0 12px;
+    padding: 4px;
+    border: 0;
+    border-radius: 14px;
+    background: rgb(20, 20, 20);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+      0 8px 24px rgba(0, 0, 0, 0.24),
+      0 2px 6px rgba(0, 0, 0, 0.12);
+  }
+
+  .proto-picker-state option {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 28px;
+    min-height: 0;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    outline: 0;
+    cursor: pointer;
+  }
+
+  .proto-picker-state option + option {
+    margin-top: 2px;
+  }
+
+  .proto-picker-state option:checked {
+    color: #fff;
+  }
+
+  .proto-picker-state option:hover,
+  .proto-picker-state option:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+
+  .proto-picker-state option::checkmark {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='white' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5 5 9 9.5 3.5'/%3E%3C/svg%3E");
+    order: 1;
+    height: 12px;
+    margin-left: auto;
+  }
+}
+/* Two selects do not fit beside the variants on a phone. */
+@media (max-width: 32rem) {
+  .proto-picker {
+    flex-wrap: wrap;
+    justify-content: center;
+    height: auto;
+    width: calc(100vw - 2rem);
+  }
+}
+
+/* Sidebar round: fixed head and dock, only the middle scrolls. Narrow screens scroll the page. */
+@media (min-width: 72.01rem) {
+  .m-fill .m-side .m-card.s-col {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .s-tables {
+    display: none !important;
+  }
+}
+.s-tables {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+  margin: -16px -16px 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.s-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
+.s-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+.v-shell .s-modes button {
+  min-height: 36px;
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.v-shell .s-modes button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--faint);
+  color: var(--ink);
+}
+.s-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 999px;
+  background: var(--ok);
+}
+.s-write {
+  display: grid;
+  gap: 8px;
+}
+.s-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.v-shell .s-chips button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--t-sm);
+}
+.v-shell .s-chips button[data-first] {
+  border-color: var(--ink);
+  background: var(--wash);
+}
+.v-shell .s-write input {
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.s-summary {
+  display: flex;
+  gap: 8px;
+}
+.v-shell .s-summary > button:first-child {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  font-size: var(--t-sm);
+}
+.v-shell .s-summary > button:disabled {
+  opacity: 1;
+}
+.s-cat {
+  padding: 8px 0 4px;
+}
+.s-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.s-item[data-on] {
+  background: var(--wash);
+}
+.s-item b {
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.v-shell .s-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  align-content: center;
+  padding: 4px 8px;
+  text-align: left;
+}
+.s-item .m-minus {
+  flex: none;
+}
+.s-item .m-amount {
+  width: 100%;
+  padding: 0 8px 8px;
+}
+@media (pointer: coarse) {
+  .v-shell :is(.s-modes button, .s-chips button, .s-item .m-minus) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* The button already says the amount. */
+.s-col .m-dock .n-total {
+  display: none;
+}
+/* On a phone the picker scrolls away, so it does not cover the sticky table list. */
+@media (max-width: 32rem) {
+  .proto-picker {
+    position: absolute;
+  }
+}
+/* Same colors as a table on the floor. */
+.v-shell .s-tables button {
+  --c: var(--tone, var(--ink));
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+  font-family: var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.v-shell .s-tables button[data-tone] {
+  background: color-mix(in oklab, var(--c) 25%, var(--surface));
+}
+.v-shell .s-tables button[aria-pressed="true"] {
+  background: var(--c);
+  color: var(--bg);
+}
+
+/* Carta: accounts of the table and the split view. */
+.s-owed {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.s-accounts {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 2px;
+}
+.v-shell .s-accounts button {
+  display: grid;
+  flex: none;
+  align-content: center;
+  max-width: 9rem;
+  min-height: 48px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  text-align: left;
+}
+.s-accounts .s-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s-accounts small {
+  color: var(--muted);
+}
+.v-shell .s-accounts button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--wash);
+}
+.v-shell .s-accounts .s-new {
+  border-style: dashed;
+}
+.v-shell .s-chips button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+/* Splitting by units replaces the older whole-line control. */
+.s-carta .m-split-start {
+  display: none;
+}
+@media (pointer: coarse) {
+  .v-shell .s-chips button {
+    min-height: 44px;
+  }
+}
+.s-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.s-title svg {
+  flex: none;
+  color: var(--muted);
+}
+/* Same box as the card button, so renaming does not move anything. */
+.s-editing {
+  display: grid;
+  flex: none;
+  align-content: center;
+  max-width: 9rem;
+  min-height: 48px;
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--wash);
+  font-size: var(--t-sm);
+}
+.s-editing svg {
+  visibility: hidden;
+}
+.s-field {
+  display: inline-grid;
+  min-width: 2ch;
+  overflow: hidden;
+}
+.s-field::after {
+  content: attr(data-value);
+  visibility: hidden;
+  white-space: pre;
+  height: 0;
+}
+.s-field::after,
+.v-shell .s-field input {
+  grid-column: 1;
+  font: inherit;
+}
+.v-shell .s-field input {
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+}
+.s-people {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.s-people span {
+  margin-right: auto;
+}
+.s-people b {
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.v-shell .s-modes button {
+  text-align: center;
+}

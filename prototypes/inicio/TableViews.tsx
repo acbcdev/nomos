@@ -44,6 +44,15 @@ export function Glyph({ kind }: { kind: Kind }) {
           <rect className="g-top" x="13" y="14" width="38" height="20" rx="3" />
         </>
       )}
+      {kind === "rectangular4" && (
+        <>
+          {seat(19.5, 6, 10, 4)}
+          {seat(34.5, 6, 10, 4)}
+          {seat(19.5, 38, 10, 4)}
+          {seat(34.5, 38, 10, 4)}
+          <rect className="g-top" x="16" y="14" width="32" height="20" rx="3" />
+        </>
+      )}
       {kind === "sofa" && (
         <>
           <rect className="g-seat" x="14" y="5" width="36" height="7" rx="3.5" />

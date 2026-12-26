@@ -484,6 +484,12 @@
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+.e-flows {
+  min-width: 0;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
 .e-swatches {
   display: flex;
   flex-wrap: wrap;

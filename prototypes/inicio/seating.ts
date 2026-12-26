@@ -1,10 +1,11 @@
 // What Configuración › Mesas would produce: areas named by the business, each table with a type.
 // Inicio only reads this; creating and arranging tables lives elsewhere.
-export type Kind = "redonda" | "cuadrada" | "rectangular" | "sofa" | "alta";
+export type Kind = "redonda" | "cuadrada" | "rectangular" | "rectangular4" | "sofa" | "alta";
 export const kinds: Record<Kind, { label: string; seats: number }> = {
   redonda: { label: "Redonda", seats: 2 },
   cuadrada: { label: "Cuadrada", seats: 4 },
   rectangular: { label: "Rectangular", seats: 6 },
+  rectangular4: { label: "Rectangular pequeña", seats: 4 },
   sofa: { label: "Sofá", seats: 4 },
   alta: { label: "Alta", seats: 2 },
 };
@@ -26,6 +27,7 @@ export const tables: Table[] = [
   t(4, "cuadrada", "Salón", 3, 2),
   t(5, "sofa", "Salón", 4, 1),
   t(6, "rectangular", "Salón", 1, 2),
+  t(11, "rectangular4", "Salón", 2, 2),
   t(7, "cuadrada", "Terraza", 1, 1),
   t(8, "redonda", "Terraza", 2, 1),
   t(9, "alta", "Terraza", 1, 2),
