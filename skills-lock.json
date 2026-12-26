@@ -8,8 +8,8 @@
       "sourceType": "github"
     },
     "autommit": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "5cbc52e07d945955c7c3397e7f05b92f843a1a6da8bd8b8b35e8007fe8eebe59",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "50c6f916d59079d245f2ca7d9042ed33e9a78cefc9070097e33f81cccef53a6b",
       "skillPath": "skills/workflow/autommit/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
@@ -22,7 +22,7 @@
       "sourceType": "github"
     },
     "code-smells": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
       "computedHash": "c11fa7670bfceb143c14baa7b53a0021f46ee6434d9a71f4c46e05f64e4363b2",
       "skillPath": "skills/code/code-smells/SKILL.md",
       "source": "acbcdev/skills",
@@ -36,8 +36,8 @@
       "sourceType": "github"
     },
     "critique": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "7ea71ebefad89661d6216b35228ad07e745cf264ccc7f343694d383ae8bfab64",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "50056ee5b643ae23101cd081e18eaef9805e7fef193c0ef9c172c732e884e22b",
       "skillPath": "skills/code/critique/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
@@ -64,8 +64,8 @@
       "sourceType": "github"
     },
     "git-cleanup": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "4896fd4eae7bce7ae833ff1aad67ddfb58606b1273a910390d43b20729f7b7e0",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "d7617d031ff6d52b50fadddeb41920f3f896273ac2acf40f6d87f47e4f60e961",
       "skillPath": "skills/workflow/git-cleanup/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
@@ -127,14 +127,14 @@
       "sourceType": "github"
     },
     "prototype": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "3bd05e5f5e651d80c65aa522bef8b3b8346904ccd8d52ad73d73556d46ab8d21",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "dfbeacef43fd88b2007ab05b59cec6b128447283154c5c51fba5317b6c04896c",
       "skillPath": "skills/ui/prototype/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "readme-writer": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
       "computedHash": "10b705e3d888a800f183222a6b5cb90a425c49e85dd2814ba4611edc9eb6cd32",
       "skillPath": "skills/workflow/readme-writer/SKILL.md",
       "source": "acbcdev/skills",
@@ -148,7 +148,7 @@
       "sourceType": "github"
     },
     "setup-feedback-loops": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
       "computedHash": "c2d26199d04e941c7fa6993f062f0d13ff4f32ebb7cf0176198e47ea95476624",
       "skillPath": "skills/workflow/setup-feedback-loops/SKILL.md",
       "source": "acbcdev/skills",
@@ -169,8 +169,8 @@
       "sourceType": "github"
     },
     "tla": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "ea2f71318aac9ce449268b3bf09d88e5bb30712c3010eca4b59a07433b161632",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "8f4046cb88422074808287f7c8fccba1c4da36bde5f3b63fc2b3c92f48a102e1",
       "skillPath": "skills/code/tla/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
@@ -204,15 +204,15 @@
       "sourceType": "github"
     },
     "unslop": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "599c8f5a64893274bc6a868620d61933475f485167f01085e70df3e8e11affcb",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "74eb5819b6771f8dbe0c072ec40e84b358fc5bc2f971ecfdfb79ad03836e7ea9",
       "skillPath": "skills/ui/unslop/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
     },
     "unslop-anything": {
-      "commit": "3e4f921d884a52dcd631108ead1c4f80bef7e2c9",
-      "computedHash": "8ff67fa208b6680d19340a6fbee18682333c77cd705dfd5ec4ce98ae7b1f49c8",
+      "commit": "800692ca792199d9f989de898a27a0ec1e29577b",
+      "computedHash": "fd4d76704cdfb679a44b3272e43c0956b377dad14cccc8b8314dff60ea8b3f07",
       "skillPath": "skills/ui/unslop-anything/SKILL.md",
       "source": "acbcdev/skills",
       "sourceType": "github"
