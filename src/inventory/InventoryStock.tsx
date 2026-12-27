@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Package, Plus, Search } from "lucide-react";
-import { Section, State } from "@/business/page";
+import { Section, State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { InventoryItemSnapshot } from "./storage";

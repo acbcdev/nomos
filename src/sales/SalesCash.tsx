@@ -10,7 +10,7 @@ import {
   formatMinorUnits,
   parseMinorUnits,
 } from "@/business/money";
-import { Section, State } from "@/business/page";
+import { Section, State } from "@/business/Page";
 import { CashKeypadDialog } from "./CashKeypad";
 import { CashMovementsList, CashOverview } from "./CashBreakdown";
 import { salesStorage } from "./storage";

@@ -1,7 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { ModuleAccessNotice } from "@/business/ModuleAccess";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead } from "@/business/Page";
 import { SalesSections } from "./SalesSections";
 import { client, useSales } from "./use-sales";
 import "./sales.css";

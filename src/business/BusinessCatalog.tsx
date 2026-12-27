@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { currencyScale, decimalSeparator, formatMinorUnits, parseMinorUnits } from "./money";
-import { State } from "./page";
+import { State } from "./Page";
 import type { BackendClient, Business, Feedback, Product } from "./business-types";
 
 function priceInput(amount: bigint, currency: string, locale: string) {

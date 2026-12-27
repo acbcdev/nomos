@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { ChevronDown, Plus } from "lucide-react";
-import { Section, State } from "@/business/page";
+import { Section, State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import { SalesFloor } from "./SalesFloor";
 import { tableAttention, tableTones, type TableView } from "./table-views";

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { formatMinorUnits } from "@/business/money";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import { salesStorage } from "./storage";
 import {
   unverifiedCorrectionFields,

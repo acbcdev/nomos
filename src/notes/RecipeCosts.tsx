@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import { Input } from "@/components/ui/input";
 import { unitLabel, type RecipeExtra } from "./notes-types";
 import type { computeRecipeCost } from "./use-recipe-costs";

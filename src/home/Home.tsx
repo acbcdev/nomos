@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
-import { Lede, PageHead, Section, State } from "@/business/page";
+import { Lede, PageHead, Section, State } from "@/business/Page";
 import {
   cashLabel,
   homeDeviceId,

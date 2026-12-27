@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
-import { Section, State } from "@/business/page";
-import { TableFloor, TableTile } from "@/business/table-tile";
+import { Section, State } from "@/business/Page";
+import { TableFloor, TableTile } from "@/business/TableTile";
 import { CashMovementsList, CashOverview } from "@/sales/CashBreakdown";
 import { ReviewHoldBanner } from "./HomeReviews";
 import {

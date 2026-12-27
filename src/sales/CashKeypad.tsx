@@ -8,7 +8,7 @@ import {
   parseMinorUnits,
   suggestedCashTenders,
 } from "@/business/money";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

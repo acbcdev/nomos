@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { State } from "./page";
+import { State } from "./Page";
 
 export type TableState = "free" | "busy" | "bill";
 const tones = { free: "none", busy: "ok", bill: "warn" } as const;

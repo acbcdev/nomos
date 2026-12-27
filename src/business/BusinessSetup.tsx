@@ -11,7 +11,7 @@ import { DeviceSettings } from "@/devices/DeviceSettings";
 import { attempt } from "@/lib/utils";
 import { BusinessCatalog } from "./BusinessCatalog";
 import { BusinessFrame } from "./BusinessFrame";
-import { Lede, PageHead } from "./page";
+import { Lede, PageHead } from "./Page";
 import { BusinessSettings } from "./BusinessSettings";
 import { BusinessTeam } from "./BusinessTeam";
 import type {

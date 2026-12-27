@@ -7,7 +7,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { inventoryStorage } from "@/inventory/storage";
 import { currencyScale } from "./money";
-import { State } from "./page";
+import { State } from "./Page";
 import { palettes } from "./palettes";
 import type {
   BackendClient,

@@ -1,4 +1,4 @@
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import type { SaleTable } from "./storage";
 import { tableAttention, tableTones, type TableView } from "./table-views";
 

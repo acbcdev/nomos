@@ -1,5 +1,5 @@
 import { formatMinorUnits } from "@/business/money";
-import { Section, State } from "@/business/page";
+import { Section, State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import type {
   Business,

@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-react";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { ModuleAccessNotice } from "@/business/ModuleAccess";
-import { Lede, PageHead, Section } from "@/business/page";
+import { Lede, PageHead, Section } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";

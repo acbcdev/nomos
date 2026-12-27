@@ -14,7 +14,7 @@ import {
   suggestedCashTenders,
 } from "@/business/money";
 import type { PaymentTiming } from "@/business/business-types";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import { CashKeypadDialog } from "./CashKeypad";
 import {
   ZERO,

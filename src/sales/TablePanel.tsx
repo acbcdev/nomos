@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Minus, Pencil, Plus, Search } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PayForm } from "./SalesAccount";

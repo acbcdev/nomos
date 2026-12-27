@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { ModuleAccessNotice } from "@/business/ModuleAccess";
-import { Lede, PageHead, State } from "@/business/page";
+import { Lede, PageHead, State } from "@/business/Page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";

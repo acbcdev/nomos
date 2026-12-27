@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatMinorUnits } from "@/business/money";
-import { State } from "@/business/page";
+import { State } from "@/business/Page";
 import type { CashSummary } from "./sales-types";
 
 const ZERO = 0n;
