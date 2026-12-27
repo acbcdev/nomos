@@ -4,6 +4,7 @@ import { formatMinorUnits } from "@/business/money";
 import { Section, State } from "@/business/Page";
 import { TableFloor, TableTile } from "@/business/TableTile";
 import { CashMovementsList, CashOverview } from "@/sales/CashBreakdown";
+import { HomeCashActions } from "./HomeCashActions";
 import { ReviewHoldBanner } from "./HomeReviews";
 import {
   cashLabel,
@@ -241,6 +242,8 @@ export function TurnoPanel({
   online = true,
   onSelect,
   onReview,
+  onDirectSale,
+  onRefresh,
 }: {
   data: HomeData;
   business: HomeBusiness;
@@ -249,6 +252,8 @@ export function TurnoPanel({
   online?: boolean;
   onSelect: (id: string) => void;
   onReview?: () => void;
+  onDirectSale?: () => void;
+  onRefresh?: () => void;
 }) {
   const canOpen = Boolean(data.cashStatus === "closed" && data.permissions?.["cash.open"]);
   const shown = account && !canOpen ? account : undefined;
@@ -318,16 +323,31 @@ export function TurnoPanel({
             limit={3}
             compact
           />
-          {!data.permissions?.["cash.collect"] && (
-            <p className="text-[0.75rem] text-muted-foreground">
-              Registrar movimientos requiere «Cobrar en efectivo».
-            </p>
-          )}
-          {!data.permissions?.["cash.open"] && (
-            <p className="text-[0.75rem] text-muted-foreground">
-              Cerrar la caja requiere «Abrir y preparar caja».
-            </p>
-          )}
+          <HomeCashActions
+            summary={cashSummary}
+            business={business}
+            permissions={data.permissions}
+            online={online}
+            pendingCount={data.pending.pedidos}
+            onRecordMovement={
+              data.recordCashMovement
+                ? async (input) => {
+                    const result = await data.recordCashMovement!(input);
+                    if (result.ok) onRefresh?.();
+                    return result;
+                  }
+                : undefined
+            }
+            onCloseCash={
+              data.closeCash
+                ? async (input) => {
+                    const result = await data.closeCash!(input);
+                    if (result.ok) onRefresh?.();
+                    return result;
+                  }
+                : undefined
+            }
+          />
         </div>
       ) : (
         <div className="mt-3">
@@ -337,13 +357,24 @@ export function TurnoPanel({
           <p className={`${muted} mt-1`}>{description}</p>
         </div>
       )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="text-xs text-faint">
           {shown ? (data.cached ? "Datos guardados en este celular" : "") : ""}
         </span>
-        <HomeLink href="/ventas" primary>
-          {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
-        </HomeLink>
+        <div className="flex flex-wrap items-center gap-2">
+          {onDirectSale && (
+            <button
+              type="button"
+              onClick={onDirectSale}
+              className="inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3.5 text-[0.8125rem] font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              Venta directa
+            </button>
+          )}
+          <HomeLink href="/ventas" primary>
+            {canOpen ? "Abrir caja en Ventas" : "Ir a Ventas"}
+          </HomeLink>
+        </div>
       </div>
     </section>
   );

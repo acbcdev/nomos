@@ -31,6 +31,13 @@ export type HomeItem = Pick<
   Row<"business_account_items">,
   "product_name" | "quantity" | "line_total_minor_units"
 >;
+export type HomeProduct = {
+  id: string;
+  name: string;
+  price_minor_units: number | string;
+  sale_mode: string;
+  active: boolean;
+};
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -142,6 +149,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     salesCache,
     inventoryCache,
     pending,
+    products,
   ] = await Promise.all([
     connected && sales ? rows(connected.rpc("get_open_business_cash", args)) : undefined,
     connected && accountsAllowed
@@ -207,6 +215,16 @@ export async function readHome(deviceId: string, online: boolean, client = backe
             : undefined,
           stockAllowed ? inventoryStorage.pending(args.p_business_id).catch(() => null) : undefined,
         ])
+      : undefined,
+    connected && accountsAllowed
+      ? rows(
+          connected
+            .from("business_products")
+            .select("id,name,price_minor_units,sale_mode,active")
+            .eq("business_id", args.p_business_id)
+            .eq("active", true)
+            .order("name"),
+        )
       : undefined,
   ]);
 
@@ -307,6 +325,133 @@ export async function readHome(deviceId: string, online: boolean, client = backe
               reason,
             })
         : null,
+    recordCashMovement:
+      business && actor && cash?.[0]
+        ? async ({
+            direction,
+            amountMinor,
+            reason,
+          }: {
+            direction: "in" | "out";
+            amountMinor: string;
+            reason: string;
+          }) => {
+            const recordedAt = new Date().toISOString();
+            if (!connected) {
+              await salesStorage.enqueue({
+                operationId: crypto.randomUUID(),
+                businessId: business.id,
+                deviceId,
+                authorizationId: authorization?.authorizationId,
+                actorId: actor.id,
+                kind: "cash_movement",
+                payload: {
+                  registerId: cash[0].id,
+                  direction,
+                  amount: amountMinor,
+                  reason,
+                },
+                createdAt: recordedAt,
+                status: "pending",
+              });
+              return {
+                ok: true,
+                message:
+                  "Movimiento guardado en este dispositivo; el total queda parcial hasta sincronizar.",
+              };
+            }
+            const { error } = await connected.rpc("create_business_cash_movement", {
+              p_operation_id: crypto.randomUUID(),
+              p_business_id: business.id,
+              p_register_id: cash[0].id,
+              p_device_id: deviceId,
+              p_actor_id: actor.id,
+              p_direction: direction,
+              p_amount: amountMinor,
+              p_reason: reason,
+              p_recorded_at: recordedAt,
+            });
+            return error
+              ? { ok: false, message: error.message }
+              : { ok: true, message: "Movimiento de caja registrado." };
+          }
+        : null,
+    closeCash:
+      connected && business && actor && cash?.[0]
+        ? async ({
+            countedMinor,
+            lostDeviceReason,
+          }: {
+            countedMinor: string;
+            lostDeviceReason: string | null;
+          }) => {
+            const { error } = await connected.rpc("close_business_cash", {
+              p_operation_id: crypto.randomUUID(),
+              p_business_id: business.id,
+              p_device_id: deviceId,
+              p_actor_id: actor.id,
+              p_counted_amount: countedMinor,
+              p_lost_device_reason: lostDeviceReason,
+            });
+            return error
+              ? { ok: false, message: error.message }
+              : { ok: true, message: "Caja cerrada." };
+          }
+        : null,
+    collectDirectSale:
+      connected && business && actor && cash?.[0]
+        ? async ({
+            items,
+            receivedMinor,
+          }: {
+            items: { productId: string; quantity: number }[];
+            receivedMinor: string;
+          }) => {
+            const { data: opened, error: openError } = await connected.rpc(
+              "create_business_account",
+              {
+                p_operation_id: crypto.randomUUID(),
+                p_business_id: business.id,
+                p_device_id: deviceId,
+                p_actor_id: actor.id,
+                p_name: "Venta directa",
+                p_service_mode: "counter",
+                p_linked_from: null,
+                p_table_id: null,
+              },
+            );
+            if (openError || !opened) {
+              return { ok: false, message: openError?.message ?? "No se pudo abrir la venta." };
+            }
+            for (const item of items) {
+              const { error: itemError } = await connected.rpc("add_business_account_item", {
+                p_operation_id: crypto.randomUUID(),
+                p_business_id: business.id,
+                p_device_id: deviceId,
+                p_actor_id: actor.id,
+                p_account_id: opened.id,
+                p_product_id: item.productId,
+                p_quantity: item.quantity,
+                p_amount: null,
+                p_delivered: true,
+              });
+              if (itemError) return { ok: false, message: itemError.message };
+            }
+            const { error: payError } = await connected.rpc("pay_business_account", {
+              p_operation_id: crypto.randomUUID(),
+              p_business_id: business.id,
+              p_device_id: deviceId,
+              p_actor_id: actor.id,
+              p_account_id: opened.id,
+              p_received: receivedMinor,
+              p_recorded_at: new Date().toISOString(),
+            });
+            return payError
+              ? { ok: false, message: payError.message }
+              : { ok: true, message: "Venta directa cobrada." };
+          }
+        : null,
+    products: (products as HomeProduct[] | null | undefined) ?? [],
     cachedItems: salesCache?.items,
     tables: tables ?? (tablesAllowed ? salesCache?.tables : undefined) ?? null,
     stock: stock ?? inventoryCache?.items.filter(({ active }) => active) ?? null,

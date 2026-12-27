@@ -11,6 +11,7 @@ import {
   type HomeData,
 } from "./home-data";
 import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./HomePanels";
+import { HomeDirectSale } from "./HomeDirectSale";
 import { ReviewHoldBanner, ReviewSheet } from "./HomeReviews";
 import { reviewKindLabel, type HomeReviewCase } from "./home-reviews";
 import { useOnline } from "@/lib/use-online";
@@ -316,8 +317,16 @@ function Workspace({
 }) {
   const [selected, setSelected] = useState<string>();
   const [openReviewId, setOpenReviewId] = useState<string | null>(null);
+  const [directSaleOpen, setDirectSaleOpen] = useState(false);
   const [reviewToast, setReviewToast] = useState<string | null>(null);
   const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
+  const canDirectSale = Boolean(
+    sales &&
+    data.cashStatus === "open" &&
+    data.permissions?.["orders.write"] &&
+    data.permissions?.["cash.collect"] &&
+    data.collectDirectSale,
+  );
   const mesas = data.links.find(({ key }) => key === "mesas");
   const reviewCases = data.reviewCases ?? [];
   const notices = getHomeNotices(data, online);
@@ -330,6 +339,7 @@ function Workspace({
     : null;
   const toggleSelect = (id: string) => {
     setOpenReviewId(null);
+    setDirectSaleOpen(false);
     setSelected((current) => {
       const activeId = current === undefined ? accounts?.[0]?.id : current;
       return activeId === id && data.cashSummary ? "" : id;
@@ -337,12 +347,14 @@ function Workspace({
   };
   const openReviewCase = (id: string) => {
     setSelected("");
+    setDirectSaleOpen(false);
     setOpenReviewId((current) => (current === id ? null : id));
   };
   const openFirstReview = () => {
     const target = reviewCases.find((item) => item.blocks) ?? reviewCases[0];
     if (!target) return;
     setSelected("");
+    setDirectSaleOpen(false);
     setOpenReviewId(target.id);
   };
   const side = sales || notices.length > 0 || reviewCases.length > 0;
@@ -393,6 +405,21 @@ function Workspace({
                   return result;
                 }}
               />
+            ) : directSaleOpen && data.collectDirectSale ? (
+              <HomeDirectSale
+                business={business}
+                products={data.products}
+                online={online}
+                onClose={() => setDirectSaleOpen(false)}
+                onCollect={async (input) => {
+                  const result = await data.collectDirectSale!(input);
+                  if (result.ok) {
+                    setReviewToast(result.message);
+                    onRetry();
+                  }
+                  return result;
+                }}
+              />
             ) : sales ? (
               <TurnoPanel
                 data={data}
@@ -402,6 +429,8 @@ function Workspace({
                 online={online}
                 onSelect={toggleSelect}
                 onReview={reviewCases.length > 0 ? openFirstReview : undefined}
+                onDirectSale={canDirectSale ? () => setDirectSaleOpen(true) : undefined}
+                onRefresh={onRetry}
               />
             ) : reviewCases.length > 0 ? (
               <section
