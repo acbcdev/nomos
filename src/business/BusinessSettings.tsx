@@ -7,6 +7,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { inventoryStorage } from "@/inventory/storage";
 import { currencyScale } from "./money";
+import { orderFlowOf, orderFlows } from "./order-flows";
 import { State } from "./Page";
 import { palettes } from "./palettes";
 import type {
@@ -298,8 +299,49 @@ function IdentityFields({ business }: { business: Business }) {
 
 function OperationRules({ rules, onChange }: { rules: Rules; onChange: (rules: Rules) => void }) {
   const change = (patch: Partial<Rules>) => onChange({ ...rules, ...patch });
+  const activeFlow =
+    rules.counter_payment_timing === rules.takeout_payment_timing &&
+    rules.counter_service_tracking === rules.takeout_service_tracking
+      ? orderFlowOf({
+          timing: rules.counter_payment_timing,
+          tracking: rules.counter_service_tracking,
+        })
+      : undefined;
   return (
     <>
+      <fieldset className="col-span-full grid gap-2">
+        <legend className="text-[0.8125rem] font-medium text-muted-foreground">
+          Flujo de pedidos
+        </legend>
+        <div role="group" aria-label="Flujo de pedidos" className="grid gap-2 sm:grid-cols-3">
+          {orderFlows.map((flow) => {
+            const selected = activeFlow?.id === flow.id;
+            return (
+              <button
+                key={flow.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  change({
+                    counter_payment_timing: flow.timing,
+                    takeout_payment_timing: flow.timing,
+                    counter_service_tracking: flow.tracking,
+                    takeout_service_tracking: flow.tracking,
+                  })
+                }
+                className={`flex flex-col gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                  selected
+                    ? "border-(--accent-ink) bg-primary/45 ring-1 ring-(--accent-ink)"
+                    : "border-border bg-card hover:bg-muted/50"
+                }`}
+              >
+                <span className="text-[0.875rem] font-semibold">{flow.name}</span>
+                <span className="text-[0.75rem] text-muted-foreground">{flow.steps}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       <Field>
         <FieldLabel htmlFor="cash-entry-mode">Forma de registrar el efectivo</FieldLabel>
         <select

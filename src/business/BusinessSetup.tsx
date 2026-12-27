@@ -8,15 +8,18 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { DeviceSettings } from "@/devices/DeviceSettings";
+import { useOnline } from "@/lib/use-online";
 import { attempt } from "@/lib/utils";
 import { BusinessCatalog } from "./BusinessCatalog";
 import { BusinessFrame } from "./BusinessFrame";
 import { Lede, PageHead } from "./Page";
 import { BusinessSettings } from "./BusinessSettings";
+import { BusinessTables } from "./BusinessTables";
 import { BusinessTeam } from "./BusinessTeam";
 import type {
   BackendClient,
   Business,
+  BusinessTable,
   DeviceSyncStatus,
   Feedback,
   Member,
@@ -187,11 +190,12 @@ function isConsultOnly(access: Access, permissions: Record<string, boolean>) {
   );
 }
 
-function SectionNav({ access }: { access: Access }) {
+function SectionNav({ access, showTables }: { access: Access; showTables: boolean }) {
   return (
     <nav className="mb-2 flex flex-wrap gap-0.5" aria-label="Secciones disponibles">
       {[
         [access.configure, "#business-settings", "Negocio"],
+        [showTables, "#business-tables", "Mesas"],
         [access.team, "#business-team", "Equipo"],
         [access.catalog, "#business-catalog", "Catálogo"],
         [true, "#dispositivos", "Dispositivos"],
@@ -249,8 +253,10 @@ export function BusinessSetup() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [loads, setLoads] = useState(0);
   const [access, setAccess] = useState(noAccess);
+  const online = useOnline();
   const [members, setMembers] = useState<Member[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [tables, setTables] = useState<BusinessTable[]>([]);
   const [pendingDevices, setPendingDevices] = useState<DeviceSyncStatus[]>([]);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
@@ -338,6 +344,19 @@ export function BusinessSetup() {
         .order("created_at");
       if (productError) throw productError;
       if (alive) setProducts(productRows);
+      if (
+        businessRow.enabled_modules.includes("mesas") &&
+        businessRow.enabled_modules.includes("pedidos") &&
+        granted["tables.write"]
+      ) {
+        const { data: tableRows, error: tableError } = await client.rpc("list_business_tables", {
+          p_business_id: row.business_id,
+        });
+        if (tableError) throw tableError;
+        if (alive) setTables(tableRows as BusinessTable[]);
+      } else if (alive) {
+        setTables([]);
+      }
     })().catch((cause: unknown) => {
       if (alive) setError(messageOf(cause));
     });
@@ -394,7 +413,14 @@ export function BusinessSetup() {
           )}
           {business && (
             <>
-              <SectionNav access={access} />
+              <SectionNav
+                access={access}
+                showTables={Boolean(
+                  business.enabled_modules.includes("mesas") &&
+                  business.enabled_modules.includes("pedidos") &&
+                  myPermissions["tables.write"],
+                )}
+              />
               {access.configure && (
                 <BusinessSettings
                   client={client}
@@ -406,6 +432,18 @@ export function BusinessSetup() {
                   onAccentChange={(accent) => setBusiness({ ...business, accent })}
                 />
               )}
+              {business.enabled_modules.includes("mesas") &&
+                business.enabled_modules.includes("pedidos") &&
+                myPermissions["tables.write"] && (
+                  <BusinessTables
+                    client={client}
+                    businessId={business.id}
+                    tables={tables}
+                    isOnline={online}
+                    feedback={feedback}
+                    onTablesChange={setTables}
+                  />
+                )}
               {access.team && (
                 <BusinessTeam
                   client={client}

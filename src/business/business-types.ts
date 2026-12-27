@@ -52,6 +52,16 @@ export type Product = {
   sale_mode: string;
   active: boolean;
 };
+export type TableKind = "redonda" | "cuadrada" | "rectangular" | "rectangular4" | "sofa" | "alta";
+export type BusinessTable = {
+  id: string;
+  name: string;
+  status: string;
+  area: string | null;
+  kind: TableKind;
+  grid_col: number | null;
+  grid_row: number | null;
+};
 export type DeviceSyncStatus = {
   device_id: string;
   name: string;
