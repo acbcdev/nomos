@@ -1,5 +1,5 @@
-import { useImperativeHandle, useRef, useState } from "react";
-import type { FormEvent, Ref } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ import type {
 } from "./inventory-types";
 
 type AdjustmentKind = "loss" | "return" | "surplus";
-export type AdjustmentHandle = { open: (itemId?: string) => void };
 
 function adjustmentNotice(kind: AdjustmentKind) {
   if (kind === "loss") return "Merma registrada. Las reservas y ventas no se cambiaron.";
@@ -43,7 +42,6 @@ function AdjustmentHistory({ adjustments }: { adjustments: InventoryAdjustment[]
 }
 
 export function InventoryAdjustments({
-  ref,
   client,
   business,
   items,
@@ -55,7 +53,6 @@ export function InventoryAdjustments({
   initialItemId,
   onRecorded,
 }: {
-  ref?: Ref<AdjustmentHandle>;
   client: BackendClient;
   business: Business;
   items: InventoryItem[];
@@ -67,24 +64,12 @@ export function InventoryAdjustments({
   initialItemId?: string;
   onRecorded: () => Promise<void>;
 }) {
-  const section = useRef<HTMLElement>(null);
   const [itemId, setItemId] = useState(initialItemId ?? ""),
     [kind, setKind] = useState<AdjustmentKind>("loss"),
     [quantity, setQuantity] = useState(""),
     [reason, setReason] = useState(""),
     [returnedItemId, setReturnedItemId] = useState("");
   const selected = items.find((item) => item.id === itemId);
-
-  useImperativeHandle(ref, () => ({
-    open(id?: string) {
-      if (id) {
-        setItemId(id);
-        setKind("loss");
-      }
-      section.current?.focus({ preventScroll: true });
-      section.current?.scrollIntoView({ block: "start" });
-    },
-  }));
 
   async function recordAdjustment(event: FormEvent) {
     event.preventDefault();
@@ -113,7 +98,6 @@ export function InventoryAdjustments({
     <section
       className="business-card"
       id="ajustar-inventario"
-      ref={section}
       tabIndex={-1}
       aria-labelledby="inventory-adjustments-title"
     >

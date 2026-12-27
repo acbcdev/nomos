@@ -18,7 +18,7 @@ const products: HomeProduct[] = [
   { id: "p-3", name: "Inactivo", price_minor_units: 5000, sale_mode: "quantity", active: false },
 ];
 
-test("groups repeated products in a direct ticket and collects via cash keypad", async () => {
+test("groups repeated products in a direct account and collects via cash keypad", async () => {
   const onCollect = vi.fn().mockResolvedValue({ ok: true, message: "Cobro registrado." });
 
   render(

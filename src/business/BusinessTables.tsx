@@ -16,13 +16,18 @@ const tableKinds: readonly { id: TableKind; label: string }[] = [
   { id: "sofa", label: "Sofá (4)" },
   { id: "alta", label: "Alta (2)" },
 ];
+const tableKindLabels = new Map<TableKind, string>(tableKinds.map(({ id, label }) => [id, label]));
 
-type LayoutSnapshot = {
-  tableId: string;
+type TableLayout = {
   kind: TableKind;
   area: string | null;
   col: number | null;
   row: number | null;
+};
+
+type LayoutSnapshot = {
+  tableId: string;
+  layout: TableLayout;
 };
 
 function areaList(tables: BusinessTable[], extraAreas: string[]) {
@@ -55,7 +60,7 @@ export function BusinessTables({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newTableName, setNewTableName] = useState("");
   const [newAreaName, setNewAreaName] = useState("");
-  const [undoEntry, setUndoEntry] = useState<LayoutSnapshot | null>(null);
+  const [undoStack, setUndoStack] = useState<LayoutSnapshot[]>([]);
 
   const selected = tables.find((table) => table.id === selectedId) ?? null;
   const areaTables = tables.filter(
@@ -70,21 +75,19 @@ export function BusinessTables({
   const cols = Math.min(MAX_COLS, maxCol + 1);
   const rows = Math.min(MAX_ROWS, maxRow + 1);
 
-  async function saveLayout(
-    table: BusinessTable,
-    next: { kind: TableKind; area: string | null; col: number | null; row: number | null },
-    recordUndo = true,
-  ) {
+  async function saveLayout(table: BusinessTable, next: TableLayout, recordUndo = true) {
     if (!isOnline) {
       feedback.fail("Cambiar el plano necesita conexión.");
       return;
     }
     const previous: LayoutSnapshot = {
       tableId: table.id,
-      kind: table.kind,
-      area: table.area,
-      col: table.grid_col,
-      row: table.grid_row,
+      layout: {
+        kind: table.kind,
+        area: table.area,
+        col: table.grid_col,
+        row: table.grid_row,
+      },
     };
     await feedback.perform(async () => {
       feedback.fail("");
@@ -102,7 +105,7 @@ export function BusinessTables({
       }
       const updated = data as BusinessTable;
       onTablesChange(tables.map((item) => (item.id === updated.id ? updated : item)));
-      setUndoEntry(recordUndo ? previous : null);
+      setUndoStack((stack) => (recordUndo ? [...stack, previous] : stack.slice(0, -1)));
       feedback.confirm(`Plano actualizado para ${updated.name}.`);
     });
   }
@@ -139,19 +142,11 @@ export function BusinessTables({
   }
 
   async function handleUndo() {
-    if (!undoEntry) return;
-    const target = tables.find((table) => table.id === undoEntry.tableId);
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+    const target = tables.find((table) => table.id === last.tableId);
     if (!target) return;
-    await saveLayout(
-      target,
-      {
-        kind: undoEntry.kind,
-        area: undoEntry.area,
-        col: undoEntry.col,
-        row: undoEntry.row,
-      },
-      false,
-    );
+    await saveLayout(target, last.layout, false);
   }
 
   return (
@@ -164,7 +159,7 @@ export function BusinessTables({
           type="button"
           variant="outline"
           size="sm"
-          disabled={!undoEntry || !isOnline || feedback.working}
+          disabled={undoStack.length === 0 || !isOnline || feedback.working}
           onClick={() => void handleUndo()}
         >
           <Undo2 size={15} aria-hidden="true" />
@@ -243,7 +238,9 @@ export function BusinessTables({
                   }`}
                 >
                   <span className="font-serif text-[0.9375rem] leading-tight">{occupant.name}</span>
-                  <span className="text-[0.75rem] text-muted-foreground">{occupant.kind}</span>
+                  <span className="text-[0.75rem] text-muted-foreground">
+                    {tableKindLabels.get(occupant.kind) ?? occupant.kind}
+                  </span>
                 </button>
               );
             }

@@ -318,7 +318,7 @@ function Workspace({
   const [selected, setSelected] = useState<string>();
   const [openReviewId, setOpenReviewId] = useState<string | null>(null);
   const [directSaleOpen, setDirectSaleOpen] = useState(false);
-  const [reviewToast, setReviewToast] = useState<string | null>(null);
+  const [panelToast, setPanelToast] = useState<string | null>(null);
   const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
   const canDirectSale = Boolean(
     sales &&
@@ -399,7 +399,7 @@ function Workspace({
                     const idx = reviewCases.indexOf(openReview);
                     const nextCase = reviewCases[idx + 1] ?? reviewCases[idx - 1] ?? null;
                     setOpenReviewId(nextCase?.id ?? null);
-                    setReviewToast(result.message);
+                    setPanelToast(result.message);
                     onRetry();
                   }
                   return result;
@@ -414,7 +414,8 @@ function Workspace({
                 onCollect={async (input) => {
                   const result = await data.collectDirectSale!(input);
                   if (result.ok) {
-                    setReviewToast(result.message);
+                    setDirectSaleOpen(false);
+                    setPanelToast(result.message);
                     onRetry();
                   }
                   return result;
@@ -440,12 +441,12 @@ function Workspace({
                 <ReviewHoldBanner cases={reviewCases} onReview={openFirstReview} />
               </section>
             ) : null}
-            {reviewToast && (
+            {panelToast && (
               <p
                 role="status"
                 className="rounded-lg border border-border bg-card px-4 py-2.5 text-[0.8125rem] text-foreground"
               >
-                {reviewToast}
+                {panelToast}
               </p>
             )}
             {(notices.length > 0 || reviewCases.length > 0) && (

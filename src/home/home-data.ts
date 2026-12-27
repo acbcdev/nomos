@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/backend/database.types";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { availableBusinessLinks } from "@/business/business-navigation-links";
+import type { Product } from "@/business/business-types";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
 import { expenseStorage } from "@/expenses/storage";
 import { inventoryStorage } from "@/inventory/storage";
@@ -31,13 +32,7 @@ export type HomeItem = Pick<
   Row<"business_account_items">,
   "product_name" | "quantity" | "line_total_minor_units"
 >;
-export type HomeProduct = {
-  id: string;
-  name: string;
-  price_minor_units: number | string;
-  sale_mode: string;
-  active: boolean;
-};
+export type HomeProduct = Product;
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -337,7 +332,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
             reason: string;
           }) => {
             const recordedAt = new Date().toISOString();
-            if (!connected) {
+            if (!connected || !navigator.onLine) {
               await salesStorage.enqueue({
                 operationId: crypto.randomUUID(),
                 businessId: business.id,
@@ -423,6 +418,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
             if (openError || !opened) {
               return { ok: false, message: openError?.message ?? "No se pudo abrir la venta." };
             }
+            let addedItems = 0;
             for (const item of items) {
               const { error: itemError } = await connected.rpc("add_business_account_item", {
                 p_operation_id: crypto.randomUUID(),
@@ -433,9 +429,22 @@ export async function readHome(deviceId: string, online: boolean, client = backe
                 p_product_id: item.productId,
                 p_quantity: item.quantity,
                 p_amount: null,
-                p_delivered: true,
+                p_delivered: false,
               });
-              if (itemError) return { ok: false, message: itemError.message };
+              if (itemError) {
+                if (addedItems === 0) {
+                  await connected.rpc("cancel_empty_business_account", {
+                    p_operation_id: crypto.randomUUID(),
+                    p_business_id: business.id,
+                    p_device_id: deviceId,
+                    p_actor_id: actor.id,
+                    p_account_id: opened.id,
+                    p_reason: "Error al agregar productos en venta directa",
+                  });
+                }
+                return { ok: false, message: itemError.message };
+              }
+              addedItems += 1;
             }
             const { error: payError } = await connected.rpc("pay_business_account", {
               p_operation_id: crypto.randomUUID(),

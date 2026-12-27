@@ -147,13 +147,13 @@ export function HomeCashActions({
             htmlFor="home-lost-device-reason"
             className="text-[0.75rem] font-medium text-muted-foreground"
           >
-            Motivo por dispositivo perdido
+            Motivo por celular perdido
           </label>
           <Input
             id="home-lost-device-reason"
             value={lostReason}
             maxLength={500}
-            placeholder="Explica el cierre con dispositivo perdido"
+            placeholder="Explica el cierre con celular perdido"
             onChange={(event) => setLostReason(event.target.value)}
           />
         </div>
@@ -228,6 +228,32 @@ export function HomeCashActions({
           Cerrar la caja necesita conexión y cero operaciones pendientes.
         </p>
       )}
+      {canOpen && online && pendingCount === 0 && hasUnfinished && (
+        <p className="text-[0.75rem] text-muted-foreground">
+          Termina la participación de todos los celulares activos en Ventas antes de cerrar.
+        </p>
+      )}
+      {canOpen &&
+        online &&
+        pendingCount === 0 &&
+        !hasUnfinished &&
+        (summary.time_review_pending || summary.refund_review_pending) && (
+          <p className="text-[0.75rem] text-muted-foreground">
+            Resuelve las revisiones pendientes antes de cerrar la caja.
+          </p>
+        )}
+      {canOpen &&
+        online &&
+        pendingCount === 0 &&
+        !hasUnfinished &&
+        !summary.time_review_pending &&
+        !summary.refund_review_pending &&
+        lostDevices.length > 0 &&
+        !lostReason.trim() && (
+          <p className="text-[0.75rem] text-muted-foreground">
+            Escribe el motivo por celular perdido para habilitar el cierre.
+          </p>
+        )}
       {error && (
         <p role="alert" className="text-[0.75rem] text-destructive">
           {error}

@@ -1,5 +1,5 @@
-import { useImperativeHandle, useRef, useState } from "react";
-import type { FormEvent, Ref } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,6 @@ import {
 } from "./inventory-types";
 
 type EntryKind = "purchase" | "manual_entry";
-export type EntryHandle = { open: (itemId?: string) => void };
 type SyncResult = { quantity_base: number | null } | null | undefined;
 
 function canWriteEntries(
@@ -192,7 +191,6 @@ function entryNotice(online: boolean, result: SyncResult) {
 }
 
 export function InventoryEntry({
-  ref,
   client,
   business,
   items,
@@ -204,7 +202,6 @@ export function InventoryEntry({
   onDraftsChange,
   onSyncDraft,
 }: {
-  ref?: Ref<EntryHandle>;
   client: BackendClient;
   business: Business;
   items: InventoryItem[];
@@ -216,7 +213,6 @@ export function InventoryEntry({
   onDraftsChange: (businessId: string) => Promise<void>;
   onSyncDraft: (draft: InventoryDraft) => Promise<SyncResult>;
 }) {
-  const section = useRef<HTMLElement>(null);
   const [presentations, setPresentations] = useState<Presentation[]>([]),
     [presentationId, setPresentationId] = useState(""),
     [presentationName, setPresentationName] = useState("");
@@ -224,7 +220,9 @@ export function InventoryEntry({
     [entryKind, setEntryKind] = useState<EntryKind>("purchase"),
     [packageCount, setPackageCount] = useState("1"),
     [packageContent, setPackageContent] = useState(""),
-    [packageUnit, setPackageUnit] = useState<Unit>("kg"),
+    [packageUnit, setPackageUnit] = useState<Unit>(
+      () => items.find((item) => item.id === initialItemId)?.base_unit ?? "kg",
+    ),
     [quantity, setQuantity] = useState(""),
     [entryUnit, setEntryUnit] = useState<Unit>("unit"),
     [amount, setAmount] = useState("");
@@ -234,6 +232,8 @@ export function InventoryEntry({
     setItemId(id);
     setPresentationId("");
     setPresentations([]);
+    const match = items.find((item) => item.id === id);
+    if (match) setPackageUnit(match.base_unit);
     if (!id || !online) return;
     const result = await client.rpc("list_business_inventory_presentations", {
       p_business_id: business.id,
@@ -246,22 +246,23 @@ export function InventoryEntry({
     setPresentations(result.data as Presentation[]);
   }
 
-  useImperativeHandle(ref, () => ({
-    open(id?: string) {
-      if (id) {
-        setEntryKind("purchase");
-        setPackageCount("1");
-        setPackageContent("");
-        setPackageUnit(items.find((item) => item.id === id)?.base_unit ?? "kg");
-        setPresentationName("");
-        setQuantity("");
-        setAmount("");
-        void selectInventoryItem(id);
-      }
-      section.current?.focus({ preventScroll: true });
-      section.current?.scrollIntoView({ block: "start" });
-    },
-  }));
+  useEffect(() => {
+    if (!initialItemId || !online) return;
+    let alive = true;
+    void client
+      .rpc("list_business_inventory_presentations", {
+        p_business_id: business.id,
+        p_item_id: initialItemId,
+      })
+      .then((result) => {
+        if (!alive) return;
+        if (result.error) feedback.fail(errorText(result.error));
+        else setPresentations(result.data as Presentation[]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [business.id, client, initialItemId, online]);
 
   function choosePresentation(id: string) {
     setPresentationId(id);
@@ -332,7 +333,6 @@ export function InventoryEntry({
     <section
       className="business-card inventory-entry"
       id="registrar-entrada"
-      ref={section}
       tabIndex={-1}
       aria-labelledby="inventory-entry-title"
     >

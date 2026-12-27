@@ -98,7 +98,7 @@ export function HomeDirectSale({
         <div>
           <p className="text-[0.8125rem] text-muted-foreground">Venta directa</p>
           <h3 className="font-serif text-[1.5rem] leading-tight font-normal tracking-[-0.01em]">
-            Nuevo ticket
+            Nueva cuenta directa
           </h3>
         </div>
         <button
@@ -209,7 +209,7 @@ export function HomeDirectSale({
           onOpenChange={setKeypadOpen}
           mode="collect"
           title="Cobrar venta directa"
-          referenceLabel="Total del ticket"
+          referenceLabel="Total de la cuenta"
           referenceMinor={total}
           currency={currency}
           locale={business.locale}

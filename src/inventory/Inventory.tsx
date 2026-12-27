@@ -149,6 +149,11 @@ export function InventoryWorkspace({
           .
         </p>
       )}
+      {!canDoAdjust && items.some((item) => item.active) && (
+        <p className="mb-4 text-[0.8125rem] text-muted-foreground">
+          Registrar ajustes requiere «Registrar mermas y devoluciones físicas».
+        </p>
+      )}
       <div className="grid items-start gap-x-12 gap-y-10 min-[960px]:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {selectedItem && (
@@ -270,6 +275,42 @@ function InventoryBody({
   return workspace;
 }
 
+function InventoryDialog({
+  title,
+  error,
+  onClose,
+  children,
+}: {
+  title: string;
+  error: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-[1.375rem] font-normal">{title}</DialogTitle>
+        </DialogHeader>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[0.8125rem] text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FeedbackBanner({
   error,
   notice,
@@ -387,62 +428,58 @@ export function Inventory() {
                 onExitAdmin={() => setView("ledger")}
               />
               {data.business && entryDialog !== null && (
-                <Dialog
-                  open
-                  onOpenChange={(open) => {
-                    if (!open) setEntryDialog(null);
-                  }}
+                <InventoryDialog
+                  title="Registrar entrada"
+                  error={error}
+                  onClose={() => setEntryDialog(null)}
                 >
-                  <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
-                    <DialogHeader>
-                      <DialogTitle className="font-serif text-[1.375rem] font-normal">
-                        Registrar entrada
-                      </DialogTitle>
-                    </DialogHeader>
-                    <InventoryEntry
-                      key={entryDialog.itemId ?? "all"}
-                      client={client}
-                      business={data.business}
-                      items={items}
-                      authorization={data.authorization}
-                      actor={data.actor}
-                      canRecord={canRecordEntries(data)}
-                      feedback={feedback}
-                      initialItemId={entryDialog.itemId}
-                      onDraftsChange={data.refreshDrafts}
-                      onSyncDraft={data.syncDraft}
-                    />
-                  </DialogContent>
-                </Dialog>
+                  <InventoryEntry
+                    key={entryDialog.itemId ?? "all"}
+                    client={client}
+                    business={data.business}
+                    items={items}
+                    authorization={data.authorization}
+                    actor={data.actor}
+                    canRecord={canRecordEntries(data)}
+                    feedback={{
+                      ...feedback,
+                      confirm: (message) => {
+                        setNotice(message);
+                        setEntryDialog(null);
+                      },
+                    }}
+                    initialItemId={entryDialog.itemId}
+                    onDraftsChange={data.refreshDrafts}
+                    onSyncDraft={data.syncDraft}
+                  />
+                </InventoryDialog>
               )}
               {data.business && adjustDialog !== null && canAdjust(data) && (
-                <Dialog
-                  open
-                  onOpenChange={(open) => {
-                    if (!open) setAdjustDialog(null);
-                  }}
+                <InventoryDialog
+                  title="Registrar ajuste"
+                  error={error}
+                  onClose={() => setAdjustDialog(null)}
                 >
-                  <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
-                    <DialogHeader>
-                      <DialogTitle className="font-serif text-[1.375rem] font-normal">
-                        Registrar ajuste
-                      </DialogTitle>
-                    </DialogHeader>
-                    <InventoryAdjustments
-                      key={adjustDialog.itemId ?? "all"}
-                      client={client}
-                      business={data.business}
-                      items={items}
-                      adjustments={data.adjustments}
-                      returnableItems={data.returnableItems}
-                      authorization={data.authorization}
-                      actor={data.actor}
-                      feedback={feedback}
-                      initialItemId={adjustDialog.itemId}
-                      onRecorded={data.load}
-                    />
-                  </DialogContent>
-                </Dialog>
+                  <InventoryAdjustments
+                    key={adjustDialog.itemId ?? "all"}
+                    client={client}
+                    business={data.business}
+                    items={items}
+                    adjustments={data.adjustments}
+                    returnableItems={data.returnableItems}
+                    authorization={data.authorization}
+                    actor={data.actor}
+                    feedback={{
+                      ...feedback,
+                      confirm: (message) => {
+                        setNotice(message);
+                        setAdjustDialog(null);
+                      },
+                    }}
+                    initialItemId={adjustDialog.itemId}
+                    onRecorded={data.load}
+                  />
+                </InventoryDialog>
               )}
               <InventoryHistory
                 open={history !== null}

@@ -180,11 +180,16 @@ function ConsultAccess() {
   );
 }
 
-function isConsultOnly(access: Access, permissions: Record<string, boolean>) {
+function isConsultOnly(
+  access: Access,
+  permissions: Record<string, boolean>,
+  canManageTables: boolean,
+) {
   return (
     !access.configure &&
     !access.team &&
     !access.catalog &&
+    !canManageTables &&
     !permissions["devices.authorize"] &&
     !permissions["devices.revoke"]
   );
@@ -384,6 +389,11 @@ export function BusinessSetup() {
 
   if (!client) return <BackendMissing />;
 
+  const canManageTables = Boolean(
+    business?.enabled_modules.includes("mesas") &&
+    business.enabled_modules.includes("pedidos") &&
+    myPermissions["tables.write"],
+  );
   const feedback: Feedback = { working, perform, fail: setError, confirm: setNotice };
   return (
     <BusinessFrame
@@ -413,14 +423,7 @@ export function BusinessSetup() {
           )}
           {business && (
             <>
-              <SectionNav
-                access={access}
-                showTables={Boolean(
-                  business.enabled_modules.includes("mesas") &&
-                  business.enabled_modules.includes("pedidos") &&
-                  myPermissions["tables.write"],
-                )}
-              />
+              <SectionNav access={access} showTables={canManageTables} />
               {access.configure && (
                 <BusinessSettings
                   client={client}
@@ -432,18 +435,16 @@ export function BusinessSetup() {
                   onAccentChange={(accent) => setBusiness({ ...business, accent })}
                 />
               )}
-              {business.enabled_modules.includes("mesas") &&
-                business.enabled_modules.includes("pedidos") &&
-                myPermissions["tables.write"] && (
-                  <BusinessTables
-                    client={client}
-                    businessId={business.id}
-                    tables={tables}
-                    isOnline={online}
-                    feedback={feedback}
-                    onTablesChange={setTables}
-                  />
-                )}
+              {canManageTables && (
+                <BusinessTables
+                  client={client}
+                  businessId={business.id}
+                  tables={tables}
+                  isOnline={online}
+                  feedback={feedback}
+                  onTablesChange={setTables}
+                />
+              )}
               {access.team && (
                 <BusinessTeam
                   client={client}
@@ -466,7 +467,7 @@ export function BusinessSetup() {
                   feedback={feedback}
                 />
               )}
-              {isConsultOnly(access, myPermissions) && <ConsultAccess />}
+              {isConsultOnly(access, myPermissions, canManageTables) && <ConsultAccess />}
             </>
           )}
           <DeviceSettings
