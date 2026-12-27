@@ -200,10 +200,11 @@ export function InventoryEntry({
   actor,
   canRecord,
   feedback,
+  initialItemId,
   onDraftsChange,
   onSyncDraft,
 }: {
-  ref: Ref<EntryHandle>;
+  ref?: Ref<EntryHandle>;
   client: BackendClient;
   business: Business;
   items: InventoryItem[];
@@ -211,6 +212,7 @@ export function InventoryEntry({
   actor: string | null;
   canRecord: boolean;
   feedback: Feedback;
+  initialItemId?: string;
   onDraftsChange: (businessId: string) => Promise<void>;
   onSyncDraft: (draft: InventoryDraft) => Promise<SyncResult>;
 }) {
@@ -218,7 +220,7 @@ export function InventoryEntry({
   const [presentations, setPresentations] = useState<Presentation[]>([]),
     [presentationId, setPresentationId] = useState(""),
     [presentationName, setPresentationName] = useState("");
-  const [itemId, setItemId] = useState(""),
+  const [itemId, setItemId] = useState(initialItemId ?? ""),
     [entryKind, setEntryKind] = useState<EntryKind>("purchase"),
     [packageCount, setPackageCount] = useState("1"),
     [packageContent, setPackageContent] = useState(""),

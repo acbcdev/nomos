@@ -52,6 +52,7 @@ export function InventoryAdjustments({
   authorization,
   actor,
   feedback,
+  initialItemId,
   onRecorded,
 }: {
   ref?: Ref<AdjustmentHandle>;
@@ -63,10 +64,11 @@ export function InventoryAdjustments({
   authorization: LocalDeviceAuthorization | null;
   actor: string | null;
   feedback: Feedback;
+  initialItemId?: string;
   onRecorded: () => Promise<void>;
 }) {
   const section = useRef<HTMLElement>(null);
-  const [itemId, setItemId] = useState(""),
+  const [itemId, setItemId] = useState(initialItemId ?? ""),
     [kind, setKind] = useState<AdjustmentKind>("loss"),
     [quantity, setQuantity] = useState(""),
     [reason, setReason] = useState(""),

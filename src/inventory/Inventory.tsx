@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { ArrowLeft, ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-react";
+import type { BackendClient } from "@/business/business-types";
 import { BusinessFrame } from "@/business/BusinessFrame";
 import { ModuleAccessNotice } from "@/business/ModuleAccess";
 import { Lede, PageHead, Section } from "@/business/Page";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
 import { errorText, type Feedback } from "./inventory-types";
@@ -14,12 +16,8 @@ import {
   InventoryCatalog,
   ProductRecipes,
 } from "./InventoryAdministration";
-import {
-  InventoryAdjustments,
-  ReactivationCount,
-  type AdjustmentHandle,
-} from "./InventoryAdjustments";
-import { InventoryEntry, PendingEntries, type EntryHandle } from "./InventoryEntry";
+import { InventoryAdjustments, ReactivationCount } from "./InventoryAdjustments";
+import { InventoryEntry, PendingEntries } from "./InventoryEntry";
 import { InventoryHistory } from "./InventoryHistory";
 import { InventoryLedger, ItemFicha } from "./InventoryLedger";
 import { InventoryStock } from "./InventoryStock";
@@ -59,50 +57,78 @@ function isReady(data: InventoryData) {
   );
 }
 
-function InventoryManagement({ children }: { children: ReactNode }) {
+function InventoryManagement({ onBack, children }: { onBack: () => void; children: ReactNode }) {
   return (
     <Section
       id="administracion-inventario"
-      title="Administración y ajustes"
-      action={<Settings2 size={18} className="text-muted-foreground" aria-hidden="true" />}
-      className="mt-12"
+      title="Administración"
+      action={
+        <Button type="button" variant="outline" size="sm" onClick={onBack}>
+          <ArrowLeft size={15} aria-hidden="true" />
+          Volver al inventario
+        </Button>
+      }
     >
       <p className="mb-4 text-[0.875rem] text-muted-foreground">
-        Catálogo, recetas, cupos por celular y correcciones de existencias.
+        Catálogo, recetas, cupos por dispositivo y vínculos con gastos.
       </p>
       {children}
     </Section>
   );
 }
 
-function InventoryWorkspace({
-  data,
-  feedback,
-  selectedItemId,
-  onSelectItem,
-  onOpenEntry,
-  onOpenAdjust,
-  entry,
-  adjustment,
-}: {
+export type InventoryWorkspaceProps = {
+  client: BackendClient;
   data: InventoryData;
   feedback: Feedback;
+  view: "ledger" | "admin";
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
   onOpenEntry: (itemId?: string) => void;
   onOpenAdjust: (itemId?: string) => void;
-  entry: RefObject<EntryHandle | null>;
-  adjustment: RefObject<AdjustmentHandle | null>;
-}) {
+  onExitAdmin: () => void;
+};
+
+export function InventoryWorkspace({
+  client: activeClient,
+  data,
+  feedback,
+  view,
+  selectedItemId,
+  onSelectItem,
+  onOpenEntry,
+  onOpenAdjust,
+  onExitAdmin,
+}: InventoryWorkspaceProps) {
   const business = data.business;
-  if (!client || !business) return null;
+  if (!business) return null;
   const { items } = data;
   const { online } = feedback;
   const canRecord = canRecordEntries(data);
   const canDoAdjust = canAdjust(data);
   const pendingDrafts = data.drafts.filter((draft) => draft.status === "pending");
   const selectedItem = items.find((item) => item.id === selectedItemId && item.active);
-  const section = { client, business, feedback, onSaved: data.load };
+  const section = { client: activeClient, business, feedback, onSaved: data.load };
+  if (view === "admin") {
+    return (
+      <InventoryManagement onBack={onExitAdmin}>
+        <InventoryCatalog {...section} products={data.products} />
+        <ProductRecipes
+          {...section}
+          products={data.products}
+          recipes={data.inventoryRecipes}
+          links={data.productRecipeLinks}
+        />
+        <DeviceAllocations {...section} items={items} allocations={data.allocations} />
+        <ExpenseInventoryLinks
+          {...section}
+          expenses={data.expenses}
+          movements={data.movements}
+          links={data.links}
+        />
+      </InventoryManagement>
+    );
+  }
   return (
     <>
       {!online && (
@@ -171,50 +197,6 @@ function InventoryWorkspace({
           />
         </div>
       </div>
-      <div className="mt-10">
-        <InventoryEntry
-          ref={entry}
-          client={client}
-          business={business}
-          items={items}
-          authorization={data.authorization}
-          actor={data.actor}
-          canRecord={canRecord}
-          feedback={feedback}
-          onDraftsChange={data.refreshDrafts}
-          onSyncDraft={data.syncDraft}
-        />
-      </div>
-      <InventoryManagement>
-        <InventoryCatalog {...section} products={data.products} />
-        <ProductRecipes
-          {...section}
-          products={data.products}
-          recipes={data.inventoryRecipes}
-          links={data.productRecipeLinks}
-        />
-        <DeviceAllocations {...section} items={items} allocations={data.allocations} />
-        {canDoAdjust && (
-          <InventoryAdjustments
-            ref={adjustment}
-            client={client}
-            business={business}
-            items={items}
-            adjustments={data.adjustments}
-            returnableItems={data.returnableItems}
-            authorization={data.authorization}
-            actor={data.actor}
-            feedback={feedback}
-            onRecorded={data.load}
-          />
-        )}
-        <ExpenseInventoryLinks
-          {...section}
-          expenses={data.expenses}
-          movements={data.movements}
-          links={data.links}
-        />
-      </InventoryManagement>
     </>
   );
 }
@@ -311,8 +293,9 @@ function FeedbackBanner({
 export function Inventory() {
   const data = useInventory();
   const online = useOnline();
-  const entry = useRef<EntryHandle>(null);
-  const adjustment = useRef<AdjustmentHandle>(null);
+  const [view, setView] = useState<"ledger" | "admin">("ledger");
+  const [entryDialog, setEntryDialog] = useState<{ itemId?: string } | null>(null);
+  const [adjustDialog, setAdjustDialog] = useState<{ itemId?: string } | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [history, setHistory] = useState<{ itemId?: string } | null>(null);
   const [working, setWorking] = useState(false),
@@ -338,8 +321,8 @@ export function Inventory() {
     );
   const feedback: Feedback = { working, online, perform, fail: setError, confirm: setNotice };
   const ready = isReady(data);
-  const openEntry = (itemId?: string) => entry.current?.open(itemId);
-  const openAdjust = (itemId?: string) => adjustment.current?.open(itemId);
+  const openEntry = (itemId?: string) => setEntryDialog({ itemId });
+  const openAdjust = (itemId?: string) => setAdjustDialog({ itemId });
   const items = data.items;
   const activeCount = data.drafts.filter((draft) => draft.status === "pending").length;
   const operator = data.authorization?.authorizedUsers.find((u) => u.id === data.actor)?.email;
@@ -366,12 +349,14 @@ export function Inventory() {
               <Button variant="outline" type="button" onClick={() => setHistory({})}>
                 <ClipboardList data-icon="inline-start" aria-hidden="true" /> Movimientos
               </Button>
-              <a
-                href="#administracion-inventario"
-                className="inline-flex min-h-10 items-center px-3 text-[0.8125rem] font-semibold text-muted-foreground underline decoration-border underline-offset-[3px] hover:text-foreground"
+              <Button
+                variant={view === "admin" ? "secondary" : "outline"}
+                type="button"
+                onClick={() => setView((current) => (current === "admin" ? "ledger" : "admin"))}
               >
-                Administración
-              </a>
+                <Settings2 data-icon="inline-start" aria-hidden="true" />
+                {view === "admin" ? "Ver inventario" : "Administración"}
+              </Button>
               {items.some((item) => item.active) && canAdjust(data) && (
                 <Button variant="outline" type="button" onClick={() => openAdjust()}>
                   Ajustar
@@ -391,15 +376,74 @@ export function Inventory() {
           workspace={
             <>
               <InventoryWorkspace
+                client={client}
                 data={data}
                 feedback={feedback}
+                view={view}
                 selectedItemId={selectedItemId}
                 onSelectItem={setSelectedItemId}
-                entry={entry}
-                adjustment={adjustment}
                 onOpenEntry={openEntry}
                 onOpenAdjust={openAdjust}
+                onExitAdmin={() => setView("ledger")}
               />
+              {data.business && entryDialog !== null && (
+                <Dialog
+                  open
+                  onOpenChange={(open) => {
+                    if (!open) setEntryDialog(null);
+                  }}
+                >
+                  <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
+                    <DialogHeader>
+                      <DialogTitle className="font-serif text-[1.375rem] font-normal">
+                        Registrar entrada
+                      </DialogTitle>
+                    </DialogHeader>
+                    <InventoryEntry
+                      key={entryDialog.itemId ?? "all"}
+                      client={client}
+                      business={data.business}
+                      items={items}
+                      authorization={data.authorization}
+                      actor={data.actor}
+                      canRecord={canRecordEntries(data)}
+                      feedback={feedback}
+                      initialItemId={entryDialog.itemId}
+                      onDraftsChange={data.refreshDrafts}
+                      onSyncDraft={data.syncDraft}
+                    />
+                  </DialogContent>
+                </Dialog>
+              )}
+              {data.business && adjustDialog !== null && canAdjust(data) && (
+                <Dialog
+                  open
+                  onOpenChange={(open) => {
+                    if (!open) setAdjustDialog(null);
+                  }}
+                >
+                  <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
+                    <DialogHeader>
+                      <DialogTitle className="font-serif text-[1.375rem] font-normal">
+                        Registrar ajuste
+                      </DialogTitle>
+                    </DialogHeader>
+                    <InventoryAdjustments
+                      key={adjustDialog.itemId ?? "all"}
+                      client={client}
+                      business={data.business}
+                      items={items}
+                      adjustments={data.adjustments}
+                      returnableItems={data.returnableItems}
+                      authorization={data.authorization}
+                      actor={data.actor}
+                      feedback={feedback}
+                      initialItemId={adjustDialog.itemId}
+                      onRecorded={data.load}
+                    />
+                  </DialogContent>
+                </Dialog>
+              )}
               <InventoryHistory
                 open={history !== null}
                 onOpenChange={(open) => {
