@@ -103,6 +103,41 @@ test("ExpenseForm muestra vista previa de caja al marcar pago desde caja y valid
   expect(screen.getByText(/214\.500/)).toBeVisible();
 });
 
+test("ExpenseForm deja el gasto pendiente sin error si falla la sincronización", async () => {
+  const storeDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
+  const syncDraft = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("red caída"));
+  let result: string | undefined;
+  const run = vi.fn<(action: () => Promise<string>) => Promise<void>>(async (fn) => {
+    result = await fn();
+  });
+
+  render(
+    <ExpenseForm
+      business={business}
+      authorization={authorization}
+      actorId="actor-1"
+      permissions={{ "expenses.write": true }}
+      cashRegisterId={null}
+      cashExpectedMinor={null}
+      online
+      working={false}
+      run={run}
+      storeDraft={storeDraft}
+      syncDraft={syncDraft}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("Importe (COP)"), { target: { value: "48000" } });
+  fireEvent.change(screen.getByLabelText("Concepto"), { target: { value: "Azúcar" } });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+
+  await vi.waitFor(() =>
+    expect(result).toBe("Gasto guardado en este celular. Pendiente de sincronizar."),
+  );
+  expect(storeDraft).toHaveBeenCalledTimes(1);
+  expect(syncDraft).toHaveBeenCalledTimes(1);
+});
+
 test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {
   const entries: ExpenseEntry[] = Array.from({ length: 14 }, (_, index) => ({
     id: `e-${index}`,

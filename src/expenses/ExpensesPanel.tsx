@@ -157,7 +157,12 @@ export function ExpenseForm({
       setPayFromCash(false);
       clearFile();
       if (!online) return "Gasto guardado en este celular. Pendiente de sincronizar.";
-      await syncDraft(draft);
+      // Ya quedó guardado y el formulario vacío: un error acá no debe invitar a registrarlo otra vez.
+      const synced = await syncDraft(draft).then(
+        () => true,
+        () => false,
+      );
+      if (!synced) return "Gasto guardado en este celular. Pendiente de sincronizar.";
       return payFromCash ? "Gasto registrado y salida de caja guardada." : "Gasto registrado.";
     });
   }
