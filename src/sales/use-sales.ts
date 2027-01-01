@@ -286,9 +286,9 @@ export function useSales() {
               name: name.trim(),
               shape: "cuadrada",
               // Off the plan until someone places it.
-              area: null as unknown as string,
-              col: null as unknown as number,
-              row: null as unknown as number,
+              area: null,
+              col: null,
+              row: null,
             },
           ],
         }),
