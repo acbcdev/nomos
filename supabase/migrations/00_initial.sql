@@ -4,6 +4,13 @@
 
 create schema private;
 
+create function private.all_permissions() returns text[] language sql immutable as $$
+  select array[
+    'businesses.write','members.write','products.write','accounts.write','orders.write','tables.write',
+    'cash_registers.write','payments.write','payments.review','inventory.write','inventory.adjust',
+    'expenses.write','notes.write','costs.read']
+$$;
+
 ---------------------------------------------------------------------------
 -- Tables
 ---------------------------------------------------------------------------
@@ -35,10 +42,7 @@ create table public.members (
   user_id uuid unique references auth.users, -- one business per user for now
   email text not null check (email = lower(trim(email)) and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and char_length(email) <= 254),
   name text check (char_length(name) between 1 and 80),
-  permissions text[] not null default '{}' check (permissions <@ array[
-    'businesses.write','members.write','products.write','accounts.write','orders.write','tables.write',
-    'cash_registers.write','payments.write','payments.review','inventory.write','inventory.adjust',
-    'expenses.write','notes.write','costs.read']),
+  permissions text[] not null default '{}' check (permissions <@ private.all_permissions()),
   operation_id uuid, -- the invitation; empty for the founder
   unique (business_id, id),
   unique (business_id, email)
@@ -141,6 +145,7 @@ create table public.account_items (
   ready_quantity integer not null default 0 check (ready_quantity >= 0),
   delivered_quantity integer not null default 0 check (delivered_quantity >= 0),
   cancelled_quantity integer not null default 0 check (cancelled_quantity >= 0),
+  charged_quantity integer check (charged_quantity >= 0), -- units in the charge, once the account is paid
   unique (business_id, id),
   check ((sale_mode = 'quantity') = (quantity is not null)),
   check (ready_quantity + delivered_quantity + cancelled_quantity <= coalesce(quantity, 1)),
@@ -321,10 +326,7 @@ begin
   if my_email is null then raise exception 'Sesión con correo requerida' using errcode = '42501'; end if;
   insert into public.businesses (name) values (trim(p_name)) returning id into created;
   insert into public.members (business_id, user_id, email, name, permissions)
-  values (created, auth.uid(), my_email, nullif(trim(p_member_name), ''), array[
-    'businesses.write','members.write','products.write','accounts.write','orders.write','tables.write',
-    'cash_registers.write','payments.write','payments.review','inventory.write','inventory.adjust',
-    'expenses.write','notes.write','costs.read']);
+  values (created, auth.uid(), my_email, nullif(trim(p_member_name), ''), private.all_permissions());
   return created;
 end $$;
 
@@ -435,6 +437,18 @@ end $$;
 create function private.found_or_fail(ok boolean, what text) returns void language plpgsql immutable as $$
 begin
   if not ok then raise exception '% no encontrado', what using errcode = 'P0002'; end if;
+end $$;
+
+-- For operations that touch a second area besides the one their type belongs to.
+create function private.require(o public.operations, p_permission text, p_module text default null) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if not exists (select 1 from public.members where id = o.member_id and p_permission = any (permissions)) then
+    raise exception 'Permiso requerido: %', p_permission using errcode = '42501';
+  end if;
+  if p_module is not null and not exists (select 1 from public.businesses where id = o.business_id and p_module = any (modules)) then
+    raise exception 'El módulo % está desactivado', p_module using errcode = '55000';
+  end if;
 end $$;
 
 ---------------------------------------------------------------------------
@@ -603,16 +617,18 @@ begin
   end if;
 end $$;
 
--- A price the product has or once had: an offline sale keeps the price of its moment.
-create function private.price(product public.products, asked bigint) returns bigint
+-- A value the product has or once had: an offline sale keeps the name and price of its moment.
+create function private.recorded(product public.products, key text, asked text, current_value text, at timestamptz) returns text
 language plpgsql stable set search_path = '' as $$
+declare saves text[];
 begin
-  if asked is null or asked = product.price then return product.price; end if;
-  if exists (select 1 from public.operations where business_id = product.business_id and type = 'product.save'
-    and (id = product.id or data ->> 'product_id' = product.id::text) and (data ->> 'price')::bigint = asked) then
-    return asked;
-  end if;
-  raise exception 'Ese precio no corresponde al producto';
+  -- Every value this product was saved with, newest first, with those already in force at the moment of the sale ahead.
+  select array_agg(trim(data ->> key) order by recorded_at <= at desc, recorded_at desc) into saves
+    from public.operations where business_id = product.business_id and type = 'product.save'
+    and (id = product.id or data ->> 'product_id' = product.id::text);
+  if asked is null then return coalesce(saves[1], current_value); end if;
+  if asked = current_value or asked = any (saves) then return asked; end if;
+  raise exception 'El producto nunca tuvo ese %', case key when 'price' then 'precio' else 'nombre' end;
 end $$;
 
 create function private.deliver(o public.operations, item public.account_items, units integer) returns void
@@ -629,12 +645,13 @@ begin
 end $$;
 
 create function private.op_item_add(o public.operations) returns void language plpgsql set search_path = '' as $$
-declare account public.accounts; product public.products; item public.account_items; price bigint; quantity integer; amount bigint;
+declare account public.accounts; product public.products; item public.account_items; price bigint; name text; quantity integer; amount bigint;
 begin
   account := private.open_account(o.business_id, (o.data ->> 'account_id')::uuid);
   select * into product from public.products where business_id = o.business_id and id = (o.data ->> 'product_id')::uuid and active;
   perform private.found_or_fail(found, 'Producto activo');
-  price := private.price(product, (o.data ->> 'price')::bigint);
+  price := private.recorded(product, 'price', o.data ->> 'price', product.price::text, o.recorded_at)::bigint;
+  name := private.recorded(product, 'name', trim(o.data ->> 'name'), product.name, o.recorded_at);
   if product.sale_mode = 'quantity' then
     quantity := private.need(o.data, 'quantity')::integer;
     if quantity not between 1 and 100000 then raise exception 'Cantidad inválida'; end if;
@@ -644,7 +661,7 @@ begin
     if amount <= 0 then raise exception 'Importe inválido'; end if;
   end if;
   insert into public.account_items (id, business_id, operation_id, account_id, product_id, name, price, sale_mode, quantity, amount)
-  values (o.id, o.business_id, o.id, account.id, product.id, product.name, price, product.sale_mode, quantity, amount)
+  values (o.id, o.business_id, o.id, account.id, product.id, name, price, product.sale_mode, quantity, amount)
   returning * into item;
   if (o.data ->> 'delivered')::boolean then perform private.deliver(o, item, coalesce(quantity, 1)); end if;
 end $$;
@@ -686,22 +703,24 @@ begin
 end $$;
 
 create function private.op_item_cancel(o public.operations) returns void language plpgsql set search_path = '' as $$
-declare item public.account_items := private.item(o); units integer; left_over boolean;
+declare item public.account_items := private.item(o); charge public.payments;
 begin
   perform private.need(o.data, 'reason');
-  units := private.units(o, item, coalesce(item.quantity, 1) - item.delivered_quantity - item.cancelled_quantity);
-  -- A charged product is cancelled only once its money was returned.
-  if exists (select 1 from public.accounts where id = item.account_id and status = 'paid') then
-    select coalesce(sum(p.amount), 0) > coalesce(sum((select sum(r.amount) from public.refunds r where r.payment_id = p.id and r.status <> 'duplicate')), 0)
-      into left_over from public.payments p where p.account_id = item.account_id and p.status = 'valid';
-    if left_over and coalesce((select sum(coalesce(r.quantity, 1)) from public.refunds r
-        where r.account_item_id = item.id and r.status <> 'duplicate'), 0) < item.cancelled_quantity + units then
-      raise exception 'Reembolsa el producto antes de cancelarlo';
-    end if;
-  end if;
-  update public.account_items set cancelled_quantity = cancelled_quantity + units,
-    ready_quantity = least(ready_quantity, coalesce(quantity, 1) - delivered_quantity - cancelled_quantity - units)
+  update public.account_items set
+    cancelled_quantity = cancelled_quantity + private.units(o, item, coalesce(item.quantity, 1) - item.delivered_quantity - item.cancelled_quantity),
+    ready_quantity = least(ready_quantity, coalesce(quantity, 1) - delivered_quantity - cancelled_quantity
+      - private.units(o, item, coalesce(item.quantity, 1) - item.delivered_quantity - item.cancelled_quantity))
     where id = item.id;
+  -- A charged unit is cancelled only once its money was returned, by item or with the whole charge.
+  select * into item from public.account_items where id = item.id;
+  select p.* into charge from public.payments p join public.operations made on made.id = p.operation_id
+    where p.account_id = item.account_id and p.status = 'valid' order by made.received_at limit 1;
+  if found
+    and charge.amount > coalesce((select sum(r.amount) from public.refunds r where r.payment_id = charge.id and r.status <> 'duplicate'), 0)
+    and item.charged_quantity - (coalesce(item.quantity, 1) - item.cancelled_quantity)
+      > coalesce((select sum(coalesce(r.quantity, 1)) from public.refunds r where r.account_item_id = item.id and r.status <> 'duplicate'), 0) then
+    raise exception 'Reembolsa el producto antes de cancelarlo';
+  end if;
   perform private.close_if_empty(item.account_id);
 end $$;
 
@@ -743,6 +762,12 @@ begin
   return target;
 end $$;
 
+create function private.order_paid(p_order_id uuid) returns bigint language sql stable set search_path = '' as $$
+  select (coalesce(sum(p.amount), 0) - coalesce(sum((select sum(r.amount) from public.refunds r
+    where r.payment_id = p.id and r.status <> 'duplicate')), 0))::bigint
+  from public.payments p where p.order_id = p_order_id and p.status <> 'duplicate'
+$$;
+
 create function private.op_payment_create(o public.operations) returns void language plpgsql set search_path = '' as $$
 declare register uuid := private.register(o); method text := private.need(o.data, 'method');
   amount bigint := private.need(o.data, 'amount')::bigint; received bigint; status text := 'valid';
@@ -755,7 +780,7 @@ begin
   if o.data ->> 'order_id' is not null then
     select * into target from public.orders where business_id = o.business_id and id = (o.data ->> 'order_id')::uuid;
     perform private.found_or_fail(found, 'Encargo');
-    if amount + coalesce((select sum(p.amount) from public.payments p where p.order_id = target.id and p.status <> 'duplicate'), 0) > target.total then
+    if amount + private.order_paid(target.id) > target.total then
       raise exception 'El cobro supera el total del encargo';
     end if;
   else
@@ -768,6 +793,7 @@ begin
       if amount <> private.account_total(account.id) then raise exception 'El total de la cuenta es otro'; end if;
       if account.cash_entry_mode = 'exact' and received <> amount then raise exception 'Este negocio cobra con efectivo exacto'; end if;
       update public.accounts set status = 'paid' where id = account.id;
+      update public.account_items set charged_quantity = coalesce(quantity, 1) - cancelled_quantity where account_id = account.id;
     end if;
   end if;
   insert into public.payments (id, business_id, operation_id, account_id, order_id, cash_register_id, method, amount, received, reference, status)
@@ -816,7 +842,7 @@ begin
       raise exception 'El importe no corresponde al producto';
     end if;
     excess := amount > remaining or coalesce(quantity, 1) + coalesce((select sum(coalesce(r.quantity, 1)) from public.refunds r
-      where r.account_item_id = item.id and r.status <> 'duplicate'), 0) > coalesce(item.quantity, 1);
+      where r.account_item_id = item.id and r.status <> 'duplicate'), 0) > item.charged_quantity;
   end if;
   insert into public.refunds (id, business_id, operation_id, payment_id, cash_register_id, account_item_id, quantity, amount, reason, status)
   values (o.id, o.business_id, o.id, payment.id, register, item.id, quantity, amount, private.need(o.data, 'reason'),
@@ -861,9 +887,7 @@ declare register uuid;
 begin
   if o.data ->> 'cash_register_id' is not null then
     register := private.register(o);
-    if not exists (select 1 from public.members where id = o.member_id and 'payments.write' = any (permissions)) then
-      raise exception 'Permiso requerido: payments.write' using errcode = '42501';
-    end if;
+    perform private.require(o, 'payments.write');
   end if;
   insert into public.expenses (id, business_id, operation_id, amount, description, receipt_path, cash_register_id)
   values (o.id, o.business_id, o.id, private.need(o.data, 'amount')::bigint, private.need(o.data, 'description'),
@@ -906,10 +930,6 @@ returns void language sql set search_path = '' as $$
   values (o.business_id, o.id, item, type, quantity, account_item, o.data ->> 'reason')
 $$;
 
-create function private.stock(p_item uuid) returns numeric language sql stable set search_path = '' as $$
-  select coalesce(sum(quantity), 0) from public.inventory_movements where inventory_item_id = p_item
-$$;
-
 -- Delivering a product takes either its own stock or the ingredients of its recipe. Stock may go negative.
 create function private.consume(o public.operations, p_product uuid, units integer, account_item uuid default null)
 returns void language plpgsql set search_path = '' as $$
@@ -923,7 +943,9 @@ begin
   end if;
   perform private.move_stock(o, i.id, 'consumption', -round(private.convert(g.quantity, g.unit, i.unit) * units / r.yield_quantity, 6), account_item)
     from public.products p
-    join public.recipes r on r.id = p.recipe_id and r.version = p.recipe_version
+    join public.recipes r on r.id = p.recipe_id and r.version = coalesce(
+      (select max(v.version) from public.recipes v join public.operations saved on saved.id = v.operation_id
+        where v.id = p.recipe_id and saved.recorded_at <= o.recorded_at), p.recipe_version)
     join public.recipe_ingredients g on g.recipe_id = r.id and g.version = r.version
     join public.inventory_items i on i.id = g.inventory_item_id
     where p.id = p_product;
@@ -1007,9 +1029,7 @@ begin
     coalesce(o.data ->> 'unit', item.unit), item.unit);
   total := content * coalesce(packages, 1);
   if total is null or total <= 0 then raise exception 'Cantidad o unidad inválida'; end if;
-  if expense is not null and not exists (select 1 from public.members where id = o.member_id and 'expenses.write' = any (permissions)) then
-    raise exception 'Permiso requerido: expenses.write' using errcode = '42501';
-  end if;
+  if expense is not null then perform private.require(o, 'expenses.write', 'gastos'); end if;
   insert into public.inventory_movements (id, business_id, operation_id, inventory_item_id, type, quantity, cost, package_quantity, package_content, expense_id)
   values (o.id, o.business_id, o.id, item.id, type, total, (o.data ->> 'cost')::bigint, packages,
     case when packages is not null then content end, expense);
@@ -1017,9 +1037,7 @@ end $$;
 
 create function private.op_expense_link(o public.operations) returns void language plpgsql set search_path = '' as $$
 begin
-  if not exists (select 1 from public.members where id = o.member_id and 'inventory.write' = any (permissions)) then
-    raise exception 'Permiso requerido: inventory.write' using errcode = '42501';
-  end if;
+  perform private.require(o, 'inventory.write', 'inventario');
   update public.inventory_movements set expense_id = private.need(o.data, 'expense_id')::uuid
     where business_id = o.business_id and id = (o.data ->> 'inventory_movement_id')::uuid
       and type in ('purchase', 'entry') and expense_id is null;
@@ -1039,7 +1057,8 @@ begin
   if type = 'loss' then
     perform private.move_stock(o, item.id, type, -quantity);
   elsif type = 'count' then
-    perform private.move_stock(o, item.id, type, quantity - private.stock(item.id));
+    perform private.move_stock(o, item.id, type, quantity
+      - coalesce((select sum(m.quantity) from public.inventory_movements m where m.inventory_item_id = item.id), 0));
   elsif type = 'return' then
     -- Only a finished product that came back fit for sale returns to stock.
     select * into source from public.account_items where business_id = o.business_id
@@ -1066,12 +1085,12 @@ begin
   select * into business from public.businesses where id = o.business_id;
   -- Compared with the moment it was taken, not with the moment it syncs.
   if due + at_time <= o.recorded_at at time zone business.time_zone then raise exception 'La hora de entrega ya pasó'; end if;
-  for line in select * from jsonb_to_recordset(o.data -> 'products') as l(product_id uuid, quantity integer, price bigint) loop
+  for line in select * from jsonb_to_recordset(o.data -> 'products') as l(product_id uuid, quantity integer, price bigint, name text) loop
     select * into product from public.products where business_id = o.business_id and id = line.product_id and active and sale_mode = 'quantity';
     if not found or line.quantity is null or line.quantity not between 1 and 999 then raise exception 'Productos inválidos'; end if;
-    price := private.price(product, line.price);
+    price := private.recorded(product, 'price', line.price::text, product.price::text, o.recorded_at)::bigint;
     total := total + price * line.quantity;
-    lines := lines || jsonb_build_object('product_id', product.id, 'name', product.name, 'quantity', line.quantity, 'price', price);
+    lines := lines || jsonb_build_object('product_id', product.id, 'name', private.recorded(product, 'name', trim(line.name), product.name, o.recorded_at), 'quantity', line.quantity, 'price', price);
   end loop;
   insert into public.orders (id, business_id, operation_id, number, customer_name, phone, due_date, due_time, note, products, total)
   values (o.id, o.business_id, o.id, (select coalesce(max(number), 0) + 1 from public.orders where business_id = o.business_id),
@@ -1083,7 +1102,7 @@ declare target public.orders;
 begin
   select * into target from public.orders where business_id = o.business_id and id = (o.data ->> 'order_id')::uuid and status = 'pending';
   perform private.found_or_fail(found, 'Encargo pendiente');
-  if coalesce((select sum(amount) from public.payments where order_id = target.id and status <> 'duplicate'), 0) < target.total then
+  if private.order_paid(target.id) < target.total then
     raise exception 'Cobra el saldo antes de entregar';
   end if;
   update public.orders set status = 'delivered' where id = target.id;
@@ -1119,7 +1138,8 @@ begin
   for r in select * from (values
     ('businesses', 'private.can_read(id)'),
     ('members', 'user_id = (select auth.uid()) or private.can_read(business_id, ''members.write'')'),
-    ('operations', 'member_id = private.member_id(business_id) or private.can_read(business_id, ''businesses.write'', ''payments.review'')'),
+    ('operations', 'member_id = private.member_id(business_id) or (private.can_read(business_id, ''businesses.write'', ''payments.review'')
+      and (type <> ''inventory.entry'' or private.can_read(business_id, ''costs.read'', ''inventory.write'')))'),
     ('products', 'private.can_read(business_id)'),
     ('tables', 'private.can_read(business_id)'),
     ('accounts', 'private.can_read(business_id)'),
@@ -1132,9 +1152,9 @@ begin
     ('expenses', 'private.can_read(business_id, ''expenses.write'', ''payments.write'', ''payments.review'', ''cash_registers.write'')'),
     ('inventory_items', 'private.can_read(business_id)'),
     ('inventory_movements', 'private.can_read(business_id, ''costs.read'', ''inventory.write'')'),
-    ('notes', 'private.can_read(business_id)'),
-    ('recipes', 'private.can_read(business_id)'),
-    ('recipe_ingredients', 'private.can_read(business_id)')
+    ('notes', 'private.can_read(business_id, ''notes.write'')'),
+    ('recipes', 'private.can_read(business_id, ''notes.write'', ''inventory.write'', ''costs.read'')'),
+    ('recipe_ingredients', 'private.can_read(business_id, ''notes.write'', ''inventory.write'', ''costs.read'')')
   ) p(name, rule) loop
     execute format('alter table public.%I enable row level security', r.name);
     execute format('create policy read on public.%I for select to authenticated using (%s)', r.name, r.rule);
