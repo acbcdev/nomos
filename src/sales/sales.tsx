@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
+import { PageLoading } from "@/business/page";
 import { SalesDesk } from "./sales-desk";
 import { client } from "@/sync/use-business";
 import { useSales, type SalesState } from "./use-sales";
@@ -45,9 +46,7 @@ export function Sales() {
         {ctx ? (
           <SalesDesk sales={sales} ctx={ctx} />
         ) : loading ? (
-          <p role="status" className="text-muted-foreground">
-            Cargando el turno…
-          </p>
+          <PageLoading label="Cargando el turno…" />
         ) : (
           <ModuleAccessNotice
             cause={{
