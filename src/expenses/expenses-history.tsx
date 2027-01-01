@@ -69,7 +69,7 @@ export function ExpensesHistory({
               key={id}
               type="button"
               aria-pressed={filter === id}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
               onClick={() => {
                 setFilter(id);
                 setPage(0);
@@ -83,7 +83,7 @@ export function ExpensesHistory({
       </div>
 
       <h2 className="mb-4 font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]">
-        Historial sincronizado
+        Historial
       </h2>
 
       {visible.length === 0 ? (
@@ -98,7 +98,10 @@ export function ExpensesHistory({
                 {day}
                 <span className="font-sans text-[0.8125rem] text-faint tabular-nums">
                   {items.length}
-                  {(totals[day] ?? 0) > items.length ? ` de ${totals[day]}` : ""}
+                  {(totals[day]?.count ?? 0) > items.length ? ` de ${totals[day]!.count}` : ""}
+                </span>
+                <span className="ml-auto font-sans text-[0.8125rem] text-muted-foreground tabular-nums">
+                  {formatExpenseMoney(totals[day]?.amount ?? BigInt(0), business)}
                 </span>
               </h3>
               <ul>
@@ -146,11 +149,11 @@ function HistoryRow({
 }) {
   const detailParts = [
     entry.cash && "Caja",
-    entry.pending && entry.hasReceipt
-      ? "Comprobante guardado localmente"
-      : entry.hasReceipt
-        ? "Con comprobante"
-        : "Sin comprobante",
+    !entry.hasReceipt
+      ? "Sin comprobante"
+      : entry.waitingReceipt
+        ? "Comprobante por subir"
+        : "Con comprobante",
     entry.linkedPurchase && "Vinculado",
   ].filter(Boolean);
   return (
@@ -158,12 +161,12 @@ function HistoryRow({
       <button
         type="button"
         aria-pressed={active}
-        className={`-mx-3 grid min-h-14 w-[calc(100%+1.5rem)] grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/55 min-[600px]:grid-cols-[3.25rem_minmax(0,1fr)_auto_6.5rem] ${
+        className={`-mx-3 grid min-h-14 w-[calc(100%+1.5rem)] grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/55 min-[600px]:grid-cols-[4.5rem_minmax(0,1fr)_auto_6.5rem] ${
           active ? "bg-muted shadow-[inset_3px_0_0_var(--accent-ink)]" : ""
         }`}
         onClick={() => onSelect(entry.id)}
       >
-        <time className="text-[0.8125rem] text-faint tabular-nums">
+        <time className="text-[0.8125rem] whitespace-nowrap text-faint tabular-nums">
           {timeLabelFor(entry.recordedAt, business.locale, business.time_zone) || "—"}
         </time>
         <span className="min-w-0 wrap-anywhere">

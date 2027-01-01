@@ -130,3 +130,17 @@ test("un rechazo queda en lo pendiente con su motivo hasta descartarlo", async (
   await act(() => hook.current.discard(id!));
   expect(hook.current.pending).toEqual([]);
 });
+
+test("lo registrado sin conexión sale solo al volver la red", async () => {
+  const hook = await open();
+  const network = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  await act(async () => {
+    await hook.current.record("note.create", { name: "a", text: "b" });
+  });
+  expect(server.applied).toEqual([]);
+
+  network.mockRestore();
+  act(() => void window.dispatchEvent(new Event("online")));
+  await waitFor(() => expect(hook.current.pending).toEqual([]));
+  expect(server.applied).toHaveLength(1);
+});
