@@ -18,6 +18,7 @@ En Linux, instalar también las dependencias del sistema que requiera Playwright
 | Comando | Resultado |
 | --- | --- |
 | `pnpm dev` | Inicia Vite para desarrollo; muestra la URL local. |
+| `pnpm dev:demo` | Abre la app con un negocio de ejemplo y una base temporal en memoria; no usa `.env.local` ni sale del equipo. Entrar con `demo@nomos.test` y `123456`. `DEMO_LATENCY=300` simula una red lenta (ms) y `DEMO_PORT` cambia el puerto. |
 | `pnpm lint` | Ejecuta Oxlint. |
 | `pnpm typecheck` | Comprueba tipos de aplicación, pruebas y configuración con TypeScript estricto. |
 | `pnpm test` | Ejecuta Vitest; admite pruebas de reglas e integración. |

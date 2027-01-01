@@ -1,23 +1,17 @@
-import { cn } from "cn";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead } from "@/business/page";
-import { SalesSections } from "./sales-sections";
+import { SalesDesk } from "./sales-desk";
 import { client } from "@/sync/use-business";
-import { useSales } from "./use-sales";
-
-// Sales screens stack card content and use shorter selects than the other modules.
-const salesSurface =
-  "**:data-[slot=card]:grid **:data-[slot=card]:gap-[18px] [&_select]:min-h-10! [&_select]:rounded-[10px]! [&_select]:border! [&_select]:border-border! [&_select]:bg-card! [&_select]:px-3! [&_select]:py-2! [&_select]:[font:inherit]! [&_select]:text-inherit!";
+import { useSales, type SalesState } from "./use-sales";
 
 export function Sales() {
   const sales = useSales();
-  const { activeSalesLink, business, ctx, error, loading, member, notice, pendingSalesCount } =
-    sales;
+  const { business, ctx, loading, member, pendingSalesCount } = sales;
   if (!client)
     return (
-      <main className={salesSurface}>
+      <main>
         <Alert data-tone="error">
           <AlertTitle>Backend sin configurar</AlertTitle>
           <AlertDescription>
@@ -26,18 +20,35 @@ export function Sales() {
         </Alert>
       </main>
     );
-  const content = (
-    <>
+  return (
+    <BusinessFrame
+      business={business}
+      permissions={Object.fromEntries(member?.permissions.map((id) => [id, true]) ?? [])}
+      active="pedidos"
+      operator={member?.email}
+      pending={
+        ctx
+          ? {
+              count: pendingSalesCount,
+              scope: "ventas",
+              syncing: sales.syncing,
+              onSync: () => void sales.syncSales(),
+            }
+          : undefined
+      }
+    >
       <main
         id="business-content"
         tabIndex={-1}
-        className={cn(
-          salesSurface,
-          "mx-auto grid w-full max-w-[76rem] gap-5 px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8",
-        )}
+        className="mx-auto grid w-full max-w-[76rem] gap-5 px-[clamp(20px,4vw,40px)] pt-4 pb-20 outline-none"
       >
-        <SalesHeading tables={activeSalesLink === "mesas"} />
-        {!ctx && !loading && (
+        {ctx ? (
+          <SalesDesk sales={sales} ctx={ctx} />
+        ) : loading ? (
+          <p role="status" className="text-muted-foreground">
+            Cargando el turno…
+          </p>
+        ) : (
           <ModuleAccessNotice
             cause={{
               kind: "no-session",
@@ -45,42 +56,44 @@ export function Sales() {
             }}
           />
         )}
-        <SalesSections sales={sales} />
-        {notice && (
-          <Alert role="status" data-tone="success">
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        )}
-        {error && (
-          <Alert role="alert" data-tone="error">
-            <AlertTitle>Revisa la venta</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <Toast sales={sales} />
       </main>
-    </>
-  );
-  return (
-    <BusinessFrame
-      business={business}
-      permissions={Object.fromEntries(member?.permissions.map((id) => [id, true]) ?? [])}
-      active={activeSalesLink}
-      operator={member?.email}
-      pending={ctx ? { count: pendingSalesCount, scope: "ventas" } : undefined}
-    >
-      {content}
     </BusinessFrame>
   );
 }
 
-function SalesHeading({ tables }: { tables: boolean }) {
+/** What just happened, where the thumb is. An error stays until it is dismissed. */
+function Toast({ sales }: { sales: SalesState }) {
+  const { error, notice, dismiss } = sales;
+  const [seen, setSeen] = useState("");
+  useEffect(() => {
+    if (!notice || error) return;
+    const timer = setTimeout(dismiss, 4000);
+    return () => clearTimeout(timer);
+  }, [notice, error, dismiss]);
+  const text = error && error !== seen ? error : notice;
   return (
-    <PageHead eyebrow="Servicio" title={tables ? "Mesas" : "Pedidos"} className="mb-6">
-      <Lede>
-        {tables
-          ? "Encuentra una mesa y continúa la atención de sus cuentas."
-          : "Cuenta, productos y efectivo en un solo recorrido."}
-      </Lede>
-    </PageHead>
+    <div className="pointer-events-none fixed inset-x-4 bottom-20 z-60 grid justify-items-center">
+      {text && (
+        <p
+          role={text === error ? "alert" : "status"}
+          className="pointer-events-auto flex max-w-md items-center gap-3 rounded-lg bg-foreground px-4 py-2 text-[0.875rem] text-background shadow-lg"
+        >
+          {text}
+          {text === error && (
+            <button
+              type="button"
+              className="min-h-11 font-semibold underline underline-offset-[3px]"
+              onClick={() => {
+                setSeen(error);
+                dismiss();
+              }}
+            >
+              Cerrar
+            </button>
+          )}
+        </p>
+      )}
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { SalesContext } from "./sales-model";
-import type { SalesState } from "./sales-sections";
+import type { SalesState } from "./use-sales";
 
 /** What needs a person: operations the server rejected, and charges or refunds received twice. */
 export function SalesPending({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
@@ -23,8 +23,8 @@ export function SalesPending({ ctx, sales }: { ctx: SalesContext; sales: SalesSt
     });
 
   return (
-    <Card id="sales-pending">
-      <h2>Por atender</h2>
+    <Card id="sales-pending" className="my-0">
+      <h2>Por resolver</h2>
       {rejected.map((operation) => (
         <div key={operation.id} className="flex flex-wrap items-center justify-between gap-2">
           <p>

@@ -131,7 +131,7 @@ export async function seed(backend: Backend) {
     });
 
   await charge(
-    await account("Mostrador", null, [
+    await account("Venta directa", null, [
       ["Tinto", 2, "delivered"],
       ["Pandebono", 2, "delivered"],
     ]),

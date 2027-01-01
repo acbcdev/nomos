@@ -10,12 +10,18 @@ import {
   formatMinorUnits,
   parseMinorUnits,
 } from "@/business/money";
-import { Section, State } from "@/business/page";
+import { State } from "@/business/page";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { panel, PanelHead } from "./panel";
 import { CashKeypadDialog } from "./cash-keypad";
 import { CashMovementsList, CashOverview } from "./cash-breakdown";
 import { ZERO, type CashRegister, type CashSummary, type SalesContext } from "./sales-model";
-
-const card = "grid gap-4 rounded-lg border border-border bg-card p-5";
 
 export function OpenCash({ ctx }: { ctx: SalesContext }) {
   const { business, isOnline, working, decimalSeparator, perform, record, fail, confirm } = ctx;
@@ -36,14 +42,12 @@ export function OpenCash({ ctx }: { ctx: SalesContext }) {
   }
 
   return (
-    <Section
-      id="sales-open-cash"
-      title="Abrir caja del turno"
-      action={
-        <State tone={isOnline ? "ok" : "warn"}>{isOnline ? "Con conexión" : "Sin conexión"}</State>
-      }
-    >
-      <form className={card} onSubmit={submit}>
+    <section className={`${panel} flex-none`} aria-label="Abrir caja">
+      <PanelHead title="Abre la caja" />
+      <p className="text-[0.8125rem] text-muted-foreground">
+        Con la caja abierta puedes atender mesas y cobrar.
+      </p>
+      <form onSubmit={submit}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="opening-amount">Fondo inicial ({business.currency})</FieldLabel>
@@ -52,6 +56,7 @@ export function OpenCash({ ctx }: { ctx: SalesContext }) {
               inputMode="decimal"
               value={openingAmount}
               onChange={(event) => setOpeningAmount(event.target.value)}
+              autoComplete="off"
               required
             />
           </Field>
@@ -65,87 +70,88 @@ export function OpenCash({ ctx }: { ctx: SalesContext }) {
           </Button>
         </FieldGroup>
       </form>
-    </Section>
+    </section>
   );
 }
 
-export function CashStatus({
+/** The open shift: expected cash, its movements and, one step away, recording one or closing. */
+export function CashDialog({
   ctx,
   cash,
+  cashSummary,
   pendingSalesCount,
-  onSync,
+  onClose,
 }: {
   ctx: SalesContext;
   cash: CashRegister;
-  pendingSalesCount: number;
-  onSync: () => void;
-}) {
-  const { business, isOnline, working } = ctx;
-
-  return (
-    <Section
-      id="sales-cash-status"
-      title={`Fondo ${formatMinorUnits(
-        BigInt(cash.opening_amount_minor_units),
-        business.currency,
-        business.locale,
-      )}`}
-      action={
-        <State tone={isOnline ? "ok" : "warn"}>
-          {isOnline ? "Con conexión" : "Sin conexión · cambios locales"}
-        </State>
-      }
-    >
-      {(pendingSalesCount > 0 || isOnline) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-5 py-3.5 text-[0.875rem]">
-          <p className="text-muted-foreground">
-            {pendingSalesCount > 0
-              ? `${pendingSalesCount} ${pendingSalesCount === 1 ? "operación pendiente" : "operaciones pendientes"} de sincronizar`
-              : "Consulta cambios disponibles en el servidor."}
-          </p>
-          <Button variant="outline" disabled={working || !isOnline} onClick={onSync}>
-            {pendingSalesCount ? "Sincronizar ahora" : "Actualizar operaciones"}
-          </Button>
-        </div>
-      )}
-    </Section>
-  );
-}
-
-export function CashSummaryCard({
-  ctx,
-  cashSummary,
-  pendingSalesCount,
-}: {
-  ctx: SalesContext;
   cashSummary: CashSummary;
   pendingSalesCount: number;
+  onClose: () => void;
 }) {
-  const { business, isOnline } = ctx;
+  const [step, setStep] = useState<"summary" | "movement" | "close">("summary");
+  const titles = { summary: "Caja", movement: "Nuevo movimiento", close: "Cerrar caja" };
+  const back = () => setStep("summary");
   return (
-    <Section id="sales-cash-summary" title="Efectivo del turno">
-      <div className="grid gap-6 rounded-lg border border-border bg-card p-5 min-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="grid content-start gap-4">
-          <CashOverview
-            summary={cashSummary}
-            business={business}
-            pendingCount={pendingSalesCount}
-            online={isOnline}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="gap-5 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-[1.625rem] font-normal">
+            {titles[step]}
+          </DialogTitle>
+          <DialogDescription className="sr-only">Efectivo del turno abierto.</DialogDescription>
+        </DialogHeader>
+        {step === "summary" ? (
+          <>
+            <CashOverview
+              summary={cashSummary}
+              business={ctx.business}
+              pendingCount={pendingSalesCount}
+              online={ctx.isOnline}
+            />
+            <div className="flex flex-wrap gap-2">
+              {ctx.can("payments.write") && (
+                <Button variant="outline" onClick={() => setStep("movement")}>
+                  Nuevo movimiento
+                </Button>
+              )}
+              {ctx.can("cash_registers.write") && (
+                <Button variant="outline" onClick={() => setStep("close")}>
+                  Cerrar caja
+                </Button>
+              )}
+            </div>
+            <CashMovementsList
+              movements={cashSummary.movements}
+              business={ctx.business}
+              limit={4}
+            />
+          </>
+        ) : step === "movement" ? (
+          <CashMovement ctx={ctx} cash={cash} onDone={back} />
+        ) : (
+          <CloseCash
+            ctx={ctx}
+            cash={cash}
+            cashSummary={cashSummary}
+            pendingSalesCount={pendingSalesCount}
+            onDone={onClose}
+            onBack={back}
           />
-          <p className="text-[0.8125rem] text-muted-foreground">
-            Fondo inicial + cobros netos + entradas − reembolsos y salidas. El efectivo recibido y
-            el cambio no duplican ingresos.
-          </p>
-        </div>
-        <div className="min-w-0">
-          <CashMovementsList movements={cashSummary.movements} business={business} />
-        </div>
-      </div>
-    </Section>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-export function CashMovement({ ctx, cash }: { ctx: SalesContext; cash: CashRegister }) {
+function CashMovement({
+  ctx,
+  cash,
+  onDone,
+}: {
+  ctx: SalesContext;
+  cash: CashRegister;
+  onDone: () => void;
+}) {
   const { business, isOnline, decimalSeparator, working, perform, record, fail, confirm } = ctx;
   const [movementDirection, setMovementDirection] = useState<"in" | "out">("out");
   const [movementAmount, setMovementAmount] = useState("");
@@ -170,69 +176,82 @@ export function CashMovement({ ctx, cash }: { ctx: SalesContext; cash: CashRegis
       });
       if (!done) return;
       confirm("Movimiento de caja registrado.");
-      setMovementAmount("");
-      setMovementReason("");
+      onDone();
     });
   }
   return (
-    <Section id="sales-cash-movement" title="Movimiento de caja">
-      <form className={card} onSubmit={(event) => recordCashMovement(event)}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="movement-direction">Dirección del movimiento</FieldLabel>
-            <select
-              id="movement-direction"
-              value={movementDirection}
-              onChange={(event) => setMovementDirection(event.target.value as "in" | "out")}
+    <form className="grid gap-4" onSubmit={(event) => recordCashMovement(event)}>
+      <FieldGroup>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de movimiento">
+          {(
+            [
+              ["out", "Retiro"],
+              ["in", "Entrada"],
+            ] as const
+          ).map(([direction, label]) => (
+            <Button
+              key={direction}
+              type="button"
+              variant={movementDirection === direction ? "secondary" : "outline"}
+              aria-pressed={movementDirection === direction}
+              onClick={() => setMovementDirection(direction)}
             >
-              <option value="in">Entrada de efectivo</option>
-              <option value="out">Retiro de efectivo</option>
-            </select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="movement-amount">Importe ({business.currency})</FieldLabel>
-            <Input
-              id="movement-amount"
-              inputMode="decimal"
-              value={movementAmount}
-              onChange={(event) => setMovementAmount(event.target.value)}
-              required
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="movement-reason">Concepto</FieldLabel>
-            <Input
-              id="movement-reason"
-              value={movementReason}
-              onChange={(event) => setMovementReason(event.target.value)}
-              maxLength={500}
-              required
-            />
-          </Field>
-          {!isOnline && (
-            <p className="text-[0.8125rem] text-muted-foreground">
-              Sin conexión: se guarda en este celular y se envía al sincronizar.
-            </p>
-          )}
-          <Button type="submit" disabled={working}>
-            Registrar movimiento
+              {label}
+            </Button>
+          ))}
+        </div>
+        <Field>
+          <FieldLabel htmlFor="movement-amount">Importe ({business.currency})</FieldLabel>
+          <Input
+            id="movement-amount"
+            inputMode="decimal"
+            value={movementAmount}
+            onChange={(event) => setMovementAmount(event.target.value)}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="movement-reason">Concepto</FieldLabel>
+          <Input
+            id="movement-reason"
+            value={movementReason}
+            onChange={(event) => setMovementReason(event.target.value)}
+            maxLength={500}
+            required
+          />
+        </Field>
+        {!isOnline && (
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Sin conexión: se guarda en este celular y se envía al sincronizar.
+          </p>
+        )}
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <Button type="button" variant="outline" onClick={onDone}>
+            Volver
           </Button>
-        </FieldGroup>
-      </form>
-    </Section>
+          <Button type="submit" disabled={working}>
+            Registrar
+          </Button>
+        </div>
+      </FieldGroup>
+    </form>
   );
 }
 
-export function CloseCash({
+function CloseCash({
   ctx,
   cash,
   cashSummary,
   pendingSalesCount,
+  onDone,
+  onBack,
 }: {
   ctx: SalesContext;
   cash: CashRegister;
   cashSummary: CashSummary;
   pendingSalesCount: number;
+  onDone: () => void;
+  onBack: () => void;
 }) {
   const { business, isOnline, decimalSeparator, working, perform, record, fail, confirm } = ctx;
   const [countedAmount, setCountedAmount] = useState("");
@@ -255,7 +274,7 @@ export function CloseCash({
         counted_amount: Number(count),
       });
       if (!done) return;
-      setCountedAmount("");
+      onDone();
       confirm(
         `Caja cerrada. Diferencia: ${formatMinorUnits(count - expectedMinor, business.currency, business.locale)}. Las cuentas abiertas continúan en el siguiente turno.`,
       );
@@ -268,10 +287,14 @@ export function CloseCash({
   }
 
   return (
-    <Section id="sales-close-cash" title="Cerrar turno de caja">
-      <form className={card} onSubmit={closeCash}>
+    <>
+      <form className="grid gap-4" onSubmit={closeCash}>
         <p className="text-[0.8125rem] text-muted-foreground">
-          Sincroniza antes de cerrar. Las cuentas abiertas continúan en el siguiente turno.
+          {!isOnline
+            ? "Cerrar la caja necesita conexión."
+            : pendingSalesCount > 0
+              ? "Se cierra cuando termine de enviarse lo pendiente."
+              : "Cuenta el efectivo del cajón. Las cuentas abiertas siguen en el próximo turno."}
         </p>
         <FieldGroup>
           <Field>
@@ -310,9 +333,14 @@ export function CloseCash({
               </State>
             )}
           </div>
-          <Button type="submit" disabled={closeBlocked}>
-            Cerrar caja
-          </Button>
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <Button type="button" variant="outline" onClick={onBack}>
+              Volver
+            </Button>
+            <Button type="submit" disabled={closeBlocked}>
+              Cerrar caja
+            </Button>
+          </div>
         </FieldGroup>
       </form>
       <CashKeypadDialog
@@ -331,6 +359,6 @@ export function CloseCash({
           setCountedAmount(value);
         }}
       />
-    </Section>
+    </>
   );
 }

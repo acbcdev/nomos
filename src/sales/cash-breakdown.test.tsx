@@ -96,6 +96,17 @@ test("summarizeCash calcula ventas netas y detecta estados parciales o celular p
   expect(summarizeCash(baseSummary, 1).partial).toBe(true);
 });
 
+test("un gasto pagado de la caja no se resta de los cobros", () => {
+  const summary = {
+    ...baseSummary,
+    expected_amount_minor_units: "127000",
+    expenses_minor_units: "18000",
+  };
+  expect(summarizeCash(summary).netSales).toBe(35000n);
+  render(<CashOverview summary={summary} business={business} />);
+  expect(screen.getByText(/\u2212\$\s*18\.000/)).toBeVisible();
+});
+
 test("CashOverview muestra totales y estado según conectividad y revisión", () => {
   const { rerender } = render(<CashOverview summary={baseSummary} business={business} />);
   expect(screen.getByText(/145\.000/)).toBeVisible();

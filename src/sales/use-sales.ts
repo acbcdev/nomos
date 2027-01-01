@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import {
   currencyScale,
@@ -6,8 +6,7 @@ import {
   formatMinorUnits,
   parseMinorUnits,
 } from "@/business/money";
-import type { BusinessNavigationKey } from "@/business/business-navigation-links";
-import type { Operations } from "@/sync/outbox";
+import type { NewOperation, Operations } from "@/sync/outbox";
 import { useBusiness } from "@/sync/use-business";
 import { allocateTransfer } from "./allocation";
 import {
@@ -19,7 +18,6 @@ import {
 import {
   ZERO,
   errorOf,
-  minorUnitsInput,
   type Account,
   type Line,
   type Product,
@@ -27,40 +25,40 @@ import {
 } from "./sales-model";
 import { salesView } from "./sales-view";
 
-export type ItemDraft = {
-  product: Product;
-  quantity: string;
-  amount: string;
-  lineServiceStatus: "delivered" | "pending";
-};
+/** A product chosen and not saved yet; `amount` is the typed text of a sale by amount. */
+export type ItemDraft = { product: Product; quantity: number; amount: string };
 
 export type ServiceMove = { item: Line; movement: "prepared" | "delivered"; quantity: string };
 /** A whole line (quantity null) or some of its units. */
 export type TransferMove = { item: Line; quantity: number | null };
+
+const withoutTotal = ({
+  id,
+  type,
+  data,
+}: {
+  id: string;
+  type: "item.add";
+  data: Operations["item.add"];
+}) => ({
+  id,
+  type,
+  data,
+});
 
 /** Sales state: the local copy plus this member's pending operations, and the actions on it. */
 export function useSales() {
   useRegisterSW();
   const { member, me, can, copy, pending, latest, loading, isOnline, record, sync, ...shared } =
     useBusiness();
-  const [activeSalesLink, setActiveSalesLink] = useState<BusinessNavigationKey>(
-    window.location.hash === "#mesas" ? "mesas" : "pedidos",
-  );
   const [accountId, setAccountId] = useState("");
-  const [selectedTableId, setSelectedTableId] = useState("");
-  const [accountNameRequest, setAccountNameRequest] = useState<{ name: string } | null>(null);
   const [receiptAccountId, setReceiptAccountId] = useState("");
+  /** The sale charged a moment ago, to say how much change to hand over. */
+  const [chargedId, setChargedId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
   const view = useMemo(() => (copy ? salesView(copy, pending) : null), [copy, pending]);
-
-  useEffect(() => {
-    const updateActiveLink = () =>
-      setActiveSalesLink(window.location.hash === "#mesas" ? "mesas" : "pedidos");
-    window.addEventListener("hashchange", updateActiveLink);
-    return () => window.removeEventListener("hashchange", updateActiveLink);
-  }, []);
 
   const business = view?.business ?? null;
   const pedidosEnabled = business?.enabled_modules.includes("pedidos") ?? false;
@@ -80,8 +78,6 @@ export function useSales() {
   const decimalSeparator = business ? localeDecimalSeparator(business.locale) : ",";
   const scale = business ? currencyScale(business.currency, business.locale) : 0;
   const total = items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
-  const totalLabel = business ? formatMinorUnits(total, business.currency, business.locale) : "";
-  const exactPaymentInput = minorUnitsInput(total, scale, decimalSeparator);
   const payment: PaymentSettings = copy
     ? {
         methods: copy.business.payment_methods as OtherMethod[],
@@ -116,17 +112,8 @@ export function useSales() {
 
   function selectSalesAccount(id: string) {
     setAccountId(id);
-    setReceiptAccountId("");
-  }
-
-  function attendTableAccount(id: string) {
-    if (id !== accountId) selectSalesAccount(id);
-    requestAnimationFrame(() => document.getElementById("sales-current-account")?.focus());
-  }
-
-  function startTableAccount(tableId: string) {
-    setSelectedTableId(tableId);
-    document.getElementById("account-name")?.focus();
+    setChargedId("");
+    setError("");
   }
 
   async function createAccount({
@@ -141,15 +128,13 @@ export function useSales() {
     if (!requirePedidosEnabled()) return;
     let created: Account | undefined;
     await perform(async () => {
-      const table = tableId || selectedTableId || null;
       const id = await record("account.create", {
         name: name.trim(),
         mode: serviceMode,
-        table_id: table,
+        table_id: tableId ?? null,
       });
       if (!id) return;
       selectSalesAccount(id);
-      setSelectedTableId(table ?? "");
       saved("Cuenta abierta.");
       const now = latest()!;
       created = salesView(now.copy, now.pending).accounts.find((account) => account.id === id);
@@ -166,34 +151,6 @@ export function useSales() {
     });
   }
 
-  async function createTable(name: string) {
-    let done = false;
-    if (!copy) return false;
-    await perform(async () => {
-      const table = crypto.randomUUID();
-      done = Boolean(
-        await record("floor.save", {
-          areas: copy.business.areas as [],
-          tables: [
-            {
-              id: table,
-              name: name.trim(),
-              shape: "cuadrada",
-              // Off the plan until someone places it.
-              area: null as unknown as string,
-              col: null as unknown as number,
-              row: null as unknown as number,
-            },
-          ],
-        }),
-      );
-      if (!done) return;
-      setSelectedTableId(table);
-      saved(`${name.trim()} creada.`);
-    });
-    return done;
-  }
-
   async function cancelEmptyAccount(reason: string) {
     let done = false;
     if (!requirePedidosEnabled() || !accountId) return;
@@ -208,57 +165,140 @@ export function useSales() {
     return done;
   }
 
-  /** Adds lines to the selected account. Returns how many were saved, in the given order. */
-  async function addItems(lines: ItemDraft[]) {
-    if (!requirePedidosEnabled() || !accountId || selectedAccount?.status === "paid") return 0;
-    const parsed: Operations["item.add"][] = [];
-    for (const { product, quantity, amount, lineServiceStatus } of lines) {
-      const line: Operations["item.add"] = {
-        account_id: accountId,
+  /** The operations that add these lines to an account, or null after saying what is wrong. */
+  function linesFor(
+    account: string,
+    lines: ItemDraft[],
+    timing: "before_service" | "after_service",
+    tracking: boolean,
+  ) {
+    const parsed: { id: string; type: "item.add"; data: Operations["item.add"]; total: bigint }[] =
+      [];
+    for (const { product, quantity, amount } of lines) {
+      const price = BigInt(product.price_minor_units);
+      const data: Operations["item.add"] = {
+        account_id: account,
         product_id: product.id,
         // The name and price the customer saw, even if the catalog changes before syncing.
         name: product.name,
-        price: Number(product.price_minor_units),
-        delivered:
-          selectedAccount?.service_tracking_at_open === false
-            ? paymentTiming !== "before_service"
-            : lineServiceStatus === "delivered",
+        price: Number(price),
+        // Nobody marks deliveries when the business does not track them.
+        delivered: !tracking && timing === "after_service",
       };
+      let total: bigint;
       if (product.sale_mode === "quantity") {
-        line.quantity = Number(quantity);
-        if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
           setError("Escribe una cantidad entera mayor que cero.");
-          return 0;
+          return null;
         }
+        data.quantity = quantity;
+        total = price * BigInt(quantity);
       } else {
         const value = parseMinorUnits(amount, scale, decimalSeparator);
         if (value === null || value <= ZERO) {
-          setError("Escribe un importe válido.");
-          return 0;
+          setError(`Escribe un importe válido para ${product.name}.`);
+          return null;
         }
-        line.amount = Number(value);
+        data.amount = Number(value);
+        total = value;
       }
-      if (paymentTiming === "before_service" && line.delivered) {
-        setError("En este flujo primero se cobra y después se entrega.");
-        return 0;
-      }
-      parsed.push(line);
+      parsed.push({ id: crypto.randomUUID(), type: "item.add", data, total });
     }
-    let count = 0;
-    await perform(async () => {
-      const saving = parsed.map((data) => ({ type: "item.add" as const, data }));
-      count = (await shared.recordAll(saving)).length;
-      if (!count) return;
-      saved(count === 1 ? "Producto agregado." : "Productos agregados.");
-    });
-    return count;
+    return parsed;
   }
 
-  const addItem = async (line: ItemDraft) => (await addItems([line])) === 1;
+  /** Adds lines to the selected account, or to a new one on `table` opened with them. */
+  async function addItems(lines: ItemDraft[], table?: { id: string | null; name: string }) {
+    if (!requirePedidosEnabled() || !business || !lines.length) return false;
+    if (!table && (!accountId || selectedAccount?.status === "paid")) return false;
+    const mode = table && !table.id ? "takeout" : "counter";
+    const target = table ? crypto.randomUUID() : accountId;
+    const parsed = linesFor(
+      target,
+      lines,
+      table ? business[`${mode}_payment_timing`] : paymentTiming,
+      table
+        ? business[`${mode}_service_tracking`]
+        : selectedAccount?.service_tracking_at_open !== false,
+    );
+    if (!parsed) return false;
+    const open: NewOperation[] = table
+      ? [
+          {
+            id: target,
+            type: "account.create",
+            data: { name: table.name, mode, table_id: table.id },
+          },
+        ]
+      : [];
+    await perform(async () => {
+      await shared.recordAll([...open, ...parsed.map(withoutTotal)]);
+      if (table) selectSalesAccount(target);
+    });
+    return true;
+  }
 
-  /** Marks lines of the selected account prepared or delivered, one movement per line. */
-  async function markServiceMovements(moves: ServiceMove[]) {
-    if (!requirePedidosEnabled() || !selectedAccount || !moves.length) return;
+  /** A ticket charged on the spot: account, lines and payment are saved together or not at all. */
+  async function sellDirect(lines: ItemDraft[], received: string, via?: PaymentVia) {
+    const cash = view?.cash;
+    if (!requirePedidosEnabled() || !business || !cash || !lines.length) return false;
+    if (via && !isOnline) {
+      setError("Sin conexión solo se puede cobrar en efectivo.");
+      return false;
+    }
+    const timing = business.counter_payment_timing;
+    const tracking = business.counter_service_tracking;
+    const account = crypto.randomUUID();
+    const parsed = linesFor(account, lines, timing, tracking);
+    if (!parsed) return false;
+    const due = parsed.reduce((sum, line) => sum + line.total, ZERO);
+    const paid =
+      via || business.cash_entry_mode === "exact"
+        ? due
+        : parseMinorUnits(received, scale, decimalSeparator);
+    if (paid === null || paid < due) {
+      setError("El efectivo recibido no cubre el total.");
+      return false;
+    }
+    // What is paid before it is prepared waits in the queue; the rest leaves with the customer.
+    const handed = timing === "after_service";
+    await perform(async () => {
+      await shared.recordAll([
+        {
+          id: account,
+          type: "account.create",
+          data: { name: "Venta directa", mode: "counter" },
+        },
+        ...parsed
+          .map(withoutTotal)
+          .map((line) => ({ ...line, data: { ...line.data, delivered: handed } })),
+        {
+          type: "payment.create",
+          data: {
+            account_id: account,
+            cash_register_id: cash.id,
+            method: via?.method ?? "efectivo",
+            amount: Number(due),
+            received: Number(paid),
+            reference: via?.reference,
+          },
+        },
+        ...(!handed && !tracking
+          ? parsed.map((line) => ({
+              type: "item.deliver" as const,
+              data: { account_item_id: line.id },
+            }))
+          : []),
+      ]);
+      setAccountId("");
+      setChargedId(account);
+    });
+    return true;
+  }
+
+  /** Marks lines of an account, the selected one by default, prepared or delivered. */
+  async function markServiceMovements(moves: ServiceMove[], account = selectedAccount) {
+    if (!requirePedidosEnabled() || !account || !moves.length) return;
     for (const { item, movement, quantity } of moves) {
       if (item.sale_mode === "quantity" && !(Number.isSafeInteger(+quantity) && +quantity >= 1)) {
         setError("Escribe una cantidad entera mayor que cero.");
@@ -266,8 +306,8 @@ export function useSales() {
       }
       if (
         movement === "delivered" &&
-        paymentTiming === "before_service" &&
-        selectedAccount.status !== "paid"
+        timingOf(account) === "before_service" &&
+        account.status !== "paid"
       ) {
         setError("Cobra la cuenta antes de entregar los productos.");
         return;
@@ -341,22 +381,6 @@ export function useSales() {
     return done;
   }
 
-  async function moveItem(item: Line, destinationId: string, quantity: string) {
-    const destination = accounts.find((account) => account.id === destinationId);
-    const units = item.sale_mode === "quantity" ? Number(quantity) : null;
-    if (!destination) {
-      setError("Elige otra cuenta abierta de la misma mesa.");
-      return;
-    }
-    if (units !== null && !(Number.isSafeInteger(units) && units >= 1)) {
-      setError("Indica una cantidad entera mayor que cero.");
-      return;
-    }
-    const done = await moveItems([{ item, quantity: units }], destination);
-    if (done) selectSalesAccount(destination.id);
-    return done;
-  }
-
   async function pay(received: string, via?: PaymentVia) {
     let done = false;
     const cash = view?.cash;
@@ -390,18 +414,22 @@ export function useSales() {
         }),
       );
       if (!done) return;
-      setReceiptAccountId(accountId);
+      setChargedId(accountId);
       if (!items.some((item) => item.service_status === "pending")) setAccountId("");
-      saved("Cobro registrado.");
     });
     return done;
   }
 
-  function continueFromReceipt() {
+  /** Another account for whoever already paid and orders again. */
+  async function continueFromReceipt() {
     if (!receipt) return;
-    setSelectedTableId(receipt.account.table_id ?? "");
-    setAccountNameRequest({ name: `${receipt.account.name} · continuación` });
-    setNotice("Escribe y abre la nueva cuenta.");
+    const { name, table_id: tableId } = receipt.account;
+    setReceiptAccountId("");
+    await createAccount({
+      name: `${name} · continuación`.slice(0, 120),
+      serviceMode: tableId ? "counter" : "takeout",
+      tableId: tableId ?? undefined,
+    });
   }
 
   /** Feedback and actions every section shares, once someone may operate. */
@@ -423,26 +451,23 @@ export function useSales() {
 
   return {
     accountId,
-    accountNameRequest,
     accounts,
-    activeSalesLink,
-    addItem,
     addItems,
-    attendTableAccount,
     business,
     cancelEmptyAccount,
     cash: view?.cash ?? null,
     cashEntryMode,
     cashSummary: view?.cashSummary ?? null,
-    chooseTable: setSelectedTableId,
+    charged: view?.receipts[chargedId] ?? null,
     continueFromReceipt,
     createAccount,
-    createTable,
     ctx,
-    startTableAccount,
+    dismiss: () => {
+      setError("");
+      setNotice("");
+    },
     discard: shared.discard,
     error: error || shared.error,
-    exactPaymentInput,
     isOnline,
     items,
     itemsByAccount: view?.items ?? {},
@@ -451,7 +476,6 @@ export function useSales() {
     markServiceMovement,
     markServiceMovements,
     member: me ? { email: me.email, permissions: me.permissions } : null,
-    moveItem,
     moveItems,
     notice,
     paidAccounts: view?.paidAccounts ?? [],
@@ -462,18 +486,20 @@ export function useSales() {
     pendingSalesCount,
     products: view?.products ?? [],
     receipt,
-    receiptAccountId,
+    receipts: view?.receipts ?? {},
     rejected,
     renameAccount,
     selectSalesAccount,
     selectedAccount,
-    selectedTableId,
+    sellDirect,
     syncSales: () =>
       perform(async () => {
         if (await sync()) setNotice("Sincronizado.");
       }),
     tables: view?.tables ?? [],
-    totalLabel,
+    syncing: shared.syncing,
     underReview: view?.underReview ?? { payments: [], refunds: [] },
   };
 }
+
+export type SalesState = ReturnType<typeof useSales>;

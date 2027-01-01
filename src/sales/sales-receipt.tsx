@@ -24,12 +24,13 @@ export function SalesReceipt({
 }: {
   ctx: SalesContext;
   receipt: Receipt;
-  onLinkAccount: () => void;
+  /** Missing while nobody may open accounts. */
+  onLinkAccount?: () => void;
 }) {
   const { business } = ctx;
 
   return (
-    <Card className="border-seed">
+    <Card className="my-0 border-0 bg-transparent p-0">
       <CardHeader>
         <div>
           <CardEyebrow>RECIBO INTERNO</CardEyebrow>
@@ -95,11 +96,11 @@ export function SalesReceipt({
         </p>
       )}
       <p>Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.</p>
-      <div className="flex flex-wrap gap-2.5">
+      {onLinkAccount && (
         <Button variant="outline" onClick={onLinkAccount}>
-          Nueva cuenta vinculada
+          Abrir otra cuenta
         </Button>
-      </div>
+      )}
     </Card>
   );
 }
@@ -114,8 +115,7 @@ export function ReceiptCorrections({
   cash: CashRegister | null;
 }) {
   return (
-    <Card>
-      <h2>Correcciones y devoluciones</h2>
+    <Card className="my-0 border-0 bg-transparent p-0">
       <RefundHistory ctx={ctx} receipt={receipt} />
       {cash && ctx.business.refund_mode !== "disabled" && (
         <RefundForm key={`refund-${receipt.payment.id}`} ctx={ctx} receipt={receipt} cash={cash} />

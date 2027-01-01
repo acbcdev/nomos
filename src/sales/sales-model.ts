@@ -27,6 +27,7 @@ export type Product = {
   name: string;
   price_minor_units: string;
   sale_mode: "quantity" | "amount";
+  category?: string | null;
 };
 export type Account = {
   id: string;
@@ -85,6 +86,8 @@ export type CashSummary = {
   expected_amount_minor_units: string;
   time_review_pending: boolean;
   refund_review_pending: boolean;
+  /** Paid from this drawer in Gastos; they are not among the movements. */
+  expenses_minor_units?: string;
   /** Charged by methods other than cash; that money is not in the drawer. */
   collected_by_method?: Record<string, string>;
   participants: Array<{
@@ -358,12 +361,23 @@ export function summarizeCash(summary: CashSummary, pendingCount = 0) {
     if (movement.direction === "in") movedIn += amount;
     else movedOut += amount;
   }
-  const netSales = expected - opening - movedIn + movedOut;
+  const expenses = BigInt(summary.expenses_minor_units ?? 0);
+  const netSales = expected - opening - movedIn + movedOut + expenses;
   const hasLost = summary.participants.some((participant) => participant.status === "lost");
   const unfinished = summary.participants.some(
     (participant) => participant.status !== "lost" && !participant.finished_at,
   );
   const partial =
     pendingCount > 0 || unfinished || summary.time_review_pending || summary.refund_review_pending;
-  return { opening, expected, movedIn, movedOut, netSales, hasLost, unfinished, partial };
+  return {
+    opening,
+    expected,
+    movedIn,
+    movedOut,
+    expenses,
+    netSales,
+    hasLost,
+    unfinished,
+    partial,
+  };
 }

@@ -1,54 +1,60 @@
-import { useState, type ReactNode } from "react";
-import { Minus, Pencil, Plus, Search } from "lucide-react";
-import { formatMinorUnits } from "@/business/money";
+import { useState } from "react";
+import { Minus, Pencil, Plus } from "lucide-react";
 import { State } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PayForm } from "./sales-account";
-import { ZERO, type Account, type Line, type Product, type SalesContext } from "./sales-model";
-import { tableAttention, tableTones, type TableView } from "./table-views";
-import type { SalesState } from "./sales-sections";
-
-type Draft = { productId: string; quantity: number; amount: string };
+import { panel, PanelHead } from "./panel";
+import { ProductMenu, Round } from "./product-menu";
+import { draftCount, draftTotal, moneyOf } from "./drafts";
+import { ZERO, type Account, type Line, type SalesContext } from "./sales-model";
+import {
+  noTable,
+  served,
+  tableAttention,
+  tableTones,
+  undelivered,
+  type TableView,
+} from "./table-views";
+import type { ItemDraft, SalesState } from "./use-sales";
 
 const amountOf = (line: Line) => BigInt(line.line_total_minor_units);
 const unitsOf = (line: Line) => line.quantity ?? 1;
 const sum = (lines: Line[]) => lines.reduce((total, line) => total + amountOf(line), ZERO);
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("es");
-
-function served(line: Line) {
-  const delivered =
-    line.delivered_quantity ?? (line.service_status === "delivered" ? unitsOf(line) : 0);
-  const ready = line.ready_quantity ?? 0;
-  return { ready, waiting: Math.max(0, unitsOf(line) - ready - delivered), delivered };
-}
-
+// On a phone the page scrolls under the next step; beside the floor the panel scrolls inside.
+const foot = "sticky bottom-3 z-1 flex-none shadow-md min-[900px]:static min-[900px]:shadow-none";
 const pressed = "aria-pressed:border-foreground aria-pressed:bg-muted aria-pressed:hover:bg-muted";
 const card = `grid min-h-12 max-w-36 flex-none content-center rounded-lg border border-border px-3 py-1 text-left text-[0.8125rem] hover:bg-muted ${pressed}`;
 const row = "flex flex-wrap items-center gap-2 border-t border-border py-1";
 
-/** The floor side panel: the accounts of one table and everything done to the selected one. */
+/**
+ * The accounts of one table and everything done to the selected one. A free table starts at the
+ * menu: its account opens with the first products.
+ */
 export function TablePanel({
   sales,
   ctx,
   table,
+  canOperate,
+  onCharge,
+  onClose,
 }: {
   sales: SalesState;
   ctx: SalesContext;
   table: TableView;
+  /** False without an open cash shift: the accounts can only be read. */
+  canOperate: boolean;
+  onCharge: () => void;
+  onClose: () => void;
 }) {
   const { accounts, accountId, items, itemsByAccount } = sales;
-  const [drafts, setDrafts] = useState<Record<string, Draft[]>>({});
+  const [drafts, setDrafts] = useState<Record<string, ItemDraft[]>>({});
+  const tableId = table.id === noTable ? null : table.id;
   const account = table.accounts.some((entry) => entry.id === accountId)
     ? accounts.find((entry) => entry.id === accountId)
     : undefined;
   const linesOf = (id: string) => (id === accountId ? items : (itemsByAccount[id] ?? []));
-  const money = (value: bigint) =>
-    formatMinorUnits(value, ctx.business.currency, ctx.business.locale);
+  const money = moneyOf(ctx);
+  const fresh = drafts[""] ?? [];
 
   function nextName() {
     const taken = new Set(table.accounts.map((entry) => entry.name));
@@ -57,51 +63,57 @@ export function TablePanel({
     return `Cuenta ${number}`;
   }
   const openAccount = () =>
-    sales.createAccount({ name: nextName(), serviceMode: "counter", tableId: table.id });
+    sales.createAccount({
+      name: nextName(),
+      serviceMode: tableId ? "counter" : "takeout",
+      tableId: tableId ?? undefined,
+    });
+  async function openWith(lines: ItemDraft[]) {
+    if (await sales.addItems(lines, { id: tableId, name: nextName() }))
+      setDrafts((all) => ({ ...all, "": [] }));
+  }
 
   const owed = table.accounts
     .filter((entry) => !entry.paid)
     .reduce((total, entry) => total + sum(linesOf(entry.id)), ZERO);
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 min-[900px]:sticky min-[900px]:top-[4.5rem] min-[900px]:max-h-[calc(100dvh-5.5rem)]">
-      <header className="flex items-baseline justify-between gap-3">
-        <h3 className="min-w-0 font-serif text-[1.625rem] leading-tight font-normal tracking-[-0.01em] wrap-anywhere">
-          {table.name}
-        </h3>
+    <div className={panel}>
+      <PanelHead title={table.name} onClose={onClose}>
         <State tone={tableTones[table.attention]}>{tableAttention[table.attention].label}</State>
-      </header>
+      </PanelHead>
       {table.accounts.length > 1 && (
         <p className="flex justify-between gap-2 text-[0.8125rem] text-muted-foreground">
           {table.accounts.length} cuentas · por cobrar
           <span className="tabular-nums">{money(owed)}</span>
         </p>
       )}
-      <div className="flex flex-none gap-1 overflow-x-auto p-0.5" role="group" aria-label="Cuentas">
-        {table.accounts.map((entry) => (
-          <AccountCard
-            key={entry.id}
-            name={entry.name}
-            detail={`${money(sum(linesOf(entry.id)))}${entry.paid ? " · pagada" : ""}`}
-            selected={entry.id === accountId}
-            renamable={!entry.paid && !ctx.working}
-            onSelect={() => sales.selectSalesAccount(entry.id)}
-            onRename={(name) => void sales.renameAccount(entry.id, name)}
-          />
-        ))}
-        <button
-          type="button"
-          className={`${card} border-dashed`}
-          disabled={ctx.working}
-          onClick={() => void openAccount()}
+      {table.accounts.length > 0 && (
+        <div
+          className="flex flex-none gap-1 overflow-x-auto p-0.5"
+          role="group"
+          aria-label="Cuentas"
         >
-          + Cuenta
-        </button>
-      </div>
-      {sales.error && (
-        <p role="alert" className="text-[0.8125rem] text-destructive">
-          {sales.error}
-        </p>
+          {table.accounts.map((entry) => (
+            <AccountCard
+              key={entry.id}
+              name={entry.name}
+              detail={`${money(sum(linesOf(entry.id)))}${entry.paid ? " · pagada" : ""}`}
+              selected={entry.id === accountId}
+              renamable={!entry.paid && canOperate}
+              onSelect={() => sales.selectSalesAccount(entry.id)}
+              onRename={(name) => void sales.renameAccount(entry.id, name)}
+            />
+          ))}
+          <button
+            type="button"
+            className={`${card} border-dashed`}
+            disabled={ctx.working || !canOperate}
+            onClick={() => void openAccount()}
+          >
+            + Cuenta
+          </button>
+        </div>
       )}
       {account ? (
         <AccountBody
@@ -118,11 +130,32 @@ export function TablePanel({
           onDraft={(draft) => setDrafts((all) => ({ ...all, [account.id]: draft }))}
           openAccount={openAccount}
           money={money}
+          canOperate={canOperate}
+          onCharge={onCharge}
         />
+      ) : table.accounts.length > 0 ? (
+        <p className="text-[0.8125rem] text-muted-foreground">Elige una cuenta.</p>
+      ) : canOperate ? (
+        <>
+          <ProductMenu
+            products={sales.products}
+            draft={fresh}
+            onDraft={(draft) => setDrafts((all) => ({ ...all, "": draft }))}
+            ctx={ctx}
+          />
+          {fresh.length > 0 && (
+            <Commit
+              label="Abrir cuenta con"
+              ctx={ctx}
+              draft={fresh}
+              onCommit={() => void openWith(fresh)}
+            />
+          )}
+        </>
       ) : (
-        table.accounts.length > 0 && (
-          <p className="text-[0.8125rem] text-muted-foreground">Elige una cuenta.</p>
-        )
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Abre la caja para atender esta mesa.
+        </p>
       )}
     </div>
   );
@@ -194,21 +227,24 @@ type BodyProps = {
   ctx: SalesContext;
   account: Account;
   others: Account[];
-  draft: Draft[];
-  onDraft: (draft: Draft[]) => void;
+  draft: ItemDraft[];
+  onDraft: (draft: ItemDraft[]) => void;
   openAccount: () => Promise<Account | undefined>;
   money: (value: bigint) => string;
+  canOperate: boolean;
+  onCharge: () => void;
 };
 
 function AccountBody(props: BodyProps) {
   const { sales, ctx, account, draft, money } = props;
   const { items, products, paymentTiming } = sales;
+  const { canOperate } = props;
   const [open, setOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const paid = account.status === "paid";
   const tracking = Boolean(account.service_tracking_at_open);
   const payFirst = paymentTiming === "before_service";
-  const shown = open || paid;
+  const shown = open || paid || !canOperate;
   const units = items.reduce((total, line) => total + unitsOf(line), 0);
   const ready = payFirst && !paid ? [] : items.filter((line) => served(line).ready > 0);
   const readyUnits = ready.reduce((total, line) => total + served(line).ready, 0);
@@ -225,12 +261,12 @@ function AccountBody(props: BodyProps) {
   return (
     <>
       {items.length > 0 && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="flex min-h-10 flex-1 justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-[0.8125rem]"
+            className="flex min-h-11 flex-auto items-center justify-between whitespace-nowrap gap-2 rounded-lg bg-muted px-3 py-2 text-[0.8125rem]"
             aria-expanded={shown}
-            disabled={paid}
+            disabled={paid || !canOperate}
             onClick={() => setOpen(!open)}
           >
             <span>
@@ -238,12 +274,12 @@ function AccountBody(props: BodyProps) {
             </span>
             <span className="tabular-nums">{money(sum(items))}</span>
           </button>
-          {!paid && units > 1 && (
+          {!paid && canOperate && account.table_id && units > 1 && (
             <Button variant="outline" disabled={ctx.working} onClick={() => setSplitting(true)}>
               Dividir
             </Button>
           )}
-          {!shown && readyUnits > 0 && (
+          {!shown && canOperate && readyUnits > 0 && (
             <Button variant="outline" disabled={ctx.working} onClick={deliverReady}>
               Entregar {readyUnits}
             </Button>
@@ -259,7 +295,7 @@ function AccountBody(props: BodyProps) {
               money={money}
               tracking={tracking}
               blocked={payFirst && !paid}
-              disabled={ctx.working}
+              disabled={ctx.working || !canOperate}
               onMark={(movement, quantity) =>
                 void sales.markServiceMovement(line, movement, String(quantity))
               }
@@ -267,12 +303,21 @@ function AccountBody(props: BodyProps) {
           ))}
         </ul>
       ) : (
-        <Menu draft={draft} onDraft={props.onDraft} products={products} money={money} />
+        <ProductMenu draft={draft} onDraft={props.onDraft} products={products} ctx={ctx} />
       )}
-      {draft.length > 0 && !paid ? (
-        <Commit {...props} />
+      {!canOperate || paid ? null : draft.length > 0 ? (
+        <Commit
+          label="Agregar"
+          ctx={ctx}
+          draft={draft}
+          onCommit={() =>
+            void sales.addItems(draft).then((saved) => {
+              if (saved) props.onDraft([]);
+            })
+          }
+        />
       ) : (
-        !paid && <Footing {...props} deliverReady={deliverReady} readyUnits={readyUnits} />
+        <Footing {...props} />
       )}
     </>
   );
@@ -333,202 +378,32 @@ function LineRow({
   );
 }
 
-/** Search and the catalog. Nothing reaches the account until it is confirmed. */
-function Menu({
-  products,
-  draft,
-  onDraft,
-  money,
-}: {
-  products: Product[];
-  draft: Draft[];
-  onDraft: (draft: Draft[]) => void;
-  money: (value: bigint) => string;
-}) {
-  const [query, setQuery] = useState("");
-  const [asking, setAsking] = useState("");
-  const [amount, setAmount] = useState("");
-  const matches = products.filter((product) => plain(product.name).includes(plain(query.trim())));
-  const entry = (productId: string, quantity: number, value = ""): Draft => ({
-    productId,
-    quantity,
-    amount: value,
-  });
-  function step(productId: string, by: number) {
-    const found = draft.find((line) => line.productId === productId);
-    if (!found) return onDraft([...draft, entry(productId, by)]);
-    const quantity = found.quantity + by;
-    onDraft(
-      draft.flatMap((line) =>
-        line !== found ? [line] : quantity > 0 ? [entry(productId, quantity)] : [],
-      ),
-    );
-  }
-  return (
-    <>
-      <label className="relative block flex-none">
-        <Search
-          size={16}
-          className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          className="pl-9"
-          placeholder="Buscar producto"
-          aria-label="Buscar producto"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      {matches.length ? (
-        <ul className="min-h-0 flex-1 overflow-y-auto">
-          {matches.map((product) => {
-            const byAmount = product.sale_mode === "amount";
-            const mine = draft.filter((line) => line.productId === product.id);
-            const count = mine.reduce((total, line) => total + line.quantity, 0);
-            const add = () =>
-              byAmount ? (setAsking(product.id), setAmount("")) : step(product.id, 1);
-            return (
-              <li key={product.id} className={`${row} ${count ? "bg-muted" : ""}`}>
-                <button
-                  type="button"
-                  className="grid min-h-12 min-w-0 flex-1 content-center px-2 text-left"
-                  onClick={add}
-                >
-                  <span className="wrap-anywhere">{product.name}</span>
-                  <small className="text-xs text-muted-foreground tabular-nums">
-                    {byAmount ? "Por importe" : money(BigInt(product.price_minor_units))}
-                  </small>
-                </button>
-                {count > 0 && (
-                  <>
-                    <Round
-                      label={`Quitar uno de ${product.name}`}
-                      onClick={() =>
-                        byAmount
-                          ? onDraft(draft.filter((line) => line !== mine.at(-1)))
-                          : step(product.id, -1)
-                      }
-                    >
-                      <Minus />
-                    </Round>
-                    <b className="min-w-[2ch] text-center tabular-nums" aria-live="polite">
-                      {count}
-                    </b>
-                  </>
-                )}
-                <Round label={`Agregar ${product.name}`} onClick={add}>
-                  <Plus />
-                </Round>
-                {asking === product.id && (
-                  <form
-                    className="flex w-full gap-2 px-2 pb-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (!amount.trim()) return;
-                      onDraft([...draft, entry(product.id, 1, amount)]);
-                      setAsking("");
-                    }}
-                  >
-                    <Input
-                      aria-label={`Importe de ${product.name}`}
-                      inputMode="decimal"
-                      autoFocus
-                      value={amount}
-                      onChange={(event) => setAmount(event.target.value)}
-                    />
-                    <Button type="submit" variant="outline" disabled={!amount.trim()}>
-                      Poner
-                    </Button>
-                  </form>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-[0.8125rem] text-muted-foreground">
-          {query ? `Nada con «${query}» en el catálogo.` : "Aún no hay productos."}
-        </p>
-      )}
-    </>
-  );
-}
-
-function Round({
+/** What was chosen and not saved yet, as one button. */
+function Commit({
   label,
   disabled,
-  onClick,
-  children,
+  ctx,
+  draft,
+  onCommit,
 }: {
   label: string;
   disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  ctx: SalesContext;
+  draft: ItemDraft[];
+  onCommit: () => void;
 }) {
+  const total = draftTotal(draft, ctx);
   return (
-    <Button
-      size="icon"
-      variant="outline"
-      className="size-11 flex-none"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
+    <Button className={`${foot} min-h-12`} disabled={ctx.working || disabled} onClick={onCommit}>
+      {label} {draftCount(draft)}
+      {total === null ? "" : ` · ${moneyOf(ctx)(total)}`}
     </Button>
   );
 }
 
-function Commit({ sales, ctx, account, draft, onDraft, money }: BodyProps) {
-  const { products, paymentTiming } = sales;
-  const lines = draft.flatMap((line) => {
-    const product = products.find((entry) => entry.id === line.productId);
-    return product ? [{ ...line, product }] : [];
-  });
-  const count = lines.reduce((total, line) => total + line.quantity, 0);
-  const lineServiceStatus =
-    !account.service_tracking_at_open && paymentTiming !== "before_service"
-      ? ("delivered" as const)
-      : ("pending" as const);
-  // Amounts are typed text, parsed when saved, so the total is only shown without them.
-  const total = lines.some((line) => line.product.sale_mode === "amount")
-    ? null
-    : lines.reduce(
-        (value, line) => value + BigInt(line.product.price_minor_units) * BigInt(line.quantity),
-        ZERO,
-      );
-  async function add() {
-    const saved = await sales.addItems(
-      lines.map((line) => ({
-        product: line.product,
-        quantity: String(line.quantity),
-        amount: line.amount,
-        lineServiceStatus,
-      })),
-    );
-    onDraft(draft.slice(saved));
-  }
-  return (
-    <Button className="min-h-12 flex-none" disabled={ctx.working} onClick={() => void add()}>
-      Agregar {count}
-      {total === null ? "" : ` · ${money(total)}`}
-    </Button>
-  );
-}
-
-/** The one next step of the account: deliver, charge, or cancel it while it is empty. */
-function Footing({
-  sales,
-  ctx,
-  account,
-  money,
-  deliverReady,
-  readyUnits,
-}: BodyProps & { deliverReady: () => void; readyUnits: number }) {
+/** The one next step of the account: serve and charge it, or cancel it while it is empty. */
+function Footing({ sales, ctx, account, money, onCharge }: BodyProps) {
   const { items, paymentTiming } = sales;
-  const [paying, setPaying] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   if (!items.length)
     return reason === null ? (
@@ -556,48 +431,24 @@ function Footing({
         </Button>
       </form>
     );
-  const total = sum(items);
-  const pending =
-    paymentTiming === "after_service"
-      ? items
-          .filter((line) => line.service_status === "pending")
-          .reduce((count, line) => count + served(line).ready + served(line).waiting, 0)
-      : 0;
-  if (paying && !pending)
-    return (
-      <div className="max-h-[60%] flex-none overflow-y-auto">
-        <PayForm
-          ctx={ctx}
-          accountName={account.name}
-          cashEntryMode={sales.cashEntryMode}
-          totalMinor={total}
-          totalLabel={money(total)}
-          exactPaymentInput={sales.exactPaymentInput}
-          payment={sales.payment}
-          onPay={sales.pay}
-        />
-      </div>
-    );
+  const waiting = paymentTiming === "after_service" ? undelivered(items) : [];
+  const units = waiting.reduce((count, move) => count + Number(move.quantity), 0);
+  if (!ctx.can("payments.write"))
+    return units ? (
+      <p className="text-[0.8125rem] text-muted-foreground">Falta entregar {units}.</p>
+    ) : null;
   return (
-    <div className="grid flex-none gap-2">
-      <Button
-        className="min-h-12"
-        disabled={ctx.working || pending > 0}
-        onClick={() => setPaying(true)}
-      >
-        Cobrar {money(total)}
-      </Button>
-      {pending > 0 && (
-        <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
-          Falta entregar {pending} antes de cobrar.
-          {readyUnits === pending && (
-            <Button size="sm" variant="outline" disabled={ctx.working} onClick={deliverReady}>
-              Entregar todo
-            </Button>
-          )}
-        </p>
-      )}
-    </div>
+    <Button
+      className={`${foot} min-h-12`}
+      disabled={ctx.working}
+      onClick={() => {
+        // Served on the way to the charge, so nobody marks line by line what is already on the table.
+        void sales.markServiceMovements(waiting, account).then(onCharge);
+      }}
+    >
+      {units > 0 && `Entregar ${units} y `}
+      {units > 0 ? "cobrar" : "Cobrar"} {money(sum(items))}
+    </Button>
   );
 }
 
