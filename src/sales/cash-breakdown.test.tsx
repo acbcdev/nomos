@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { CashMovementsList, CashOverview, summarizeCash } from "./cash-breakdown";
-import type { CashSummary } from "./sales-model";
+import { CashMovementsList, CashOverview } from "./cash-breakdown";
+import { summarizeCash, type CashSummary } from "./sales-model";
 
 const business = { currency: "COP", locale: "es-CO", time_zone: "America/Bogota" };
 

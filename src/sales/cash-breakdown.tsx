@@ -2,9 +2,7 @@ import { Fragment, useState } from "react";
 import { methodLabel } from "./payment-methods";
 import { formatMinorUnits } from "@/business/money";
 import { State } from "@/business/page";
-import type { CashSummary } from "./sales-model";
-
-const ZERO = 0n;
+import { summarizeCash, ZERO, type CashSummary } from "./sales-model";
 
 type BusinessFormat = {
   currency?: string;
@@ -29,26 +27,6 @@ function money(value: bigint, business: BusinessFormat) {
 function signedMoney(value: bigint, business: BusinessFormat) {
   if (value === ZERO) return money(ZERO, business);
   return `${value > ZERO ? "+" : "−"}${money(value < ZERO ? -value : value, business)}`;
-}
-
-export function summarizeCash(summary: CashSummary, pendingCount = 0) {
-  const opening = BigInt(summary.register.opening_amount_minor_units);
-  const expected = BigInt(summary.expected_amount_minor_units);
-  let movedIn = ZERO;
-  let movedOut = ZERO;
-  for (const movement of summary.movements) {
-    const amount = BigInt(movement.amount_minor_units);
-    if (movement.direction === "in") movedIn += amount;
-    else movedOut += amount;
-  }
-  const netSales = expected - opening - movedIn + movedOut;
-  const hasLost = summary.participants.some((participant) => participant.status === "lost");
-  const unfinished = summary.participants.some(
-    (participant) => participant.status !== "lost" && !participant.finished_at,
-  );
-  const partial =
-    pendingCount > 0 || unfinished || summary.time_review_pending || summary.refund_review_pending;
-  return { opening, expected, movedIn, movedOut, netSales, hasLost, unfinished, partial };
 }
 
 export type PendingCashMovement = {
