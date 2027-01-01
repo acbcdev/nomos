@@ -5,7 +5,8 @@ import { draftCount, draftTotal, moneyOf } from "./drafts";
 import { panel, PanelHead } from "./panel";
 import { ProductMenu } from "./product-menu";
 import type { SalesContext } from "./sales-model";
-import type { ItemDraft, SalesState } from "./use-sales";
+import type { ItemDraft } from "./sale-lines";
+import type { SalesState } from "./use-sales";
 
 /** A sale charged on the spot: choose, charge, done. Nothing is saved until it is charged. */
 export function DirectTicket({

@@ -22,7 +22,8 @@ import { ReceiptCorrections, SalesReceipt } from "./sales-receipt";
 import { SalesShift } from "./sales-shift";
 import { TablePanel } from "./table-panel";
 import { describeSalesTables, noTable, tableAttention } from "./table-views";
-import type { ItemDraft, SalesState } from "./use-sales";
+import type { ItemDraft } from "./sale-lines";
+import type { SalesState } from "./use-sales";
 
 /** What the side column shows: a place by its id, a ticket, or the queue when empty. */
 type Side = { at: "queue" } | { at: "ticket" } | { at: "place"; id: string };

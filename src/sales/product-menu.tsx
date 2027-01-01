@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lineTotal, moneyOf } from "./drafts";
 import type { Product, SalesContext } from "./sales-model";
-import type { ItemDraft } from "./use-sales";
+import type { ItemDraft } from "./sale-lines";
 
 const plain = (text: string) =>
   text
