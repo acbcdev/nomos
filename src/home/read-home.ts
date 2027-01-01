@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/backend/database-types";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { availableBusinessLinks } from "@/business/business-navigation-links";
 import type { Product } from "@/business/business-types";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
@@ -79,7 +79,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
 
   if (client && online) {
     try {
-      const session = await getSessionOrCreateAnonymous(client);
+      const session = await getSession(client);
       hasSession = !!session;
       sessionEmail = session?.user.email ?? null;
       if (session) {

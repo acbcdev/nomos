@@ -25,7 +25,7 @@ export function Sales() {
         <Alert data-tone="error">
           <AlertTitle>Backend sin configurar</AlertTitle>
           <AlertDescription>
-            Inicia Supabase local y ejecuta <code>pnpm backend:env</code>.
+            Configura Supabase en <code>.env.local</code>.
           </AlertDescription>
         </Alert>
       </main>

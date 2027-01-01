@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
 import { Lede, PageHead } from "@/business/page";
@@ -131,7 +131,7 @@ function readOffline(session: Session, localAuthorizations: LocalDeviceAuthoriza
 // `apply` publishes the profile early so a later RPC failure still shows the business.
 async function readExpenses(apply: (patch: Partial<Loaded>) => void): Promise<Partial<Loaded>> {
   if (!client) return {};
-  const session = await getSessionOrCreateAnonymous(client);
+  const session = await getSession(client);
   if (!session) return { session };
   const localAuthorizations = await readLocalAuthorizations();
   if (!navigator.onLine) return readOffline(session, localAuthorizations);

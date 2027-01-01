@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Session } from "@supabase/supabase-js";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import {
   currencyScale,
   decimalSeparator as localeDecimalSeparator,
@@ -407,7 +407,7 @@ export function useSales() {
   useEffect(() => {
     if (!client) return;
     let alive = true;
-    void getSessionOrCreateAnonymous(client)
+    void getSession(client)
       .then(async (session) => {
         if (!alive) return;
         setSession(session);

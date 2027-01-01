@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { X } from "lucide-react";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
 import { Lede, PageHead, State } from "@/business/page";
@@ -158,7 +158,7 @@ export function Notes() {
 
   async function load() {
     if (!client) return;
-    const currentSession = await getSessionOrCreateAnonymous(client);
+    const currentSession = await getSession(client);
     setSession(currentSession);
     if (!currentSession) return;
     const localAuthorizations = await readLocalAuthorizations();

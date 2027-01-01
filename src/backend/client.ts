@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "./database-types.ts";
 
@@ -50,38 +50,10 @@ export function createBackendClient(url: string, publicKey: string) {
   return createClient<Database>(url, publicKey);
 }
 
-const anonymousSessions = new WeakMap<object, Promise<Session | null>>();
-const testEnvironment = (
-  import.meta as ImportMeta & {
-    env: { VITE_ANONYMOUS_TEST_MODE?: string; VITE_SUPABASE_URL: string };
-  }
-).env;
-
-export function getSessionOrCreateAnonymous(client: SupabaseClient<Database>) {
-  const existing = anonymousSessions.get(client);
-  if (existing) return existing;
-
-  const pending = (async () => {
-    const anonymousTestMode = testEnvironment.VITE_ANONYMOUS_TEST_MODE === "true";
-    if (anonymousTestMode) {
-      const hostname = new URL(testEnvironment.VITE_SUPABASE_URL).hostname;
-      if (hostname !== "localhost" && hostname !== "127.0.0.1" && hostname !== "::1") {
-        throw new Error("El modo anónimo de prueba solo funciona con Supabase local.");
-      }
-    }
-
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    if (data.session || !anonymousTestMode) return data.session;
-
-    const anonymous = await client.auth.signInAnonymously();
-    if (anonymous.error) throw anonymous.error;
-    return anonymous.data.session;
-  })();
-
-  anonymousSessions.set(client, pending);
-  void pending.catch(() => anonymousSessions.delete(client));
-  return pending;
+export async function getSession(client: SupabaseClient<Database>) {
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  return data.session;
 }
 
 export async function saveTestOperation(

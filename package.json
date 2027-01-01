@@ -15,11 +15,6 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e",
-    "backend:start": "node scripts/backend-start.mjs",
-    "backend:stop": "supabase stop",
-    "backend:reset": "supabase db reset",
-    "test:backend": "node scripts/test-backend.mjs",
-    "backend:env": "node scripts/backend-env.mjs",
     "prepare": "husky"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
 import type { RecipeExtra } from "./notes-model";
 import {
@@ -22,7 +22,7 @@ export function useRecipeCostInputs(businessId: string | undefined, canReadCosts
     if (!businessId || !canReadCosts || !url || !key) return;
     let active = true;
     const client = createBackendClient(url, key);
-    void getSessionOrCreateAnonymous(client)
+    void getSession(client)
       .then(() => client.rpc("list_business_recipe_cost_inputs", { p_business_id: businessId }))
       .then((result) => {
         if (!active) return;

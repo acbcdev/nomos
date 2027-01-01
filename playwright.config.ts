@@ -18,5 +18,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: baseURL,
+    // Browser tests must never reach the hosted project configured in .env.local.
+    env: { VITE_SUPABASE_URL: "http://127.0.0.1:9", VITE_SUPABASE_PUBLISHABLE_KEY: "test-key" },
   },
 });

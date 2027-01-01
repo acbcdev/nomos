@@ -8,17 +8,6 @@ test("el marco real agrupa los destinos del negocio y mantiene los atajos móvil
   if (isMobile) await page.setViewportSize({ width: 320, height: 700 });
   const errors: string[] = [];
   // No backend session is needed: the business comes from the local authorization.
-  await page.route("**/auth/v1/signup", (route) =>
-    route.fulfill({
-      status: route.request().method() === "OPTIONS" ? 204 : 400,
-      headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST, OPTIONS",
-        "access-control-allow-headers": "*",
-      },
-      json: { code: "anonymous_provider_disabled", msg: "La prueba usa autorización local." },
-    }),
-  );
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/navigation-fixture", (route) =>
     route.fulfill({ contentType: "text/html", body: "<title>Fixture de navegación</title>" }),

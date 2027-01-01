@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { inventoryStorage, type InventoryDraft } from "./storage";
@@ -65,7 +65,7 @@ export function useInventory() {
   const [drafts, setDrafts] = useState<InventoryDraft[]>([]);
   const load = useCallback(async () => {
     if (!client) return;
-    const session = await getSessionOrCreateAnonymous(client);
+    const session = await getSession(client);
     setSession(session);
     if (!session) return;
     const authorizations = await readLocalAuthorizations();

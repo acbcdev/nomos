@@ -37,4 +37,4 @@ La emulación de tamaño de celular no acredita funcionamiento en dispositivos f
 
 Ver [tickets de implementación](.scratch/mvp-implementacion/README.md), [glosario](GLOSSARY.md) y [evidencia del ticket 01](.scratch/mvp-implementacion/evidence/01/README.md).
 
-Ver [backend local, contratos y pruebas de aislamiento](backend/README.md) para iniciar Supabase y ejecutar la matriz autenticada real.
+El backend es Supabase hospedado: copiar `.env.example` a `.env.local` con la URL y la clave pública del proyecto. El esquema vive en `supabase/migrations` y se aplica con `pnpm exec supabase db push --linked`.

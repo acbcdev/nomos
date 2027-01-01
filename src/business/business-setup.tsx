@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
+import { createBackendClient, getSession } from "@/backend/client";
 import { DeviceSettings } from "@/devices/device-settings";
 import { useOnline } from "@/lib/use-online";
 import { attempt } from "@/lib/utils";
@@ -246,7 +246,7 @@ function BackendMissing() {
       <Alert data-tone="error">
         <AlertTitle>Backend sin configurar</AlertTitle>
         <AlertDescription>
-          Inicia Supabase local y ejecuta <code>pnpm backend:env</code>.
+          Configura Supabase en <code>.env.local</code>.
         </AlertDescription>
       </Alert>
     </main>
@@ -277,7 +277,7 @@ export function BusinessSetup() {
   useEffect(() => {
     if (!client) return;
     let alive = true;
-    void getSessionOrCreateAnonymous(client)
+    void getSession(client)
       .then((next) => {
         if (alive) setSession(next);
       })

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   createBackendClient,
-  getSessionOrCreateAnonymous,
+  getSession,
   readTestOperations,
   saveTestOperation,
 } from "@/backend/client";
@@ -486,7 +486,7 @@ function useSyncDevice() {
       setMembership(null);
       setSetup(next ? readSetup(next.user.id) : null);
     };
-    void getSessionOrCreateAnonymous(client)
+    void getSession(client)
       .then(applySession)
       .catch((cause: unknown) => setError(errorMessage(cause, "No se pudo iniciar la sesión.")));
     const {
@@ -776,8 +776,7 @@ export function SyncViability() {
           <Alert data-tone="error">
             <AlertTitle>Falta configuración local</AlertTitle>
             <AlertDescription>
-              Inicia Supabase local y ejecuta <code>pnpm backend:env</code> para preparar esta
-              prueba.
+              Configura Supabase en <code>.env.local</code> para preparar esta prueba.
             </AlertDescription>
           </Alert>
         ) : !session ? (

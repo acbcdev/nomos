@@ -11,17 +11,6 @@ test("enlaces de Turno abren Configuración y un celular preparado admite PIN of
   context,
 }) => {
   // The fixture has a local device authorization and PIN, but no online account session.
-  await page.route("**/auth/v1/signup", (route) =>
-    route.fulfill({
-      status: route.request().method() === "OPTIONS" ? 204 : 400,
-      headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST, OPTIONS",
-        "access-control-allow-headers": "*",
-      },
-      json: { code: "anonymous_provider_disabled", msg: "La prueba usa un PIN local." },
-    }),
-  );
   await page.goto("/turno");
   await expect(page).toHaveURL(/\/configuracion#dispositivos$/);
   const settings = page.getByRole("region", { name: "Dispositivos" });
