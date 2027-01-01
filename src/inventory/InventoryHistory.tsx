@@ -57,7 +57,7 @@ export function InventoryHistory({
     : adjustments;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inventory-history-dialog max-h-[85vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="inventory-history-dialog sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{item?.name ?? "Movimientos de Inventario"}</DialogTitle>
           <DialogDescription>

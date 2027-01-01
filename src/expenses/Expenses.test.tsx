@@ -5,6 +5,7 @@ import {
   buildExpenseEntries,
   narrowExpenses,
   pageNumbersFor,
+  syncDrafts,
   type ExpenseBusiness,
   type ExpenseEntry,
   type SyncedExpense,
@@ -103,12 +104,14 @@ test("ExpenseForm muestra vista previa de caja al marcar pago desde caja y valid
   expect(screen.getByText(/214\.500/)).toBeVisible();
 });
 
-test("ExpenseForm deja el gasto pendiente sin error si falla la sincronización", async () => {
+test("ExpenseForm avisa que el gasto quedó guardado y por qué no sincronizó", async () => {
   const storeDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
-  const syncDraft = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("red caída"));
-  let result: string | undefined;
+  const syncDraft = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValue({ message: "La caja no está abierta" });
+  let failure: unknown;
   const run = vi.fn<(action: () => Promise<string>) => Promise<void>>(async (fn) => {
-    result = await fn();
+    await fn().catch((cause: unknown) => (failure = cause));
   });
 
   render(
@@ -132,10 +135,26 @@ test("ExpenseForm deja el gasto pendiente sin error si falla la sincronización"
   fireEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
 
   await vi.waitFor(() =>
-    expect(result).toBe("Gasto guardado en este celular. Pendiente de sincronizar."),
+    expect(failure).toHaveProperty(
+      "message",
+      "Gasto guardado en este celular, no lo registres de nuevo. Falló la sincronización: La caja no está abierta",
+    ),
   );
   expect(storeDraft).toHaveBeenCalledTimes(1);
   expect(syncDraft).toHaveBeenCalledTimes(1);
+});
+
+test("syncDrafts intenta todos los gastos aunque uno sea rechazado", async () => {
+  const drafts = [{ operationId: "a" }, { operationId: "b" }] as ExpenseDraft[];
+  const sync = vi
+    .fn<(draft: ExpenseDraft) => Promise<void>>()
+    .mockRejectedValueOnce({ message: "La caja no está abierta" })
+    .mockResolvedValue();
+
+  await expect(syncDrafts(drafts, sync)).rejects.toThrow(
+    "Sin sincronizar: 1 de 2. La caja no está abierta",
+  );
+  expect(sync).toHaveBeenCalledTimes(2);
 });
 
 test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {
