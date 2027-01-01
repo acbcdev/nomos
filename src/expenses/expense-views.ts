@@ -238,6 +238,9 @@ export function dayTotalsFor(entries: ExpenseEntry[]) {
   return totals;
 }
 
+export const pageCount = (total: number, pageSize: number) =>
+  Math.max(1, Math.ceil(total / pageSize));
+
 export function pageNumbersFor(current: number, pages: number): Array<number | "…"> {
   const keep = [...new Set([0, pages - 1, current - 1, current, current + 1])]
     .filter((n) => n >= 0 && n < pages)

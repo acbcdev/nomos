@@ -1,208 +1,20 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-react";
-import type { BackendClient } from "@/business/business-types";
+import { ClipboardList, Plus, Settings2 } from "lucide-react";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead, Section } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
-import { errorText, type Feedback } from "./inventory-model";
-import {
-  DeviceAllocations,
-  ExpenseInventoryLinks,
-  InventoryCatalog,
-  ProductRecipes,
-} from "./inventory-administration";
+import { canAdjust, canRecordEntries, isReady } from "./inventory-access";
 import { InventoryAdjustments, ReactivationCount } from "./inventory-adjustments";
-import { InventoryEntry, PendingEntries } from "./inventory-entry";
+import { InventoryEntry } from "./inventory-entry";
 import { InventoryHistory } from "./inventory-history";
-import { InventoryLedger, ItemFicha } from "./inventory-ledger";
-import { InventoryStock } from "./inventory-stock";
-import { client, useInventory } from "./use-inventory";
-
-type InventoryData = ReturnType<typeof useInventory>;
-
-function canRecordEntries(data: InventoryData) {
-  const { authorization, actor } = data;
-  return Boolean(
-    data.permissions?.["inventory.write"] &&
-    authorization?.status === "authorized" &&
-    !data.authorizationExpired &&
-    authorization.authorizedUsers.find((person) => person.id === actor)?.permissions[
-      "inventory.write"
-    ],
-  );
-}
-
-function canAdjust(data: InventoryData) {
-  return Boolean(
-    data.authorization?.authorizedUsers.find((person) => person.id === data.actor)?.permissions[
-      "inventory.adjust"
-    ],
-  );
-}
-
-function isReady(data: InventoryData) {
-  return (
-    !data.loading &&
-    !data.loadError &&
-    !data.offlineSnapshotMissing &&
-    Boolean(data.business?.enabled_modules.includes("inventario")) &&
-    Boolean(data.permissions?.["inventory.write"])
-  );
-}
-
-function InventoryManagement({ onBack, children }: { onBack: () => void; children: ReactNode }) {
-  return (
-    <Section
-      id="administracion-inventario"
-      title="Administración"
-      action={
-        <Button type="button" variant="outline" size="sm" onClick={onBack}>
-          <ArrowLeft size={15} aria-hidden="true" />
-          Volver al inventario
-        </Button>
-      }
-    >
-      <p className="mb-4 text-[0.875rem] text-muted-foreground">
-        Catálogo, recetas, cupos por dispositivo y vínculos con gastos.
-      </p>
-      {children}
-    </Section>
-  );
-}
-
-export type InventoryWorkspaceProps = {
-  client: BackendClient;
-  data: InventoryData;
-  feedback: Feedback;
-  view: "ledger" | "admin";
-  selectedItemId: string | null;
-  onSelectItem: (itemId: string | null) => void;
-  onOpenEntry: (itemId?: string) => void;
-  onOpenAdjust: (itemId?: string) => void;
-  onExitAdmin: () => void;
-};
-
-export function InventoryWorkspace({
-  client: activeClient,
-  data,
-  feedback,
-  view,
-  selectedItemId,
-  onSelectItem,
-  onOpenEntry,
-  onOpenAdjust,
-  onExitAdmin,
-}: InventoryWorkspaceProps) {
-  const business = data.business;
-  if (!business) return null;
-  const { items } = data;
-  const { online } = feedback;
-  const canRecord = canRecordEntries(data);
-  const canDoAdjust = canAdjust(data);
-  const pendingDrafts = data.drafts.filter((draft) => draft.status === "pending");
-  const selectedItem = items.find((item) => item.id === selectedItemId && item.active);
-  const section = { client: activeClient, business, feedback, onSaved: data.load };
-  if (view === "admin") {
-    return (
-      <InventoryManagement onBack={onExitAdmin}>
-        <InventoryCatalog {...section} products={data.products} />
-        <ProductRecipes
-          {...section}
-          products={data.products}
-          recipes={data.inventoryRecipes}
-          links={data.productRecipeLinks}
-        />
-        <DeviceAllocations {...section} items={items} allocations={data.allocations} />
-        <ExpenseInventoryLinks
-          {...section}
-          expenses={data.expenses}
-          movements={data.movements}
-          links={data.links}
-        />
-      </InventoryManagement>
-    );
-  }
-  return (
-    <>
-      {!online && (
-        <p className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem] text-warn">
-          <CloudOff size={17} aria-hidden="true" /> Sin conexión · cambios locales. Ves el último
-          saldo confirmado; las entradas pendientes no cambian ese saldo.
-        </p>
-      )}
-      {!canRecord && items.some((item) => item.active) && (
-        <p className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem] text-muted-foreground">
-          Para registrar una entrada, necesitas una autorización vigente y una sesión local en{" "}
-          <a
-            href="/entrar"
-            className="font-semibold text-foreground underline decoration-border underline-offset-[3px]"
-          >
-            Preparar dispositivo
-          </a>
-          .
-        </p>
-      )}
-      {!canDoAdjust && items.some((item) => item.active) && (
-        <p className="mb-4 text-[0.8125rem] text-muted-foreground">
-          Registrar ajustes requiere «Registrar mermas y devoluciones físicas».
-        </p>
-      )}
-      <div className="grid items-start gap-x-12 gap-y-10 min-[960px]:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0">
-          {selectedItem && (
-            <ItemFicha
-              item={selectedItem}
-              locale={business.locale}
-              canRecord={canRecord}
-              canAdjust={canDoAdjust}
-              onOpenEntry={onOpenEntry}
-              onOpenAdjust={onOpenAdjust}
-              onClear={() => onSelectItem(null)}
-            />
-          )}
-          <PendingEntries
-            business={business}
-            drafts={pendingDrafts}
-            items={items}
-            feedback={feedback}
-            onSyncDraft={data.syncDraft}
-          />
-          <InventoryLedger
-            business={business}
-            items={items}
-            movements={data.movements}
-            adjustments={data.adjustments}
-            drafts={pendingDrafts}
-            selectedItem={selectedItem}
-            online={online}
-            working={feedback.working}
-            onSyncDraft={(draft) =>
-              void feedback.perform(async () => {
-                await data.syncDraft(draft);
-                feedback.confirm("Entrada sincronizada.");
-              })
-            }
-          />
-        </div>
-        <div className="min-w-0 min-[960px]:sticky min-[960px]:top-24">
-          <InventoryStock
-            items={items}
-            pendingCount={pendingDrafts.length}
-            online={online}
-            selectedId={selectedItem?.id ?? null}
-            onInspect={(itemId) => onSelectItem(selectedItemId === itemId ? null : itemId)}
-            onReplenish={canRecord ? onOpenEntry : undefined}
-          />
-        </div>
-      </div>
-    </>
-  );
-}
+import { errorText, type Feedback } from "./inventory-model";
+import { FeedbackBanner, InventoryDialog } from "./inventory-overlays";
+import { InventoryWorkspace } from "./inventory-workspace";
+import { client, useInventory, type InventoryData } from "./use-inventory";
 
 function InventoryBody({
   data,
@@ -214,15 +26,7 @@ function InventoryBody({
   workspace: ReactNode;
 }) {
   const { business } = data;
-  if (data.loading)
-    return (
-      <p
-        className="rounded-lg border border-border bg-card p-5 text-muted-foreground"
-        role="status"
-      >
-        Cargando Inventario…
-      </p>
-    );
+  if (data.loading) return <PageLoading label="Cargando Inventario…" />;
   if (data.loadError)
     return (
       <div className="rounded-lg border border-border bg-card p-5">
@@ -271,65 +75,6 @@ function InventoryBody({
       </ModuleAccessNotice>
     );
   return workspace;
-}
-
-function InventoryDialog({
-  title,
-  error,
-  onClose,
-  children,
-}: {
-  title: string;
-  error: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-[1.375rem] font-normal">{title}</DialogTitle>
-        </DialogHeader>
-        {error && (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[0.8125rem] text-destructive"
-          >
-            {error}
-          </p>
-        )}
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function FeedbackBanner({
-  error,
-  notice,
-  onClose,
-}: {
-  error: string;
-  notice: string;
-  onClose: () => void;
-}) {
-  if (!error && !notice) return null;
-  return (
-    <div
-      className="fixed right-4 bottom-4 z-10 flex w-[min(calc(100%-32px),460px)] items-center justify-between gap-2 rounded-lg border border-[color-mix(in_oklab,var(--ok)_32%,var(--border))] bg-[color-mix(in_oklab,var(--ok)_14%,var(--card))] py-[9px] pr-[7px] pl-3 text-[0.8125rem] font-semibold text-foreground shadow-[0_4px_14px_rgb(0_0_0/0.1)] data-[error=true]:border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] data-[error=true]:bg-[color-mix(in_oklab,var(--destructive)_12%,var(--card))] data-[error=true]:text-destructive [&_button]:grid [&_button]:size-11 [&_button]:flex-none [&_button]:place-items-center [&_button]:rounded-lg [&_button:hover]:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]"
-      data-error={Boolean(error)}
-    >
-      {error ? <p role="alert">{error}</p> : <p role="status">{notice}</p>}
-      <button type="button" aria-label="Cerrar aviso" onClick={onClose}>
-        <X size={19} aria-hidden="true" />
-      </button>
-    </div>
-  );
 }
 
 export function Inventory() {

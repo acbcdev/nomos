@@ -12,11 +12,20 @@ import {
 import { BusinessNavigation, type BusinessDestination } from "./business-navigation";
 import { availableBusinessLinks } from "./business-navigation-links";
 import { useOnline } from "@/lib/use-online";
+import {
+  rememberedFrame,
+  rememberFrame,
+  rememberPalette,
+  type FrameView,
+} from "./remembered-frame";
 
 type Props = {
+  /** Null while it loads: the frame keeps what this device showed last. */
   business: { name: string; enabled_modules: string[]; accent?: string } | null;
   permissions?: Record<string, boolean> | null;
   active: BusinessDestination;
+  /** A palette being tried out, not saved yet. */
+  previewPalette?: string;
   contentId?: string;
   operator?: string | null;
   device?: string | null;
@@ -155,11 +164,12 @@ function Status({
 }
 
 export function BusinessFrame({
-  business,
-  permissions,
+  business: loaded,
+  permissions: loadedPermissions,
   active,
-  operator,
-  device,
+  previewPalette,
+  operator: loadedOperator,
+  device: loadedDevice,
   pending,
   contentId = "business-content",
   children,
@@ -173,14 +183,34 @@ export function BusinessFrame({
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
-  // On <html> so portaled dialogs and popovers share the palette.
-  const palette = business?.accent;
+  const [remembered] = useState(rememberedFrame);
+  const { business, permissions, operator, device } = loaded
+    ? {
+        business: loaded,
+        permissions: loadedPermissions,
+        operator: loadedOperator,
+        device: loadedDevice,
+      }
+    : (remembered ?? { business: null, operator: loadedOperator, device: loadedDevice });
+  const view = loaded
+    ? JSON.stringify({
+        business: { name: loaded.name, enabled_modules: loaded.enabled_modules },
+        permissions,
+        operator,
+        device,
+      } satisfies FrameView)
+    : null;
   useEffect(() => {
-    if (!palette) return;
-    document.documentElement.dataset.palette = palette;
-    return () => {
-      delete document.documentElement.dataset.palette;
-    };
+    if (view) rememberFrame(view);
+  }, [view]);
+  const saved = loaded?.accent;
+  useEffect(() => {
+    if (saved) rememberPalette(saved);
+  }, [saved]);
+  // On <html> so portaled dialogs and popovers share the palette.
+  const palette = previewPalette ?? saved;
+  useEffect(() => {
+    if (palette) document.documentElement.dataset.palette = palette;
   }, [palette]);
   const online = useOnline();
   const links = availableBusinessLinks(business?.enabled_modules, permissions);
@@ -247,7 +277,7 @@ export function BusinessFrame({
           />
           <Status
             online={online}
-            pending={business ? pending : undefined}
+            pending={loaded ? pending : undefined}
             operator={operator}
             device={device}
           />

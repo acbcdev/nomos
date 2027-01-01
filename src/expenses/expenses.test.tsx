@@ -10,7 +10,9 @@ import {
   type ExpenseEntry,
   type SyncedExpense,
 } from "./expense-views";
-import { ExpenseDetail, ExpenseForm, ExpensesHistory } from "./expenses-panel";
+import { ExpenseDetail } from "./expense-detail";
+import { ExpenseForm } from "./expense-form";
+import { ExpensesHistory } from "./expenses-history";
 import type { ExpenseDraft } from "./storage";
 
 const business: ExpenseBusiness = {

@@ -4,171 +4,171 @@
   "items": [
     {
       "kind": "file",
-      "value": "prototypes/acceso/Directo.tsx",
-      "file": "prototypes/acceso/Directo.tsx",
+      "value": "prototypes/acceso/directo.tsx",
+      "file": "prototypes/acceso/directo.tsx",
       "line": 1
     },
     {
       "kind": "handler",
       "value": "onChange setCode",
       "line": 15,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onDone a.check",
       "line": 19,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onSubmit a.finish",
       "line": 35,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onChange setPin",
       "line": 46,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick a.send",
       "line": 71,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onSubmit n.submit",
       "line": 86,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onChange n.setBiz",
       "line": 96,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onChange n.setName",
       "line": 106,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onChange n.setPin",
       "line": 114,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick change",
       "line": 173,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onSubmit a.next",
       "line": 185,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onChange setValue",
       "line": 196,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick change",
       "line": 214,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick setCreating",
       "line": 217,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-code",
       "line": 11,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-newpin",
       "line": 42,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-pin",
       "line": 59,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-biz",
       "line": 92,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-own",
       "line": 101,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-ownpin",
       "line": 110,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "id",
       "value": "d-contact",
       "line": 191,
-      "file": "prototypes/acceso/Directo.tsx"
+      "file": "prototypes/acceso/directo.tsx"
     },
     {
       "kind": "file",
-      "value": "prototypes/acceso/Prototype.tsx",
-      "file": "prototypes/acceso/Prototype.tsx",
+      "value": "prototypes/acceso/prototype.tsx",
+      "file": "prototypes/acceso/prototype.tsx",
       "line": 1
     },
     {
       "kind": "handler",
       "value": "onChange setOffline",
       "line": 117,
-      "file": "prototypes/acceso/Prototype.tsx"
+      "file": "prototypes/acceso/prototype.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick show",
       "line": 132,
-      "file": "prototypes/acceso/Prototype.tsx"
+      "file": "prototypes/acceso/prototype.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick show",
       "line": 153,
-      "file": "prototypes/acceso/Prototype.tsx"
+      "file": "prototypes/acceso/prototype.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick show",
       "line": 160,
-      "file": "prototypes/acceso/Prototype.tsx"
+      "file": "prototypes/acceso/prototype.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick show",
       "line": 170,
-      "file": "prototypes/acceso/Prototype.tsx"
+      "file": "prototypes/acceso/prototype.tsx"
     },
     {
       "kind": "file",

@@ -1,6 +1,5 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import "./index.css";
 import App from "./app.tsx";
 import { LocalViability } from "./local/local-viability";
 import { BusinessSetup } from "./business/business-setup";

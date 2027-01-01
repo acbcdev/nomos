@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { ArrowLeft, Minus, Search, X } from "lucide-react";
 import { money } from "../marco/demo";
-import { Charge, Receipt } from "../inicio/Cobro";
+import { Charge, Receipt } from "../inicio/cobro";
 import { MesaGlyph, type Look } from "./glyphs";
 import { areas, grid, kinds, tables } from "../inicio/seating";
 import {
