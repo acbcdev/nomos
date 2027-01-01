@@ -5,6 +5,7 @@ import {
   buildExpenseEntries,
   narrowExpenses,
   pageNumbersFor,
+  syncDrafts,
   type ExpenseBusiness,
   type ExpenseEntry,
   type SyncedExpense,
@@ -101,6 +102,59 @@ test("ExpenseForm muestra vista previa de caja al marcar pago desde caja y valid
   fireEvent.click(screen.getByLabelText("Pagado desde la caja abierta"));
   expect(screen.getByText(/262\.500/)).toBeVisible();
   expect(screen.getByText(/214\.500/)).toBeVisible();
+});
+
+test("ExpenseForm avisa que el gasto quedó guardado y por qué no sincronizó", async () => {
+  const storeDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
+  const syncDraft = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValue({ message: "La caja no está abierta" });
+  let failure: unknown;
+  const run = vi.fn<(action: () => Promise<string>) => Promise<void>>(async (fn) => {
+    await fn().catch((cause: unknown) => (failure = cause));
+  });
+
+  render(
+    <ExpenseForm
+      business={business}
+      authorization={authorization}
+      actorId="actor-1"
+      permissions={{ "expenses.write": true }}
+      cashRegisterId={null}
+      cashExpectedMinor={null}
+      online
+      working={false}
+      run={run}
+      storeDraft={storeDraft}
+      syncDraft={syncDraft}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("Importe (COP)"), { target: { value: "48000" } });
+  fireEvent.change(screen.getByLabelText("Concepto"), { target: { value: "Azúcar" } });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+
+  await vi.waitFor(() =>
+    expect(failure).toHaveProperty(
+      "message",
+      "Gasto guardado en este celular, no lo registres de nuevo. Falló la sincronización: La caja no está abierta",
+    ),
+  );
+  expect(storeDraft).toHaveBeenCalledTimes(1);
+  expect(syncDraft).toHaveBeenCalledTimes(1);
+});
+
+test("syncDrafts intenta todos los gastos aunque uno sea rechazado", async () => {
+  const drafts = [{ operationId: "a" }, { operationId: "b" }] as ExpenseDraft[];
+  const sync = vi
+    .fn<(draft: ExpenseDraft) => Promise<void>>()
+    .mockRejectedValueOnce({ message: "La caja no está abierta" })
+    .mockResolvedValue();
+
+  await expect(syncDrafts(drafts, sync)).rejects.toThrow(
+    "Sin sincronizar: 1 de 2. La caja no está abierta",
+  );
+  expect(sync).toHaveBeenCalledTimes(2);
 });
 
 test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {

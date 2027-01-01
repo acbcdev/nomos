@@ -4,6 +4,7 @@ import {
   formatMinorUnits,
   parseMinorUnits,
 } from "@/business/money";
+import { attempt } from "@/lib/utils";
 import type { ExpenseDraft } from "./storage";
 
 const ZERO = 0n;
@@ -242,4 +243,29 @@ export function pageNumbersFor(current: number, pages: number): Array<number | "
     .filter((n) => n >= 0 && n < pages)
     .sort((a, b) => a - b);
   return keep.flatMap((n, index) => (index > 0 && n - keep[index - 1]! > 1 ? ["…", n] : [n]));
+}
+
+export function errorText(error: unknown) {
+  return error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string"
+    ? error.message
+    : "No se pudo completar la operación.";
+}
+
+/** Tries every draft, so one rejected expense does not block the ones recorded after it. */
+export async function syncDrafts(
+  drafts: ExpenseDraft[],
+  sync: (draft: ExpenseDraft) => Promise<void>,
+) {
+  const failures: unknown[] = [];
+  for (const draft of drafts) {
+    const failure = await attempt(() => sync(draft));
+    if (failure) failures.push(failure.cause);
+  }
+  if (failures.length)
+    throw new Error(
+      `Sin sincronizar: ${failures.length} de ${drafts.length}. ${errorText(failures[0])}`,
+    );
 }

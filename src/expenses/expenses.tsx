@@ -10,6 +10,8 @@ import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
 import {
   buildExpenseEntries,
+  errorText,
+  syncDrafts,
   type ExpenseBusiness,
   type ExpenseInventoryLink,
   type InventoryMovementOption,
@@ -36,14 +38,6 @@ function deviceId() {
     localStorage.setItem("nomos-sync-device-id", id);
   }
   return id;
-}
-
-function errorText(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : error && typeof error === "object" && "message" in error && typeof error.message === "string"
-      ? error.message
-      : "No se pudo completar la operación.";
 }
 
 type Loaded = {
@@ -304,7 +298,7 @@ export function Expenses() {
   function syncPending() {
     if (!business) return;
     void run(async () => {
-      for (const draft of await expenseStorage.pending(business.id)) await syncDraft(draft);
+      await syncDrafts(await expenseStorage.pending(business.id), syncDraft);
       return "Sincronización manual terminada.";
     });
   }
