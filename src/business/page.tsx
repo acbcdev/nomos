@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Page vocabulary from the marco prototype: serif for words, sans for data, dot + neutral text for state.
 
@@ -21,6 +22,27 @@ export function PageHead({
       </h1>
       {children}
     </header>
+  );
+}
+
+/** Holds the place of the content while it loads. It fades in late: a quick load shows nothing. */
+export function PageLoading({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="animate-in fill-mode-backwards fade-in-0 min-h-[60vh] delay-200 duration-300"
+    >
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true">
+        <Skeleton className="mb-5 h-6 w-40" />
+        {[0, 1, 2, 3].map((row) => (
+          <div key={row} className="flex items-center gap-6 border-t border-border py-4">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="ml-auto h-4 w-20" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

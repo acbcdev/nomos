@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createBackendClient, getSession } from "@/backend/client";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { attempt } from "@/lib/utils";
@@ -261,6 +261,7 @@ function access(loaded: Loaded) {
 
 export function Expenses() {
   const [loaded, setLoaded] = useState(emptyLoaded);
+  const [loading, setLoading] = useState(true);
   const { business, rows, drafts, cashRegisterId, cashExpectedMinor } = loaded;
   const setDrafts = (next: ExpenseDraft[]) =>
     setLoaded((current) => ({ ...current, drafts: next }));
@@ -275,7 +276,9 @@ export function Expenses() {
     apply(await readExpenses(apply));
   }
   useEffect(() => {
-    void load().catch((cause) => setError(errorText(cause)));
+    void load()
+      .catch((cause) => setError(errorText(cause)))
+      .finally(() => setLoading(false));
   }, []);
 
   async function syncDraft(draft: ExpenseDraft) {
@@ -388,9 +391,12 @@ export function Expenses() {
         <PageHead eyebrow="Gestión" title="Gastos" className="mb-10!">
           <Lede>Registra lo que sale del negocio y consulta el historial.</Lede>
         </PageHead>
-        {!ready ? (
+        {loading ? (
+          <PageLoading label="Cargando gastos…" />
+        ) : !ready ? (
           <>
-            {gate.message}
+            {/* When reading failed, why is in the error: nothing is known about the access. */}
+            {(loaded.session || !error) && gate.message}
             {feedbackMessages}
           </>
         ) : (

@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import { forgetFrame } from "@/business/remembered-frame";
 
 export type LocalDeviceAuthorization = {
   businessId: string;
@@ -81,6 +82,7 @@ export async function localPinExists(userId: string) {
 
 export function setLocalActiveUser(businessId: string, userId: string | null) {
   const key = `nomos-local-session:${businessId}`;
+  if (localStorage.getItem(key) !== userId) forgetFrame();
   if (userId) localStorage.setItem(key, userId);
   else localStorage.removeItem(key);
 }

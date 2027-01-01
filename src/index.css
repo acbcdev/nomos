@@ -507,6 +507,8 @@ html[data-theme="dark"][data-palette="menta"] [data-sidebar] {
   html {
     @apply font-sans;
     background: var(--background);
+    /* Content that grows past the screen does not push the page sideways. */
+    scrollbar-gutter: stable;
   }
   body {
     margin: 0;
@@ -549,6 +551,7 @@ html[data-theme="dark"][data-palette="menta"] [data-sidebar] {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

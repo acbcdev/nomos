@@ -14,7 +14,7 @@ import {
 } from "@/sync/read-business";
 import { BusinessCatalog } from "./business-catalog";
 import { BusinessFrame } from "./business-frame";
-import { Lede, PageHead } from "./page";
+import { Lede, PageHead, PageLoading } from "./page";
 import { BusinessSettings } from "./business-settings";
 import { PaymentSettingsCard } from "./payment-settings";
 import { BusinessTables } from "./business-tables";
@@ -134,7 +134,7 @@ function BackendMissing() {
 }
 
 export function BusinessSetup() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>();
   const [copy, setCopy] = useState<BusinessCopy | null>();
   /** Changes on every load, so the forms start again from what the server has. */
   const [loads, setLoads] = useState(0);
@@ -224,13 +224,14 @@ export function BusinessSetup() {
           ? {
               name: business.name!,
               enabled_modules: business.modules!,
-              accent: accent ?? business.accent!,
+              accent: business.accent!,
             }
           : null
       }
       permissions={Object.fromEntries(me?.permissions!.map((id) => [id, true]) ?? [])}
       active="configuracion"
-      operator={session?.user.email}
+      previewPalette={accent}
+      operator={me?.name ?? session?.user.email}
     >
       <main
         id="business-content"
@@ -240,7 +241,11 @@ export function BusinessSetup() {
         <PageHead eyebrow="Gestión" title="Configuración" className="mb-6">
           <Lede>Los módulos habilitan espacios. Los permisos autorizan acciones por persona.</Lede>
         </PageHead>
-        {(!session || copy === null) && <NoBusiness />}
+        {session === null || copy === null ? (
+          <NoBusiness />
+        ) : (
+          !copy && !error && <PageLoading label="Cargando la configuración…" />
+        )}
         {copy && business && (
           <>
             <SectionNav

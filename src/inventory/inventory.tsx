@@ -4,7 +4,7 @@ import { ArrowLeft, ClipboardList, CloudOff, Plus, Settings2, X } from "lucide-r
 import type { BackendClient } from "@/business/business-types";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead, Section } from "@/business/page";
+import { Lede, PageHead, PageLoading, Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { attempt } from "@/lib/utils";
@@ -214,15 +214,7 @@ function InventoryBody({
   workspace: ReactNode;
 }) {
   const { business } = data;
-  if (data.loading)
-    return (
-      <p
-        className="rounded-lg border border-border bg-card p-5 text-muted-foreground"
-        role="status"
-      >
-        Cargando Inventario…
-      </p>
-    );
+  if (data.loading) return <PageLoading label="Cargando Inventario…" />;
   if (data.loadError)
     return (
       <div className="rounded-lg border border-border bg-card p-5">
