@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { switchSession } from "@/backend/client";
-import type { BackendClient } from "@/business/business-types";
+import { readBusiness, type BusinessCopy, type ReadClient } from "@/sync/read-business";
 import {
   localDeviceId,
   localPinExists,
@@ -17,20 +17,7 @@ import {
 
 // The front door: enter with an email and a code the first time, then with a PIN on this device.
 
-type Entry = {
-  businessId: string;
-  business: string;
-  name: string | null;
-  authorizationId: string;
-  expiresAt: string;
-  snapshot: Record<string, unknown>;
-  members: {
-    id: string;
-    email: string;
-    name: string | null;
-    permissions: Record<string, boolean>;
-  }[];
-};
+type Entry = BusinessCopy;
 /** A member who already entered on this device. */
 type KnownMember = {
   id: string;
@@ -38,7 +25,6 @@ type KnownMember = {
   name: string | null;
   businessId: string;
   business: string;
-  expiresAt: number;
 };
 type Step =
   | { at: "loading" }
@@ -62,7 +48,6 @@ const firstName = (name: string | null) => (name ? `Hola, ${name.split(" ")[0]}`
 async function readKnown() {
   const known: KnownMember[] = [];
   for (const saved of await readLocalAuthorizations()) {
-    if (saved.status === "revoked" || saved.status === "lost") continue;
     const business = (saved.snapshot.business as { name?: string } | undefined)?.name ?? "";
     for (const member of saved.authorizedUsers)
       if (await localPinExists(member.id))
@@ -72,37 +57,37 @@ async function readKnown() {
           name: member.name ?? null,
           businessId: saved.businessId,
           business,
-          expiresAt: saved.expiresAt,
         });
   }
   return known;
 }
 
+const memberOf = (entry: Entry, userId: string) =>
+  entry.members.find((member) => member.user_id === userId);
+
+/** Keeps what this device needs to let the member back in, with or without connection. */
 async function rememberEntry(entry: Entry, userId: string) {
-  const expiresAt = Date.parse(entry.expiresAt);
+  const member = memberOf(entry, userId);
+  if (!member) throw new Error("No se pudo leer tu acceso al negocio.");
+  const saved = (await readLocalAuthorizations()).find((item) => item.businessId === entry.id);
   await saveLocalAuthorization({
-    businessId: entry.businessId,
+    businessId: entry.id,
     deviceId: localDeviceId(),
-    authorizationId: entry.authorizationId,
     name: "Este dispositivo",
-    expiresAt,
-    status: "authorized",
-    authorizedUsers: entry.members.map(({ name, ...member }) => ({
-      ...member,
-      name: name ?? undefined,
-    })),
-    snapshot: entry.snapshot,
+    // Nothing expires any more; the modules that still read this field are migrated later.
+    expiresAt: Number.MAX_SAFE_INTEGER,
+    authorizedUsers: [
+      ...(saved?.authorizedUsers.filter((user) => user.id !== userId) ?? []),
+      {
+        id: userId,
+        email: member.email,
+        name: member.name ?? undefined,
+        permissions: Object.fromEntries(member.permissions!.map((id) => [id, true])),
+      },
+    ],
+    snapshot: { business: entry.business },
   });
-  const permissions = entry.members.find((member) => member.id === userId)?.permissions ?? {};
-  localStorage.setItem(
-    `nomos-sync-device:${userId}`,
-    JSON.stringify({
-      businessId: entry.businessId,
-      canWrite: Boolean(permissions["orders.write"]),
-      expiresAt,
-    }),
-  );
-  setLocalActiveUser(entry.businessId, userId);
+  setLocalActiveUser(entry.id, userId);
 }
 
 export function Access({
@@ -110,7 +95,7 @@ export function Access({
   online,
   onEntered,
 }: {
-  client: BackendClient;
+  client: ReadClient;
   online: boolean;
   onEntered: () => void;
 }) {
@@ -181,13 +166,9 @@ export function Access({
   }
 
   async function enter(name = "") {
-    const { data, error: failure } = await client.rpc("enter_business", {
-      p_device_id: localDeviceId(),
-      p_device_name: "Este dispositivo",
-      p_name: name,
-    });
+    const { data, error: failure } = await client.rpc("enter_business", { p_name: name });
     if (failure) throw new Error(failure.message);
-    return data as Entry | null;
+    return data ? readBusiness(client, data) : null;
   }
 
   function check(token: string, to: string) {
@@ -239,8 +220,6 @@ export function Access({
       }
       localStorage.removeItem(missesKey(member.id));
       if (!online) {
-        if (member.expiresAt <= Date.now())
-          throw new Error("Tu acceso sin conexión venció. Conéctate para entrar.");
         setLocalActiveUser(member.businessId, member.id);
         await switchSession(client, member.id);
         onEntered();
@@ -287,12 +266,12 @@ export function Access({
     if (!ownName.trim()) return setError("Falta tu nombre.");
     if (pin.length !== 6) return setError(badPinLength);
     void run(async () => {
-      const { error: failure } = await client.rpc("create_test_business", {
+      const { data, error: failure } = await client.rpc("create_business", {
         p_name: businessName.trim(),
+        p_member_name: ownName.trim(),
       });
       if (failure) throw new Error(failure.message);
-      const entry = await enter(ownName.trim());
-      if (!entry) throw new Error("No se pudo abrir el negocio nuevo.");
+      const entry = await readBusiness(client, data);
       await saveLocalPin(userId, pin);
       await rememberEntry(entry, userId);
       onEntered();
@@ -325,7 +304,7 @@ export function Access({
     title = firstName(step.member.name);
     shown = step.member.email;
   } else if (step.at === "welcome") {
-    title = firstName(step.entry.name);
+    title = firstName(memberOf(step.entry, step.userId)?.name ?? null);
     shown = step.email;
   } else if (step.at === "noinvite") {
     title = step.creating ? "Crea tu negocio" : "No encontramos tu invitación";
@@ -341,7 +320,7 @@ export function Access({
             {title}
           </h1>
           {step.at === "welcome" && (
-            <p className="mt-2 text-muted-foreground">{step.entry.business}</p>
+            <p className="mt-2 text-muted-foreground">{step.entry.business.name}</p>
           )}
           {shown && (
             <p className="mt-3 text-[0.875rem] wrap-anywhere text-muted-foreground">
