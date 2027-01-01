@@ -5,7 +5,7 @@ import {
   parseMinorUnits,
 } from "@/business/money";
 import { ZERO, type SalesContext } from "./sales-model";
-import type { ItemDraft } from "./use-sales";
+import type { ItemDraft } from "./sale-lines";
 
 export const moneyOf = (ctx: SalesContext) => (value: bigint) =>
   formatMinorUnits(value, ctx.business.currency, ctx.business.locale);
