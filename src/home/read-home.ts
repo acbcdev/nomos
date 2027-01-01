@@ -17,6 +17,7 @@ import type {
   UnverifiedOperationReview,
 } from "@/sales/sales-model";
 import { salesStorage } from "@/sales/storage";
+import { cashOnly, readPaymentSettings } from "@/sales/payment-methods";
 import {
   buildHomeReviewCases,
   resolveHomeReviewCase,
@@ -416,7 +417,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
         : null,
     collectDirectSale:
       connected && business && actor && cash?.[0]
-        ? async ({ items, receivedMinor }: Parameters<DirectSaleCollect>[0]) => {
+        ? async ({ items, receivedMinor, method, reference }: Parameters<DirectSaleCollect>[0]) => {
             const { data: opened, error: openError } = await connected.rpc(
               "create_business_account",
               {
@@ -461,21 +462,34 @@ export async function readHome(deviceId: string, online: boolean, client = backe
               }
               addedItems += 1;
             }
-            const { error: payError } = await connected.rpc("pay_business_account", {
+            const charge = {
               p_operation_id: crypto.randomUUID(),
               p_business_id: business.id,
               p_device_id: deviceId,
               p_actor_id: actor.id,
               p_account_id: opened.id,
-              p_received: receivedMinor,
               p_recorded_at: new Date().toISOString(),
-            });
+            };
+            const { error: payError } = method
+              ? await connected.rpc("pay_business_account_by_method", {
+                  ...charge,
+                  p_method: method,
+                  p_reference: reference ?? "",
+                })
+              : await connected.rpc("pay_business_account", {
+                  ...charge,
+                  p_received: receivedMinor,
+                });
             return payError
               ? { ok: false, message: payError.message }
               : { ok: true, message: "Venta directa cobrada." };
           }
         : null,
     orders: (orders as unknown as ScheduledOrder[] | null | undefined) ?? null,
+    payment:
+      connected && business && (accountsAllowed || firstUse)
+        ? await readPaymentSettings(connected, business.id)
+        : cashOnly,
     products: (products as HomeProduct[] | null | undefined) ?? [],
     cachedItems: salesCache?.items,
     tables: tables ?? (tablesAllowed ? salesCache?.tables : undefined) ?? null,

@@ -18,6 +18,7 @@ import {
 import type { PaymentTiming } from "@/business/business-types";
 import { State } from "@/business/page";
 import { CashKeypadDialog } from "./cash-keypad";
+import type { PaymentSettings, PaymentVia } from "./payment-methods";
 import {
   ZERO,
   type Account,
@@ -234,6 +235,7 @@ export function SelectedAccount({
   onAddItem,
   onMarkService,
   onMoveItem,
+  payment,
   onPay,
   onCancel,
 }: {
@@ -257,7 +259,8 @@ export function SelectedAccount({
   }) => Promise<boolean | undefined>;
   onMarkService: (item: Line, movement: Movement, quantity: string) => Promise<void>;
   onMoveItem: (item: Line, destinationId: string, quantity: string) => Promise<boolean | undefined>;
-  onPay: (received: string) => Promise<boolean | undefined>;
+  payment?: PaymentSettings;
+  onPay: (received: string, via?: PaymentVia) => Promise<boolean | undefined>;
   onCancel: (reason: string) => Promise<boolean | undefined>;
 }) {
   const { business, working } = ctx;
@@ -411,6 +414,7 @@ export function SelectedAccount({
           totalMinor={totalMinor}
           totalLabel={totalLabel}
           exactPaymentInput={exactPaymentInput}
+          payment={payment}
           onPay={onPay}
         />
       )}
@@ -673,6 +677,7 @@ export function PayForm({
   totalMinor,
   totalLabel,
   exactPaymentInput,
+  payment,
   onPay,
 }: {
   ctx: SalesContext;
@@ -681,7 +686,8 @@ export function PayForm({
   totalMinor: bigint;
   totalLabel: string;
   exactPaymentInput: string;
-  onPay: (received: string) => Promise<boolean | undefined>;
+  payment?: PaymentSettings;
+  onPay: (received: string, via?: PaymentVia) => Promise<boolean | undefined>;
 }) {
   const { business, decimalSeparator, working } = ctx;
   const [received, setReceived] = useState("");
@@ -689,6 +695,7 @@ export function PayForm({
   const scale = currencyScale(business.currency, business.locale);
   const parsed = parseMinorUnits(received, scale, decimalSeparator);
   const diff = parsed !== null ? parsed - totalMinor : null;
+  const otherMethodsOn = Boolean(payment?.methods.length) && ctx.isOnline;
   const tenders =
     cashEntryMode === "exact"
       ? []
@@ -764,10 +771,20 @@ export function PayForm({
             <Button type="button" disabled={working} onClick={(event) => void pay(event)}>
               Cobrar cuenta completa
             </Button>
+            {otherMethodsOn && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={working}
+                onClick={() => setKeypadOpen(true)}
+              >
+                Cobrar con otro medio
+              </Button>
+            )}
           </div>
         </FieldGroup>
       </form>
-      {cashEntryMode !== "exact" && (
+      {(cashEntryMode !== "exact" || otherMethodsOn) && (
         <CashKeypadDialog
           key={`${keypadOpen}-${accountName}-${received}`}
           open={keypadOpen}
@@ -781,6 +798,10 @@ export function PayForm({
           initialValue={received}
           onConfirm={async (value) => {
             if (await onPay(value)) setReceived("");
+          }}
+          payment={otherMethodsOn ? payment : undefined}
+          onConfirmMethod={async (method, reference) => {
+            if (await onPay("", { method, reference })) setReceived("");
           }}
         />
       )}

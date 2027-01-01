@@ -7,6 +7,7 @@ import { Lede, PageHead } from "@/business/page";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
 import { homeDeviceId } from "@/home/read-home";
 import { useOnline } from "@/lib/use-online";
+import { cashOnly, readPaymentSettings, type PaymentSettings } from "@/sales/payment-methods";
 import { OrderBoard } from "./order-board";
 import type { OrderBusiness, ScheduledOrder } from "./order-model";
 
@@ -23,6 +24,7 @@ type Loaded = {
   orders: ScheduledOrder[];
   products: Product[];
   cashOpen: boolean;
+  payment: PaymentSettings;
   blocked: ModuleAccessCause | null;
 };
 
@@ -35,6 +37,7 @@ const nothing: Loaded = {
   orders: [],
   products: [],
   cashOpen: false,
+  payment: cashOnly,
   blocked: null,
 };
 
@@ -101,6 +104,7 @@ async function load(deviceId: string): Promise<Loaded> {
     orders: orders.data as unknown as ScheduledOrder[],
     products: products.data ?? [],
     cashOpen: Boolean(cash.data?.length),
+    payment: await readPaymentSettings(client, businessId),
   };
 }
 
@@ -138,6 +142,7 @@ export function ScheduledOrders() {
         products={loaded.products}
         orders={loaded.orders}
         cashOpen={loaded.cashOpen}
+        payment={loaded.payment}
         canCollect={Boolean(loaded.permissions?.["cash.collect"])}
         actorId={loaded.actorId}
         deviceId={deviceId}

@@ -11,6 +11,7 @@ import { Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { methodLabel, type OtherMethod } from "@/sales/payment-methods";
 import { addDays, money, weekday, type OrderBusiness } from "./order-model";
 
 export type OrderDraft = {
@@ -20,6 +21,7 @@ export type OrderDraft = {
   dueTime: string;
   items: { product_id: string; quantity: number }[];
   advanceMinor: string;
+  method: string;
   note: string;
 };
 
@@ -37,6 +39,8 @@ export function OrderBuilder({
   today,
   time,
   canTakeAdvance,
+  methods,
+  cashOpen,
   blocked,
   onSave,
   onCancel,
@@ -48,6 +52,9 @@ export function OrderBuilder({
   today: string;
   time: string;
   canTakeAdvance: boolean;
+  /** Methods besides cash the business accepts. */
+  methods: OtherMethod[];
+  cashOpen: boolean;
   blocked: boolean;
   onSave: (draft: OrderDraft) => void;
   onCancel: () => void;
@@ -61,6 +68,7 @@ export function OrderBuilder({
   const [dueTime, setDueTime] = useState("");
   const [advance, setAdvance] = useState("");
   const [note, setNote] = useState("");
+  const [method, setMethod] = useState<string>(cashOpen ? "efectivo" : (methods[0] ?? "efectivo"));
 
   const catalog = products.filter(
     (product) =>
@@ -128,6 +136,7 @@ export function OrderBuilder({
       dueTime,
       items: lines.map(({ product, quantity }) => ({ product_id: product.id, quantity })),
       advanceMinor: advanceMinor.toString(),
+      method,
       note: note.trim(),
     });
   }
@@ -361,6 +370,19 @@ export function OrderBuilder({
             Mitad
           </Button>
         </div>
+        {methods.length > 0 && (
+          <label className="grid gap-1 text-[0.8125rem] font-semibold">
+            Medio del anticipo
+            <select value={method} onChange={(event) => setMethod(event.target.value)}>
+              {cashOpen && <option value="efectivo">Efectivo</option>}
+              {methods.map((id) => (
+                <option key={id} value={id}>
+                  {methodLabel(id)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className={muted}>
           {!canTakeAdvance
             ? "Para recibir un anticipo, la caja debe estar abierta y necesitas cobrar en efectivo."

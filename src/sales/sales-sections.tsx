@@ -41,6 +41,7 @@ export function SalesSections({ sales }: { sales: SalesState }) {
     participantDevices,
     participatingDeviceIds,
     pay,
+    payment,
     paymentTiming,
     pedidosEnabled,
     products,
@@ -156,6 +157,7 @@ export function SalesSections({ sales }: { sales: SalesState }) {
           onAddItem={addItem}
           onMarkService={markServiceMovement}
           onMoveItem={moveItem}
+          payment={payment}
           onPay={pay}
           onCancel={cancelEmptyAccount}
         />

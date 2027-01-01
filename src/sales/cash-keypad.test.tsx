@@ -76,3 +76,36 @@ test("CashKeypadDialog en modo cierre calcula diferencia y admite Igual al esper
   await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("12.50"));
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });
+
+test("un medio distinto a efectivo muestra cómo comprobarlo y no pide efectivo", async () => {
+  const onConfirmMethod = vi.fn();
+  const onConfirm = vi.fn();
+  render(
+    <CashKeypadDialog
+      open
+      onOpenChange={vi.fn()}
+      mode="collect"
+      title="Cobrar Mesa 1"
+      referenceLabel="Total"
+      referenceMinor={48500n}
+      currency="COP"
+      locale="es-CO"
+      initialValue=""
+      onConfirm={onConfirm}
+      payment={{ methods: ["nequi", "tarjeta"], nequi: "300 123 4567", breb: "" }}
+      onConfirmMethod={onConfirmMethod}
+    />,
+  );
+
+  expect(screen.queryByRole("button", { name: "Bre-B" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Nequi" }));
+
+  expect(screen.getByText(/300 123 4567/)).toBeVisible();
+  expect(screen.queryByRole("group", { name: "Teclado numérico" })).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText("Referencia (opcional)"), { target: { value: " 991 " } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirmé el pago por Nequi" }));
+
+  await waitFor(() => expect(onConfirmMethod).toHaveBeenCalledWith("nequi", "991"));
+  expect(onConfirm).not.toHaveBeenCalled();
+});

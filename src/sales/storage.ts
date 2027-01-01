@@ -83,6 +83,8 @@ export type SaleReceipt = {
     received_minor_units: string;
     change_minor_units: string;
     created_at: string;
+    method?: string;
+    reference?: string;
   };
   issuer: string;
   paidAt: string;

@@ -10,6 +10,14 @@ import {
 } from "@/business/money";
 import { State } from "@/business/page";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  howToCheck,
+  methodLabel,
+  otherMethods,
+  type OtherMethod,
+  type PaymentSettings,
+} from "./payment-methods";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +55,8 @@ export function CashKeypadDialog({
   initialValue,
   submitLabel,
   onConfirm,
+  payment,
+  onConfirmMethod,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,8 +69,17 @@ export function CashKeypadDialog({
   initialValue: string;
   submitLabel?: string;
   onConfirm: (formattedValue: string) => void | Promise<void>;
+  /** Other methods the business accepts; only offered together with `onConfirmMethod`. */
+  payment?: PaymentSettings;
+  onConfirmMethod?: (method: OtherMethod, reference: string) => void | Promise<void>;
 }) {
   const [raw, setRaw] = useState(initialValue);
+  const [method, setMethod] = useState<OtherMethod | "efectivo">("efectivo");
+  const [reference, setReference] = useState("");
+  const offered =
+    mode === "collect" && onConfirmMethod
+      ? otherMethods.filter(([id]) => payment?.methods.includes(id))
+      : [];
   const scale = currencyScale(currency, locale);
   const decimal = decimalSeparator(locale);
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", scale === 0 ? "000" : decimal, "0"];
@@ -98,105 +117,151 @@ export function CashKeypadDialog({
             </strong>
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
-          <label
-            className="text-[0.8125rem] font-semibold text-muted-foreground"
-            htmlFor="cash-keypad-display"
-          >
-            {mode === "collect" ? "Efectivo recibido" : "Efectivo contado"}
-          </label>
-          <div className="border-b border-border pb-1.5 focus-within:border-foreground">
-            <input
-              id="cash-keypad-display"
-              className="w-full bg-transparent text-[2.5rem] leading-none font-semibold tracking-[-0.02em] text-foreground tabular-nums outline-none"
-              inputMode="none"
-              autoComplete="off"
-              placeholder={formatMinorUnits(ZERO, currency, locale)}
-              value={raw}
-              onChange={(event) => setRaw(event.target.value)}
-            />
-            {parsed !== null && (
-              <p className="mt-1 text-[0.75rem] text-muted-foreground tabular-nums">
-                {formatMinorUnits(parsed, currency, locale)}
-              </p>
-            )}
-          </div>
-          {mode === "collect" ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Importes rápidos">
-              {tenders.map((value) => {
-                const inputVal = formatInputMinorUnits(value, currency, locale);
-                return (
-                  <Button
-                    key={value.toString()}
-                    type="button"
-                    size="sm"
-                    variant={raw === inputVal ? "default" : "outline"}
-                    onClick={() => setRaw(inputVal)}
-                  >
-                    {value === referenceMinor
-                      ? "Exacto"
-                      : formatMinorUnits(value, currency, locale)}
-                  </Button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        {offered.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Medio de pago">
+            {([["efectivo", "Efectivo"], ...offered] as const).map(([id, label]) => (
               <Button
+                key={id}
                 type="button"
                 size="sm"
-                variant="outline"
-                onClick={() => setRaw(formatInputMinorUnits(referenceMinor, currency, locale))}
+                variant={method === id ? "default" : "outline"}
+                aria-pressed={method === id}
+                onClick={() => setMethod(id)}
               >
-                Igual al esperado
+                {label}
               </Button>
-              {diff !== null && (
-                <State tone={diff === ZERO ? "ok" : "warn"}>
-                  {diff === ZERO
-                    ? "Cuadra"
-                    : diff > ZERO
-                      ? `Sobran ${formatMinorUnits(diff, currency, locale)}`
-                      : `Faltan ${formatMinorUnits(-diff, currency, locale)}`}
-                </State>
+            ))}
+          </div>
+        )}
+        {method !== "efectivo" && payment && onConfirmMethod ? (
+          <div className="grid gap-3">
+            <p className="text-[0.875rem]">{howToCheck(method, payment)}</p>
+            <label className="grid gap-1 text-[0.8125rem] font-semibold text-muted-foreground">
+              Referencia (opcional)
+              <Input
+                autoComplete="off"
+                maxLength={60}
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+              />
+            </label>
+            <div className="mt-1 grid grid-cols-[auto_1fr] gap-2">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Volver
+              </Button>
+              <Button
+                type="button"
+                onClick={() =>
+                  void Promise.resolve(onConfirmMethod(method, reference.trim())).then(() =>
+                    onOpenChange(false),
+                  )
+                }
+              >
+                Confirmé el pago por {methodLabel(method)}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            <label
+              className="text-[0.8125rem] font-semibold text-muted-foreground"
+              htmlFor="cash-keypad-display"
+            >
+              {mode === "collect" ? "Efectivo recibido" : "Efectivo contado"}
+            </label>
+            <div className="border-b border-border pb-1.5 focus-within:border-foreground">
+              <input
+                id="cash-keypad-display"
+                className="w-full bg-transparent text-[2.5rem] leading-none font-semibold tracking-[-0.02em] text-foreground tabular-nums outline-none"
+                inputMode="none"
+                autoComplete="off"
+                placeholder={formatMinorUnits(ZERO, currency, locale)}
+                value={raw}
+                onChange={(event) => setRaw(event.target.value)}
+              />
+              {parsed !== null && (
+                <p className="mt-1 text-[0.75rem] text-muted-foreground tabular-nums">
+                  {formatMinorUnits(parsed, currency, locale)}
+                </p>
               )}
             </div>
-          )}
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Teclado numérico">
-            {keys.map((key) => (
+            {mode === "collect" ? (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Importes rápidos">
+                {tenders.map((value) => {
+                  const inputVal = formatInputMinorUnits(value, currency, locale);
+                  return (
+                    <Button
+                      key={value.toString()}
+                      type="button"
+                      size="sm"
+                      variant={raw === inputVal ? "default" : "outline"}
+                      onClick={() => setRaw(inputVal)}
+                    >
+                      {value === referenceMinor
+                        ? "Exacto"
+                        : formatMinorUnits(value, currency, locale)}
+                    </Button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setRaw(formatInputMinorUnits(referenceMinor, currency, locale))}
+                >
+                  Igual al esperado
+                </Button>
+                {diff !== null && (
+                  <State tone={diff === ZERO ? "ok" : "warn"}>
+                    {diff === ZERO
+                      ? "Cuadra"
+                      : diff > ZERO
+                        ? `Sobran ${formatMinorUnits(diff, currency, locale)}`
+                        : `Faltan ${formatMinorUnits(-diff, currency, locale)}`}
+                  </State>
+                )}
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Teclado numérico">
+              {keys.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="grid h-12 place-items-center rounded-lg bg-muted text-[1.125rem] font-medium tabular-nums transition-transform active:scale-[0.97]"
+                  onClick={() => setRaw((current) => appendKeypadKey(current, key, scale, decimal))}
+                >
+                  {key}
+                </button>
+              ))}
               <button
-                key={key}
                 type="button"
-                className="grid h-12 place-items-center rounded-lg bg-muted text-[1.125rem] font-medium tabular-nums transition-transform active:scale-[0.97]"
-                onClick={() => setRaw((current) => appendKeypadKey(current, key, scale, decimal))}
+                aria-label="Borrar"
+                className="grid h-12 place-items-center rounded-lg bg-muted text-foreground transition-transform active:scale-[0.97]"
+                onClick={() => setRaw((current) => current.slice(0, -1))}
               >
-                {key}
+                <Delete size={19} strokeWidth={1.6} aria-hidden="true" />
               </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Borrar"
-              className="grid h-12 place-items-center rounded-lg bg-muted text-foreground transition-transform active:scale-[0.97]"
-              onClick={() => setRaw((current) => current.slice(0, -1))}
-            >
-              <Delete size={19} strokeWidth={1.6} aria-hidden="true" />
-            </button>
+            </div>
+            <div className="mt-1 grid grid-cols-[auto_1fr] gap-2">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Volver
+              </Button>
+              <Button
+                type="button"
+                disabled={!ok}
+                onClick={() => {
+                  if (!ok) return;
+                  void Promise.resolve(onConfirm(raw)).then(() => onOpenChange(false));
+                }}
+              >
+                {actionText}
+              </Button>
+            </div>
           </div>
-          <div className="mt-1 grid grid-cols-[auto_1fr] gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Volver
-            </Button>
-            <Button
-              type="button"
-              disabled={!ok}
-              onClick={() => {
-                if (!ok) return;
-                void Promise.resolve(onConfirm(raw)).then(() => onOpenChange(false));
-              }}
-            >
-              {actionText}
-            </Button>
-          </div>
-        </div>
+        )}
       </DialogContent>
     </Dialog>
   );

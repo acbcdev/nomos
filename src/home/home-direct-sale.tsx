@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
+import type { OtherMethod, PaymentSettings } from "@/sales/payment-methods";
 import type { CashActionResult } from "./home-cash-actions";
 import type { HomeBusiness, HomeProduct } from "./read-home";
 
@@ -19,6 +20,9 @@ type Line = { product: HomeProduct; quantity: number | null; lineTotal: bigint }
 export type DirectSaleCollect = (input: {
   items: { productId: string; quantity?: number; amountMinor?: string }[];
   receivedMinor: string;
+  /** Present when paid by a method other than cash. */
+  method?: OtherMethod;
+  reference?: string;
 }) => Promise<CashActionResult>;
 
 export function HomeDirectSale({
@@ -27,12 +31,14 @@ export function HomeDirectSale({
   online,
   onClose,
   onCollect,
+  payment,
 }: {
   business: HomeBusiness;
   products: HomeProduct[];
   online: boolean;
   onClose: () => void;
   onCollect: DirectSaleCollect;
+  payment?: PaymentSettings;
 }) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [amounts, setAmounts] = useState<Record<string, bigint>>({});
@@ -92,12 +98,16 @@ export function HomeDirectSale({
     setStatus("");
   }
 
-  async function confirmCollect(rawValue: string) {
+  async function confirmCash(rawValue: string) {
     const received = parseMinorUnits(rawValue, scale, separator);
     if (received === null || received < total) {
       setError("El efectivo recibido debe cubrir el total.");
       return;
     }
+    await collect(received);
+  }
+
+  async function collect(received: bigint, method?: OtherMethod, reference?: string) {
     setWorking(true);
     setError("");
     setStatus("");
@@ -108,6 +118,7 @@ export function HomeDirectSale({
           : { productId: line.product.id, quantity: line.quantity },
       ),
       receivedMinor: received.toString(),
+      ...(method && { method, reference }),
     });
     setWorking(false);
     setKeypadOpen(false);
@@ -281,7 +292,9 @@ export function HomeDirectSale({
           currency={currency}
           locale={business.locale}
           initialValue=""
-          onConfirm={confirmCollect}
+          onConfirm={confirmCash}
+          payment={payment}
+          onConfirmMethod={(method, reference) => collect(total, method, reference)}
         />
       )}
     </section>

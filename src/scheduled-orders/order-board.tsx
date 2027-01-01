@@ -4,6 +4,7 @@ import type { BackendClient, Product } from "@/business/business-types";
 import { Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
+import { cashOnly, type PaymentSettings } from "@/sales/payment-methods";
 import { OrderBuilder, type OrderDraft } from "./order-builder";
 import {
   away,
@@ -34,6 +35,7 @@ export function OrderBoard({
   online,
   now,
   onRefresh,
+  payment = cashOnly,
 }: {
   client: BackendClient;
   business: OrderBusiness;
@@ -46,6 +48,7 @@ export function OrderBoard({
   online: boolean;
   now: Date;
   onRefresh: () => void;
+  payment?: PaymentSettings;
 }) {
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -56,7 +59,8 @@ export function OrderBoard({
   const { date: today, time } = businessNow(now, business.time_zone);
   const pending = orders.filter(({ status }) => status === "pending");
   const delivered = orders.filter(({ status }) => status === "delivered");
-  const collects = cashOpen && canCollect;
+  // Cash needs the register open; other methods only need the permission to charge.
+  const collects = canCollect && (cashOpen || payment.methods.length > 0);
   const blocked = !online || working;
 
   async function run(
@@ -99,13 +103,14 @@ export function OrderBoard({
           p_advance: draft.advanceMinor,
           p_cash_operation_id: crypto.randomUUID(),
           p_note: draft.note,
+          p_method: draft.method,
         }),
       (data) => `${code((data as { number: number }).number)} guardado`,
     );
     if (saved) setCreating(false);
   }
 
-  async function deliver(order: ScheduledOrder) {
+  async function deliver(order: ScheduledOrder, method = "efectivo") {
     const balance = owed(order);
     const saved = await run(
       () =>
@@ -116,6 +121,7 @@ export function OrderBoard({
           p_device_id: deviceId,
           p_actor_id: actorId,
           p_cash_operation_id: crypto.randomUUID(),
+          p_method: method,
         }),
       () =>
         `${code(order.number)} entregado${balance ? ` · saldo ${money(balance, business)} cobrado` : ""}`,
@@ -148,6 +154,8 @@ export function OrderBoard({
             today={today}
             time={time}
             canTakeAdvance={collects}
+            methods={payment.methods.filter(() => canCollect)}
+            cashOpen={cashOpen}
             blocked={blocked}
             onSave={(draft) => void create(draft)}
             onCancel={() => setCreating(false)}
@@ -265,6 +273,11 @@ export function OrderBoard({
           onConfirm={() => {
             setPaying(null);
             void deliver(paying);
+          }}
+          payment={payment}
+          onConfirmMethod={(method) => {
+            setPaying(null);
+            void deliver(paying, method);
           }}
         />
       )}

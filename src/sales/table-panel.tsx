@@ -584,6 +584,7 @@ function Footing({
           totalMinor={total}
           totalLabel={money(total)}
           exactPaymentInput={sales.exactPaymentInput}
+          payment={sales.payment}
           onPay={sales.pay}
         />
       </div>

@@ -11,6 +11,7 @@ import { Lede, Section, State } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import type { PaymentSettings } from "@/sales/payment-methods";
 import { HomeDirectSale, type DirectSaleCollect } from "./home-direct-sale";
 import type { HomeBusiness, HomeProduct } from "./read-home";
 
@@ -34,6 +35,7 @@ export function HomeFirstUse({
   online,
   onRefresh,
   onCollect,
+  payment,
 }: {
   client: BackendClient;
   business: HomeBusiness;
@@ -46,6 +48,7 @@ export function HomeFirstUse({
   online: boolean;
   onRefresh: () => void;
   onCollect?: DirectSaleCollect;
+  payment?: PaymentSettings;
 }) {
   const [open, setOpen] = useState<Step | "venta">("productos");
   const [noTables, setNoTables] = useState(
@@ -171,6 +174,7 @@ export function HomeFirstUse({
               online={online}
               onClose={() => pick("productos")}
               onCollect={onCollect}
+              payment={payment}
             />
           ) : open === "caja" ? (
             <Card eyebrow="Necesario para vender" title="Caja">

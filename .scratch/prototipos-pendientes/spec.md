@@ -12,7 +12,7 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 
 - [x] 1. Primer uso: «Para empezar» en Inicio (`prototypes/primer-uso/`).
 - [x] 2. Encargos (`prototypes/encargos/`, UI-REDESIGN «Decisiones del prototipo de Encargos»).
-- [ ] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/Cobro.tsx`).
+- [x] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/Cobro.tsx`).
 - [ ] 4. Configuración › Mesas: plano de casillas (`prototypes/equipo/`, variante Barra).
 - [ ] 5. Acceso e invitaciones (`prototypes/acceso/`, `.scratch/acceso/spec.md` con sus recomendaciones).
 
@@ -23,3 +23,5 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 - Encargos: módulo `encargos` (requiere Pedidos), permiso `scheduled_orders.write`. Anticipo y saldo son movimientos de caja; no cuentan como ventas.
 - Encargos: sin cola sin conexión (el prototipo solo mostraba el aviso), sin editar ni cancelar (no se prototiparon). «Frecuentes» sale de los encargos listados (por entregar y entregados hoy).
 - Encargos: el catálogo gana categoría opcional para los filtros.
+- Medios de pago: se confirman a mano, usan el permiso `cash.collect`, no hay pago mixto y sin conexión solo efectivo. El cierre de caja cuenta solo efectivo.
+- Medios de pago: la corrección de un cobro y los reembolsos siguen con los textos de efectivo; el reembolso de un cobro por otro medio no resta del cajón.

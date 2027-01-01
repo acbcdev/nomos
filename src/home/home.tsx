@@ -413,6 +413,7 @@ function Workspace({
                 business={business}
                 products={data.products}
                 online={online}
+                payment={data.payment}
                 onClose={() => setDirectSaleOpen(false)}
                 onCollect={async (input) => {
                   const result = await data.collectDirectSale!(input);
@@ -500,6 +501,7 @@ function HomeContent({
         online={online}
         onRefresh={onRetry}
         onCollect={data.collectDirectSale ?? undefined}
+        payment={data.payment}
       />
     );
   return <Workspace data={data} business={business} online={online} onRetry={onRetry} />;

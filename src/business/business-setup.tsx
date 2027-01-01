@@ -15,6 +15,7 @@ import { BusinessCatalog } from "./business-catalog";
 import { BusinessFrame } from "./business-frame";
 import { Lede, PageHead } from "./page";
 import { BusinessSettings } from "./business-settings";
+import { PaymentSettingsCard } from "./payment-settings";
 import { BusinessTables } from "./business-tables";
 import { BusinessTeam } from "./business-team";
 import type {
@@ -435,6 +436,7 @@ export function BusinessSetup() {
                   onAccentChange={(accent) => setBusiness({ ...business, accent })}
                 />
               )}
+              {access.configure && <PaymentSettingsCard client={client} businessId={business.id} />}
               {canManageTables && (
                 <BusinessTables
                   client={client}

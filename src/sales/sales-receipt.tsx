@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { ReceiptText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { methodLabel } from "./payment-methods";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -80,20 +81,27 @@ export function SalesReceipt({
           )}
         </strong>
       </p>
-      <p>
-        Recibido{" "}
-        {formatMinorUnits(
-          BigInt(receipt.payment.received_minor_units),
-          receipt.business.currency,
-          receipt.business.locale,
-        )}{" "}
-        · Cambio{" "}
-        {formatMinorUnits(
-          BigInt(receipt.payment.change_minor_units),
-          receipt.business.currency,
-          receipt.business.locale,
-        )}
-      </p>
+      {receipt.payment.method && receipt.payment.method !== "efectivo" ? (
+        <p>
+          Pagado por {methodLabel(receipt.payment.method)}
+          {receipt.payment.reference ? ` · Referencia ${receipt.payment.reference}` : ""}
+        </p>
+      ) : (
+        <p>
+          Recibido{" "}
+          {formatMinorUnits(
+            BigInt(receipt.payment.received_minor_units),
+            receipt.business.currency,
+            receipt.business.locale,
+          )}{" "}
+          · Cambio{" "}
+          {formatMinorUnits(
+            BigInt(receipt.payment.change_minor_units),
+            receipt.business.currency,
+            receipt.business.locale,
+          )}
+        </p>
+      )}
       <p>Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.</p>
       <div className="flex flex-wrap gap-2.5">
         {receipt.syncStatus !== "pending" && (

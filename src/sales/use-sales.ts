@@ -45,6 +45,13 @@ import {
   cachedReceiptKey,
 } from "./sales-model";
 import { attempt, now } from "@/lib/utils";
+import {
+  cashOnly,
+  methodLabel,
+  readPaymentSettings,
+  type PaymentSettings,
+  type PaymentVia,
+} from "./payment-methods";
 import { useOnline } from "@/lib/use-online";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -123,6 +130,7 @@ export function useSales() {
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
   const isOnline = useOnline();
+  const [payment, setPayment] = useState<PaymentSettings>(cashOnly);
   const [pendingSalesCount, setPendingSalesCount] = useState(0);
   const [device] = useState(getDeviceId);
   useEffect(() => {
@@ -449,6 +457,7 @@ export function useSales() {
         if (devicesResult.error) throw devicesResult.error;
         if (alive) {
           setBusiness(profile.data);
+          setPayment(await readPaymentSettings(client, profile.data.id));
           setAuthorization(current);
           setParticipantDevices(devicesResult.data as ParticipantDevice[]);
           setParticipatingDeviceIds(devicesResult.data.map((item) => item.device_id));
@@ -1544,7 +1553,7 @@ export function useSales() {
     }
   }
 
-  async function pay(received: string) {
+  async function pay(received: string, via?: PaymentVia) {
     let done = false;
     if (!requirePedidosEnabled() || !client || !business || !actorId || !accountId) return;
     if (
@@ -1554,8 +1563,12 @@ export function useSales() {
       setError("Entrega todos los productos antes de cobrar.");
       return;
     }
+    if (via && !isOnline) {
+      setError("Sin conexión solo se puede cobrar en efectivo.");
+      return;
+    }
     const receivedMinor =
-      cashEntryMode === "exact"
+      cashEntryMode === "exact" || via
         ? total
         : parseMinorUnits(
             received,
@@ -1632,15 +1645,24 @@ export function useSales() {
     setWorking(true);
     const failure = await attempt(async () => {
       setError("");
-      const { data: paymentData, error: payError } = await client.rpc("pay_business_account", {
+      const charge = {
         p_operation_id: crypto.randomUUID(),
         p_business_id: business.id,
         p_device_id: device,
         p_actor_id: actorId,
         p_account_id: accountId,
-        p_received: receivedMinor.toString(),
         p_recorded_at: recordedAt,
-      });
+      };
+      const { data: paymentData, error: payError } = via
+        ? await client.rpc("pay_business_account_by_method", {
+            ...charge,
+            p_method: via.method,
+            p_reference: via.reference,
+          })
+        : await client.rpc("pay_business_account", {
+            ...charge,
+            p_received: receivedMinor.toString(),
+          });
       if (payError) setError(payError.message);
       else {
         const { data: receiptData, error: receiptError } = await client.rpc(
@@ -1678,7 +1700,7 @@ export function useSales() {
             receipts: { ...(salesCache?.receipts ?? {}), [accountId]: parsedReceipt },
           });
           await reload(business.id, device, actorId);
-          setNotice("Cobro registrado en efectivo.");
+          setNotice(`Cobro registrado en ${methodLabel(via?.method ?? "efectivo").toLowerCase()}.`);
         }
       }
     });
@@ -1726,6 +1748,7 @@ export function useSales() {
     participantDevices,
     participatingDeviceIds,
     pay,
+    payment,
     paymentTiming,
     pedidosEnabled,
     pendingSalesCount,

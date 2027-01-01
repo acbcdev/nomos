@@ -85,6 +85,8 @@ export type CashSummary = {
   expected_amount_minor_units: string;
   time_review_pending: boolean;
   refund_review_pending: boolean;
+  /** Charged by methods other than cash; that money is not in the drawer. */
+  collected_by_method?: Record<string, string>;
   participants: Array<{
     device_id: string;
     name: string | null;
@@ -174,6 +176,8 @@ export type AccountPaymentConflict = {
   payment_id: string;
   account_total_minor_units: string;
   received_minor_units: string;
+  method?: string;
+  reference?: string;
   device_id: string;
   actor: string;
   created_at: string;

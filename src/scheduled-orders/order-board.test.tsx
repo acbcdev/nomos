@@ -186,3 +186,21 @@ test("no guarda una hora que ya pasó ni un anticipo mayor que el total", () => 
   );
   expect(within(panel).getByRole("button", { name: /Guardar encargo/ })).toBeDisabled();
 });
+
+test("el saldo puede cobrarse por Nequi aunque la caja esté cerrada", async () => {
+  const { client } = renderBoard({
+    cashOpen: false,
+    payment: { methods: ["nequi"], nequi: "", breb: "" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Laura Ríos/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Entregar y cobrar/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Nequi" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmé el pago por Nequi" }));
+
+  await waitFor(() =>
+    expect(client.rpc).toHaveBeenCalledWith(
+      "deliver_business_scheduled_order",
+      expect.objectContaining({ p_method: "nequi" }),
+    ),
+  );
+});

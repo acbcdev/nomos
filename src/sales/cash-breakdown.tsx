@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { methodLabel } from "./payment-methods";
 import { formatMinorUnits } from "@/business/money";
 import { State } from "@/business/page";
 import type { CashSummary } from "./sales-model";
@@ -123,6 +124,16 @@ export function CashOverview({
         <dd className="border-t border-border py-2 font-medium tabular-nums">
           {signedMoney(-movedOut, business)}
         </dd>
+        {Object.entries(summary.collected_by_method ?? {}).map(([method, amount]) => (
+          <Fragment key={method}>
+            <dt className="border-t border-border py-2 text-muted-foreground">
+              {methodLabel(method)} (fuera de caja)
+            </dt>
+            <dd className="border-t border-border py-2 font-medium tabular-nums">
+              {money(BigInt(amount), business)}
+            </dd>
+          </Fragment>
+        ))}
       </dl>
     </div>
   );

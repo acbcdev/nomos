@@ -2023,6 +2023,7 @@ export type Database = {
           p_advance: string;
           p_cash_operation_id: string;
           p_note: string;
+          p_method?: string;
         };
         Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"];
       };
@@ -2034,12 +2035,34 @@ export type Database = {
           p_device_id: string;
           p_actor_id: string;
           p_cash_operation_id: string;
+          p_method?: string;
         };
         Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"];
       };
       list_business_scheduled_orders: {
         Args: { p_business_id: string };
         Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"][];
+      };
+      get_business_payment_settings: {
+        Args: { p_business_id: string };
+        Returns: Json;
+      };
+      set_business_payment_settings: {
+        Args: { p_business_id: string; p_methods: string[]; p_nequi: string; p_breb: string };
+        Returns: undefined;
+      };
+      pay_business_account_by_method: {
+        Args: {
+          p_operation_id: string;
+          p_business_id: string;
+          p_device_id: string;
+          p_actor_id: string;
+          p_account_id: string;
+          p_method: string;
+          p_reference: string;
+          p_recorded_at?: string;
+        };
+        Returns: Database["public"]["Tables"]["business_account_payments"]["Row"];
       };
       list_business_tables: {
         Args: { p_business_id: string };
