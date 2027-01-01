@@ -1,74 +1,56 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import type { InventoryItem } from "./inventory-model";
 import { InventoryStock } from "./inventory-stock";
-import type { InventoryItemSnapshot } from "./storage";
 
-const items: InventoryItemSnapshot[] = [
-  {
-    id: "milk",
-    name: "Leche",
-    item_kind: "ingredient",
-    base_unit: "l",
-    quantity_on_hand: 6,
-    product_id: null,
-    active: true,
-  },
-  {
-    id: "coffee",
-    name: "Café",
-    item_kind: "ingredient",
-    base_unit: "g",
-    quantity_on_hand: 0,
-    product_id: null,
-    active: true,
-  },
-  {
-    id: "old",
-    name: "Artículo retirado",
-    item_kind: "ingredient",
-    base_unit: "g",
-    quantity_on_hand: 0,
-    product_id: null,
-    active: false,
-  },
-];
+const item = (id: string, name: string, quantity: number): InventoryItem => ({
+  id,
+  name,
+  quantity,
+  kind: "ingredient",
+  unit: "g",
+  productId: null,
+  active: true,
+  lastPackage: null,
+});
 
-test("prioriza el saldo en cero sin contar borradores ni artículos retirados", () => {
+test("busca sin acentos, filtra y deja reponer solo lo agotado o en negativo", () => {
   const onReplenish = vi.fn<(id: string) => void>();
   const onInspect = vi.fn<(id: string) => void>();
   render(
     <InventoryStock
-      items={items}
-      pendingCount={2}
-      online
+      items={[item("milk", "Leche", 6), item("coffee", "Café", 0), item("salt", "Sal", -2)]}
+      locale="es-CO"
       onInspect={onInspect}
       onReplenish={onReplenish}
+      onAddItem={vi.fn()}
     />,
   );
-  expect(screen.getByRole("heading", { name: "1 artículo por reponer" })).toBeVisible();
-  expect(screen.getByRole("link", { name: /2 por sincronizar/ })).toHaveAttribute(
-    "href",
-    "#entradas-pendientes",
-  );
-  const rows = screen.getAllByRole("listitem");
-  expect(rows).toHaveLength(2);
-  expect(within(rows[0]!).getAllByText("0 g")[0]).toBeVisible();
-  expect(within(rows[1]!).getAllByText("6 l")[0]).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /^Reponer/ })).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Reponer Café" }));
   expect(onReplenish).toHaveBeenCalledWith("coffee");
-  fireEvent.click(screen.getByRole("button", { name: "Café" }));
-  expect(onInspect).toHaveBeenCalledWith("coffee");
-});
 
-test("combina búsqueda sin acentos y filtro sin ofrecer reposición sin autorización", () => {
-  render(<InventoryStock items={items} pendingCount={0} online={false} onInspect={() => {}} />);
-  expect(screen.queryByRole("button", { name: "Reponer Café" })).not.toBeInTheDocument();
-  expect(screen.getAllByText("Último saldo confirmado")).toHaveLength(2);
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "cafe" } });
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Café" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Café 0 g" }));
+  expect(onInspect).toHaveBeenCalledWith("coffee");
   fireEvent.click(screen.getByRole("button", { name: "Con existencias" }));
   expect(screen.getByText(/No encontramos artículos/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
-  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+});
+
+test("sin artículos ofrece añadir el primero", () => {
+  const onAddItem = vi.fn();
+  render(
+    <InventoryStock
+      items={[]}
+      locale="es-CO"
+      onInspect={vi.fn()}
+      onReplenish={vi.fn()}
+      onAddItem={onAddItem}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Añadir el primer artículo" }));
+  expect(onAddItem).toHaveBeenCalled();
 });

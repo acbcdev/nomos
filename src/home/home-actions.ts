@@ -1,5 +1,5 @@
 import type { FloorArea } from "@/business/business-types";
-import { keep as keepOnDevice, type ActionResult } from "@/sync/keep";
+import { confirm as confirmNow, keep as keepOnDevice, type ActionResult } from "@/sync/keep";
 import type { NewOperation } from "@/sync/outbox";
 import type { BusinessCopy } from "@/sync/read-business";
 import type { OtherMethod } from "@/sales/payment-methods";
@@ -28,14 +28,8 @@ export function homeActions(view: HomeView, copy: BusinessCopy, writer: HomeWrit
   const keep = (operations: NewOperation[], message: string) =>
     keepOnDevice(writer.recordAll, operations, message);
 
-  async function confirm(operations: NewOperation[], message: string): Promise<ActionResult> {
-    try {
-      const error = await writer.applyAll(operations);
-      return error ? { ok: false, message: error } : { ok: true, message };
-    } catch {
-      return { ok: false, message: "No se pudo guardar. Revisa la conexión." };
-    }
-  }
+  const confirm = (operations: NewOperation[], message: string) =>
+    confirmNow(() => writer.applyAll(operations), message);
 
   return {
     /** Opens the account, charges it and hands everything over: nothing is left open. */

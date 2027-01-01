@@ -17,3 +17,16 @@ export async function keep(
   // What is still unsent shows in the connection status.
   return { ok: true, message };
 }
+
+/** Runs what needs the server's answer: `task` returns why it was rejected, or null. */
+export async function confirm(
+  task: () => Promise<string | null>,
+  message: string,
+): Promise<ActionResult> {
+  try {
+    const error = await task();
+    return error ? { ok: false, message: error } : { ok: true, message };
+  } catch {
+    return { ok: false, message: "No se pudo guardar. Revisa la conexión." };
+  }
+}

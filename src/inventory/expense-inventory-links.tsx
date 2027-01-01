@@ -1,115 +1,95 @@
 import { useState } from "react";
+import { formatMinorUnits } from "@/business/money";
 import { Button } from "@/components/ui/button";
 import { Card, ItemCard } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import type {
-  AdministrationSection,
-  ExpenseInventoryLink,
-  ExpenseOption,
-  InventoryMovement,
-} from "./inventory-model";
+import type { InventoryActions } from "./inventory-actions";
+import { formatQuantity, type Run } from "./inventory-model";
+import type { InventoryView } from "./inventory-view";
 
+/** Joins a purchase with the expense that paid for it; nothing is recorded again. */
 export function ExpenseInventoryLinks({
-  client,
-  business,
-  expenses,
-  movements,
-  links,
-  feedback,
-  onSaved,
-}: AdministrationSection & {
-  expenses: ExpenseOption[];
-  movements: InventoryMovement[];
-  links: ExpenseInventoryLink[];
+  view,
+  disabled,
+  run,
+  onLink,
+}: {
+  view: InventoryView;
+  disabled: boolean;
+  run: Run;
+  onLink: InventoryActions["linkExpense"];
 }) {
-  const [expenseToLink, setExpenseToLink] = useState(""),
-    [movementToLink, setMovementToLink] = useState("");
+  const { business, items, movements, unlinkedExpenses, linkedExpenses } = view;
+  const [expenseId, setExpenseId] = useState("");
+  const [movementId, setMovementId] = useState("");
+  const money = (amount: number) =>
+    formatMinorUnits(BigInt(amount), business.currency, business.locale);
+  const day = new Intl.DateTimeFormat(business.locale, {
+    dateStyle: "medium",
+    timeZone: business.time_zone,
+  });
+  const entries = movements.filter(
+    ({ type, expenseId: linked, pending }) =>
+      (type === "purchase" || type === "entry") && !linked && !pending,
+  );
 
-  async function linkExpenseAndInventory() {
-    if (!expenseToLink || !movementToLink) return;
-    await feedback.perform(async () => {
-      const result = await client.rpc("link_business_expense_inventory", {
-        p_business_id: business.id,
-        p_expense_operation_id: expenseToLink,
-        p_inventory_operation_id: movementToLink,
-      });
-      if (result.error) throw result.error;
-      feedback.confirm(
-        "Gasto y entrada vinculados; ningún registro ni movimiento de caja se duplicó.",
-      );
-      setMovementToLink("");
-      setExpenseToLink("");
-      await onSaved();
-    });
+  async function link() {
+    if (!(await run(() => onLink(expenseId, movementId)))) return;
+    setExpenseId("");
+    setMovementId("");
   }
 
-  if (!business.enabled_modules.includes("gastos") || !expenses.length) return null;
+  if (!unlinkedExpenses.length && !linkedExpenses.length) return null;
   return (
     <Card>
       <h2>Vincular compra y gasto</h2>
-      <p>
-        Vincula registros existentes. El enlace no vuelve a registrar gasto, existencias ni salida
-        de caja.
-      </p>
+      <p>Une registros que ya existen. No cambia existencias ni caja.</p>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="link-expense">Gasto</FieldLabel>
           <select
             id="link-expense"
-            value={expenseToLink}
-            onChange={(event) => setExpenseToLink(event.target.value)}
+            value={expenseId}
+            onChange={(event) => setExpenseId(event.target.value)}
           >
-            <option value="">Selecciona un gasto sin vínculo</option>
-            {expenses
-              .filter(
-                (expense) =>
-                  !links.some((link) => link.expense_operation_id === expense.operation_id),
-              )
-              .map((expense) => (
-                <option key={expense.operation_id} value={expense.operation_id}>
-                  {expense.description} · {expense.amount_minor_units}
-                </option>
-              ))}
+            <option value="">Selecciona un gasto</option>
+            {unlinkedExpenses.map(({ id, description, amount }) => (
+              <option key={id} value={id}>
+                {description} · {money(amount)}
+              </option>
+            ))}
           </select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="link-inventory">Entrada de Inventario</FieldLabel>
+          <FieldLabel htmlFor="link-entry">Entrada</FieldLabel>
           <select
-            id="link-inventory"
-            value={movementToLink}
-            onChange={(event) => setMovementToLink(event.target.value)}
+            id="link-entry"
+            value={movementId}
+            onChange={(event) => setMovementId(event.target.value)}
           >
-            <option value="">Selecciona una entrada sin vínculo</option>
-            {movements
-              .filter(
-                (movement) =>
-                  !links.some((link) => link.inventory_operation_id === movement.operation_id),
-              )
-              .map((movement) => (
-                <option key={movement.operation_id} value={movement.operation_id}>
-                  {movement.item_name} · {movement.quantity_base ?? "cantidad desconocida"} ·{" "}
-                  {movement.operational_day}
+            <option value="">Selecciona una entrada</option>
+            {entries.map(({ id, itemId, quantity, recordedAt }) => {
+              const item = items.find((entry) => entry.id === itemId);
+              return (
+                <option key={id} value={id}>
+                  {item?.name} · {formatQuantity(quantity, item?.unit ?? "unit", business.locale)}
+                  {recordedAt && ` · ${day.format(new Date(recordedAt))}`}
                 </option>
-              ))}
+              );
+            })}
           </select>
         </Field>
         <Button
           type="button"
-          disabled={feedback.working || !expenseToLink || !movementToLink}
-          onClick={() => void linkExpenseAndInventory()}
+          disabled={disabled || !expenseId || !movementId}
+          onClick={() => void link()}
         >
-          Vincular registros existentes
+          Vincular
         </Button>
       </FieldGroup>
-      {links.map((link) => (
-        <ItemCard key={link.expense_operation_id}>
-          <strong>
-            {link.expense_description} ↔ {link.item_name}
-          </strong>
-          <p>
-            {link.amount_minor_units} · {link.quantity_base ?? "cantidad desconocida"} · vínculo
-            idempotente
-          </p>
+      {linkedExpenses.map(({ id, description, item, amount }) => (
+        <ItemCard key={id}>
+          {description} · {item} · {money(amount)}
         </ItemCard>
       ))}
     </Card>
