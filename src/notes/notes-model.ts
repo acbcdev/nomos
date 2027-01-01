@@ -37,6 +37,16 @@ export type RecipeRecord = {
   }>;
 };
 
+/** What the recipe form sends to be saved; without an id it is a new recipe. */
+export type RecipeDraft = {
+  recipeId: string | null;
+  name: string;
+  description: string;
+  yieldQuantity: string;
+  yieldUnit: string;
+  ingredients: IngredientLine[];
+};
+
 export type NoteRecord = {
   id: string;
   title: string;

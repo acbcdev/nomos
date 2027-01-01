@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createBackendClient, getSession } from "@/backend/client";
 import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
-import type { RecipeExtra } from "./notes-model";
+import type { NotesBusiness, RecipeExtra, RecipeRecord } from "./notes-model";
 import {
   displayIngredientCost,
   estimateIngredientCosts,
@@ -75,6 +75,32 @@ export function computeRecipeCost({
           extraMinor as bigint[],
         );
   return { lines, missing, badExtras, total };
+}
+
+/** Cost of a saved recipe, with the prices typed by hand keyed as `recipeId:line`. */
+export function recipeCost({
+  recipe,
+  business,
+  inputs,
+  manualPrices,
+  extras,
+}: {
+  recipe: RecipeRecord;
+  business: NotesBusiness;
+  inputs: CostInput[];
+  manualPrices: Record<string, string>;
+  extras: RecipeExtra[];
+}) {
+  return computeRecipeCost({
+    ingredients: recipe.ingredients,
+    inputs,
+    manualByIndex: Object.fromEntries(
+      recipe.ingredients.map((_, index) => [index, manualPrices[`${recipe.id}:${index}`] ?? ""]),
+    ),
+    extras,
+    currency: business.currency,
+    locale: business.locale,
+  });
 }
 
 export function displayLineCost(costMinor: ExactCost | null) {

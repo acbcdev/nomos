@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { NoteRecipeCard, RecipeReadPanel, UnifiedSideComposer } from "./notes-panel";
+import { NoteRecipeCard } from "./note-recipe-card";
+import { RecipeReadPanel } from "./recipe-read-panel";
+import { SideComposer } from "./side-composer";
 import type { CostInput } from "./recipe-costs";
 import type { NotesBusiness, RecipeRecord } from "./notes-model";
 
@@ -95,12 +97,12 @@ test("RecipeReadPanel permite poner precio manual en línea y sumar adicionales 
   expect(screen.getByText(/Elaboración estimada:/)).toHaveTextContent("$2.50");
 });
 
-test("UnifiedSideComposer convierte un apunte en receta al añadir ingredientes y limpia el vínculo al editar el nombre", () => {
+test("SideComposer convierte un apunte en receta al añadir ingredientes y limpia el vínculo al editar el nombre", () => {
   const onSaveRecipe = vi.fn();
   const onRecipeModeChange = vi.fn<(mode: boolean) => void>();
 
   render(
-    <UnifiedSideComposer
+    <SideComposer
       baseRecipe={null}
       sources={[{ id: "flour", name: "Harina", base_unit: "g" }]}
       online
