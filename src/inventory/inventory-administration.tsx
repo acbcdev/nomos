@@ -253,7 +253,7 @@ function withAssignedQuantities(previous: AllocationValues, allocations: DeviceA
   return Object.fromEntries(
     allocations.map((row) => [
       row.item_id,
-      { ...(previous[row.item_id] ?? {}), [row.device_id]: String(row.assigned_quantity) },
+      { ...previous[row.item_id], [row.device_id]: String(row.assigned_quantity) },
     ]),
   );
 }
@@ -384,7 +384,7 @@ export function DeviceAllocations({
           onChange={(deviceId, value) =>
             setValues((current) => ({
               ...current,
-              [item.id]: { ...(current[item.id] ?? {}), [deviceId]: value },
+              [item.id]: { ...current[item.id], [deviceId]: value },
             }))
           }
           onSave={(equal) => void saveAllocations(item.id, equal)}
