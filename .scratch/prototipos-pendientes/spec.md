@@ -12,7 +12,7 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 
 - [x] 1. Primer uso: «Para empezar» en Inicio (`prototypes/primer-uso/`).
 - [x] 2. Encargos (`prototypes/encargos/`, UI-REDESIGN «Decisiones del prototipo de Encargos»).
-- [x] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/Cobro.tsx`).
+- [x] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/cobro.tsx`).
 - [x] 4. Configuración › Mesas: plano de casillas (`prototypes/equipo/`, variante Barra).
 - [x] 5. Acceso e invitaciones (`prototypes/acceso/`, `.scratch/acceso/spec.md` con sus recomendaciones).
 

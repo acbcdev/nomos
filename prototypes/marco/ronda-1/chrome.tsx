@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { Accent } from "./accent";
-import { IdentityMark, type Identity } from "./IdentityMark";
+import { IdentityMark, type Identity } from "./identity-mark";
 import type { Theme } from "./theme";
 import { areaHref, areas, type Area } from "./demo";
 

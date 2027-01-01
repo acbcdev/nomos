@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { money } from "../marco/demo";
-import { Charge, Receipt } from "../inicio/Cobro";
-import { Glyph } from "../inicio/TableViews";
+import { Charge, Receipt } from "../inicio/cobro";
+import { Glyph } from "../inicio/table-views";
 import { grouped, type Start } from "./data";
 
 // Only Inicio's vocabulary here: h-detail card, n-dialog-head, i-field, h-detail-actions.
