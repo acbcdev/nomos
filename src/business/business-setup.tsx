@@ -442,6 +442,8 @@ export function BusinessSetup() {
                   client={client}
                   businessId={business.id}
                   tables={tables}
+                  areas={business.floor_areas ?? []}
+                  onAreasChange={(floor_areas) => setBusiness({ ...business, floor_areas })}
                   isOnline={online}
                   feedback={feedback}
                   onTablesChange={setTables}

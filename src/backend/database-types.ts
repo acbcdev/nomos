@@ -20,6 +20,7 @@ export type Database = {
       };
       test_businesses: {
         Row: {
+          floor_areas: { name: string; cells: { col: number; row: number }[] }[];
           accent: string;
           cash_entry_mode: "exact" | "received";
           configuration_revision: number;
@@ -501,6 +502,7 @@ export type Database = {
       };
       business_tables: {
         Row: {
+          removed_at: string | null;
           id: string;
           business_id: string;
           name: string;
@@ -2063,6 +2065,15 @@ export type Database = {
           p_recorded_at?: string;
         };
         Returns: Database["public"]["Tables"]["business_account_payments"]["Row"];
+      };
+      save_business_floor: {
+        Args: {
+          p_business_id: string;
+          p_areas: Json;
+          p_tables: Json;
+          p_removed: string[];
+        };
+        Returns: undefined;
       };
       list_business_tables: {
         Args: { p_business_id: string };

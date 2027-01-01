@@ -307,7 +307,7 @@ Lista de trabajo anterior:
 
 ### Decisiones del prototipo de Configuración › Mesas (2026-12-19)
 
-Referencia viva: `prototypes/equipo/` (sección Mesas del diálogo de Configuración, variante **Barra**; `?s=mesas`). Variantes descartadas del control de modo: Segmento (solo texto), Interruptor (un switch «Recortar») y En el área (el botón en el encabezado del área). No está en producción.
+Referencia viva: `prototypes/equipo/` (sección Mesas del diálogo de Configuración, variante **Barra**; `?s=mesas`). Variantes descartadas del control de modo: Segmento (solo texto), Interruptor (un switch «Recortar») y En el área (el botón en el encabezado del área). En producción (`business-tables.tsx`, `floor-model.ts`) con la migración sin aplicar; faltan las animaciones, que la mesa o el área sigan al puntero al arrastrar y el desplazamiento cerca del borde. El nombre del área se edita en la barra.
 
 - **Plano de casillas:** un área es cualquier conjunto de casillas (rectángulo, L…); cada mesa ocupa una casilla de su área. Las áreas se tiñen del acento de la paleta, como en Inicio.
 - **Tamaño mínimo:** el plano mide lo que ocupan las áreas y siempre empieza en la esquina superior izquierda. Crece hacia la derecha y hacia abajo, hasta 12 columnas y 10 filas. Se ven 6 columnas a la vez y lo demás se recorre con scroll horizontal; cerca del borde, el arrastre desplaza el plano.
@@ -321,8 +321,8 @@ Referencia viva: `prototypes/equipo/` (sección Mesas del diálogo de Configurac
 
 Falta para implementar:
 
-- [ ] **Dominio:** `business_tables` solo tiene `name` y `status`; hace falta guardar áreas (conjunto de casillas), tipo de mesa y casilla (migración + RPC). Ver también «Decisiones del prototipo de Inicio».
-- [ ] Quitar una mesa o un área conserva su historial (así lo dice el prototipo); confirmarlo en el dominio.
+- [x] **Dominio:** áreas en `test_businesses.floor_areas` y todo el plano se guarda con `save_business_floor`.
+- [x] Quitar una mesa o un área conserva su historial (`business_tables.removed_at`).
 - [ ] No probado en el prototipo: móvil, la barra en ancho angosto, y crecer hacia la izquierda o hacia arriba (no está soportado).
 - [ ] Ideas pendientes: intercambiar dos mesas al soltar una sobre otra, y asentar animada también un área al soltarla.
 

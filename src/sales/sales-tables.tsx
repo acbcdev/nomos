@@ -1,3 +1,4 @@
+import type { FloorArea } from "@/business/business-types";
 import { useState, type ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { ChevronDown, Plus } from "lucide-react";
@@ -19,6 +20,7 @@ const pane = "grid min-w-0 gap-4 outline-none focus-visible:outline-2 focus-visi
 
 type Props = {
   tables: TableView[];
+  shapes?: FloorArea[];
   accountId: string;
   preferredTableId: string;
   isOnline: boolean;
@@ -85,7 +87,12 @@ export function SalesTables(props: Props) {
             {selected ? (
               <>
                 <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-                  <SalesFloor tables={tables} selectedId={selected.id} onSelect={pickOnFloor} />
+                  <SalesFloor
+                    tables={tables}
+                    shapes={props.shapes}
+                    selectedId={selected.id}
+                    onSelect={pickOnFloor}
+                  />
                   <TablePicker tables={tables} selectedId={selected.id} onSelect={pickOnFloor} />
                   {props.renderPanel ? (
                     props.renderPanel(selected)

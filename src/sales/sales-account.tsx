@@ -881,6 +881,7 @@ export function SalesTablesSection({
   return (
     <SalesTables
       key={business.id}
+      shapes={business.floor_areas}
       tables={describeSalesTables(tables, accounts, salesCache?.items ?? {}, {
         counter: business.counter_payment_timing,
         takeout: business.takeout_payment_timing,

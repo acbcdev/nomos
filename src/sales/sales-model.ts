@@ -1,6 +1,7 @@
 import type { evaluateManualSalesChat } from "./manual-assistant";
 import type { BackendClient } from "@/business/business-types";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
+import type { FloorArea } from "@/business/business-types";
 import type { SaleReceipt, SaleTable, SalesSnapshot } from "./storage";
 // React Compiler cannot lower BigInt literals inside components.
 export const ZERO = 0n;
@@ -10,6 +11,8 @@ export type ManualChatEvaluation = Awaited<ReturnType<typeof evaluateManualSales
 export type CashEntryMode = "exact" | "received";
 export type Business = {
   id: string;
+  /** Shape of each area on the floor plan; missing in older offline copies. */
+  floor_areas?: FloorArea[];
   name: string;
   currency: string;
   locale: string;

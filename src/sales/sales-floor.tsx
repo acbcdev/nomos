@@ -1,4 +1,5 @@
 import { State } from "@/business/page";
+import type { FloorArea } from "@/business/business-types";
 import type { SaleTable } from "./storage";
 import { tableAttention, tableTones, type TableView } from "./table-views";
 
@@ -81,10 +82,16 @@ function Glyph({ kind }: { kind: Kind }) {
 const tile =
   "group grid w-full max-w-32 justify-items-center gap-1 rounded-2xl px-1 py-2 text-center transition-[opacity,background-color] duration-200 [--c:var(--foreground)] hover:bg-foreground/5 aria-pressed:bg-foreground/5 data-[tone=info]:[--c:var(--info)] data-[tone=ok]:[--c:var(--ok)] data-[tone=warn]:[--c:var(--warn)]";
 
-type Props = { tables: TableView[]; selectedId: string; onSelect: (id: string) => void };
+type Props = {
+  tables: TableView[];
+  /** Saved area shapes; cells are positions on the whole floor. */
+  shapes?: FloorArea[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+};
 
 /** Every table where the business placed it; tables without a cell flow after the areas. */
-export function SalesFloor({ tables, selectedId, onSelect }: Props) {
+export function SalesFloor({ tables, shapes = [], selectedId, onSelect }: Props) {
   const areas = new Map<string, TableView[]>();
   for (const table of tables) {
     const area = table.area ?? "";
@@ -100,7 +107,11 @@ export function SalesFloor({ tables, selectedId, onSelect }: Props) {
       {[...areas]
         .sort(([a], [b]) => Number(!a) - Number(!b))
         .map(([area, list]) => {
-          const cols = area ? Math.max(...list.map((table) => table.grid_col ?? 1)) : 0;
+          // Each area is drawn from the corner of its shape; empty cells inside it stay empty.
+          const corner = shapes.find((shape) => shape.name === area)?.cells ?? [];
+          const left = corner.length ? Math.min(...corner.map((cell) => cell.col)) : 1;
+          const top = corner.length ? Math.min(...corner.map((cell) => cell.row)) : 1;
+          const cols = area ? Math.max(...list.map((table) => table.grid_col ?? 1)) - left + 1 : 0;
           return (
             <section
               key={area}
@@ -126,7 +137,12 @@ export function SalesFloor({ tables, selectedId, onSelect }: Props) {
                     key={table.id}
                     className="grid w-full justify-items-center"
                     style={
-                      area ? { gridColumn: table.grid_col!, gridRow: table.grid_row! } : undefined
+                      area
+                        ? {
+                            gridColumn: table.grid_col! - left + 1,
+                            gridRow: table.grid_row! - top + 1,
+                          }
+                        : undefined
                     }
                   >
                     <Tile table={table} selected={table.id === selectedId} onSelect={onSelect} />

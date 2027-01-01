@@ -22,7 +22,12 @@ export type Permission = (typeof permissions)[number][0];
 export type CashEntryMode = "exact" | "received";
 export type PaymentTiming = "before_service" | "after_service";
 export type RefundMode = "disabled" | "total_only" | "total_and_items";
+export type FloorCell = { col: number; row: number };
+export type FloorArea = { name: string; cells: FloorCell[] };
+
 export type Business = {
+  /** Shape of each area on the floor plan. */
+  floor_areas?: FloorArea[];
   id: string;
   name: string;
   accent: string;

@@ -1,31 +1,34 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { BusinessTables } from "./business-tables";
-import type { BackendClient, BusinessTable, Feedback } from "./business-types";
+import type { BackendClient, BusinessTable, Feedback, FloorArea } from "./business-types";
 
-const initialTables: BusinessTable[] = [
-  {
-    id: "t-1",
-    name: "Mesa 1",
-    status: "available",
-    area: "Salón",
-    kind: "cuadrada",
-    grid_col: 1,
-    grid_row: 1,
-  },
-  {
-    id: "t-2",
-    name: "Mesa 2",
-    status: "available",
-    area: null,
-    kind: "redonda",
-    grid_col: null,
-    grid_row: null,
-  },
-];
+const table = (id: string, name: string, col?: number, row?: number): BusinessTable => ({
+  id,
+  name,
+  status: "available",
+  kind: "cuadrada",
+  area: col ? "Salón" : null,
+  grid_col: col ?? null,
+  grid_row: row ?? null,
+});
 
-function makeFeedback(): Feedback {
-  return {
+const salon: FloorArea = {
+  name: "Salón",
+  cells: [
+    { col: 1, row: 1 },
+    { col: 2, row: 1 },
+  ],
+};
+
+function renderFloor({
+  tables = [table("t-1", "Mesa 1", 1, 1)],
+  initialAreas = [salon],
+  isOnline = true,
+} = {}) {
+  const rpc = vi.fn(async () => ({ data: null, error: null }));
+  const feedback: Feedback = {
     working: false,
     perform: async (task) => {
       await task();
@@ -33,149 +36,115 @@ function makeFeedback(): Feedback {
     fail: vi.fn(),
     confirm: vi.fn(),
   };
+  function Harness() {
+    const [list, setList] = useState(tables);
+    const [areas, setAreas] = useState(initialAreas);
+    return (
+      <BusinessTables
+        client={{ rpc } as unknown as BackendClient}
+        businessId="biz-1"
+        tables={list}
+        areas={areas}
+        isOnline={isOnline}
+        feedback={feedback}
+        onTablesChange={setList}
+        onAreasChange={setAreas}
+      />
+    );
+  }
+  render(<Harness />);
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const saved = () => (rpc.mock.lastCall as unknown as [string, Record<string, unknown>])[1];
+  return { rpc, click, saved };
 }
 
-test("places an unplaced table on a grid cell and undoes the layout change", async () => {
-  const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown>) => {
-    if (name === "set_business_table_layout") {
-      return {
-        data: {
-          id: args.p_table_id,
-          name: "Mesa 2",
-          status: "available",
-          area: args.p_area ?? null,
-          kind: args.p_kind,
-          grid_col: args.p_col ?? null,
-          grid_row: args.p_row ?? null,
-        },
-        error: null,
-      };
-    }
-    return { data: null, error: null };
+const at = (id: string, area: string | null, col: number | null, row: number | null) =>
+  expect.objectContaining({ id, area, col, row });
+
+test("coloca una mesa sin ubicar y deshace el cambio", async () => {
+  const { click, saved, rpc } = renderFloor({
+    tables: [table("t-1", "Mesa 1", 1, 1), table("t-2", "Mesa 2")],
   });
-  const onTablesChange = vi.fn();
 
-  render(
-    <BusinessTables
-      client={{ rpc } as unknown as BackendClient}
-      businessId="biz-1"
-      tables={initialTables}
-      isOnline
-      feedback={makeFeedback()}
-      onTablesChange={onTablesChange}
-    />,
+  click("Mesa 2");
+  click("Casilla 2-1 de Salón");
+  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", "Salón", 2, 1)));
+  expect(rpc).toHaveBeenLastCalledWith("save_business_floor", expect.anything());
+
+  click("Deshacer");
+  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", null, null, null)));
+});
+
+test("amplía un área, agrega una mesa en ella y le cambia el tipo", async () => {
+  const { click, saved } = renderFloor();
+
+  click("Salón");
+  click("Casilla libre 1-2");
+  await waitFor(() =>
+    expect(saved().p_areas).toEqual([
+      { name: "Salón", cells: [...salon.cells, { col: 1, row: 2 }] },
+    ]),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: /Mesa 2/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Colocar en columna 2, fila 1" }));
-
+  click("Casilla 1-2 de Salón");
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("set_business_table_layout", {
-      p_business_id: "biz-1",
-      p_table_id: "t-2",
-      p_kind: "redonda",
-      p_area: "Salón",
-      p_col: 2,
-      p_row: 1,
-    }),
+    expect(saved().p_tables).toContainEqual(
+      expect.objectContaining({ name: "Mesa 02", area: "Salón", col: 1, row: 2 }),
+    ),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
-
+  fireEvent.click(await screen.findByRole("radio", { name: "Sofá, 4 sillas" }));
   await waitFor(() =>
-    expect(rpc).toHaveBeenLastCalledWith("set_business_table_layout", {
-      p_business_id: "biz-1",
-      p_table_id: "t-2",
-      p_kind: "redonda",
-      p_area: null,
-      p_col: null,
-      p_row: null,
-    }),
+    expect(saved().p_tables).toContainEqual(
+      expect.objectContaining({ name: "Mesa 02", kind: "sofa" }),
+    ),
   );
 });
 
-test("creates a table and changes table kind", async () => {
-  const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown>) => {
-    if (name === "create_business_table") {
-      return {
-        data: {
-          id: "t-3",
-          name: args.p_name,
-          status: "available",
-          area: null,
-          kind: "cuadrada",
-          grid_col: null,
-          grid_row: null,
-        },
-        error: null,
-      };
-    }
-    if (name === "set_business_table_layout") {
-      return {
-        data: {
-          id: args.p_table_id,
-          name: "Mesa 1",
-          status: "available",
-          area: args.p_area ?? null,
-          kind: args.p_kind,
-          grid_col: args.p_col ?? null,
-          grid_row: args.p_row ?? null,
-        },
-        error: null,
-      };
-    }
-    return { data: null, error: null };
-  });
+test("Recortar suelta una casilla vacía", async () => {
+  const { click, saved } = renderFloor();
 
-  render(
-    <BusinessTables
-      client={{ rpc } as unknown as BackendClient}
-      businessId="biz-1"
-      tables={initialTables}
-      isOnline
-      feedback={makeFeedback()}
-      onTablesChange={vi.fn()}
-    />,
-  );
-
-  fireEvent.change(screen.getByLabelText("Nueva mesa"), { target: { value: "Mesa 3" } });
-  fireEvent.click(screen.getByRole("button", { name: "Agregar mesa" }));
+  click("Salón");
+  fireEvent.keyDown(document.body, { key: "x" });
+  expect(screen.getByRole("radio", { name: "Recortar" })).toBeChecked();
+  click("Casilla 2-1 de Salón");
 
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("create_business_table", {
-      p_business_id: "biz-1",
-      p_name: "Mesa 3",
-    }),
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: /Mesa 1/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Sofá (4)" }));
-
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("set_business_table_layout", {
-      p_business_id: "biz-1",
-      p_table_id: "t-1",
-      p_kind: "sofa",
-      p_area: "Salón",
-      p_col: 1,
-      p_row: 1,
-    }),
+    expect(saved().p_areas).toEqual([{ name: "Salón", cells: [{ col: 1, row: 1 }] }]),
   );
 });
 
-test("blocks layout edits when offline", () => {
-  const rpc = vi.fn();
-  render(
-    <BusinessTables
-      client={{ rpc } as unknown as BackendClient}
-      businessId="biz-1"
-      tables={initialTables}
-      isOnline={false}
-      feedback={makeFeedback()}
-      onTablesChange={vi.fn()}
-    />,
-  );
+test("quita una mesa del plano sin borrar su historial", async () => {
+  const { click, saved } = renderFloor();
 
-  expect(screen.getByText(/Cambiar el plano necesita conexión/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Agregar mesa" })).toBeDisabled();
+  click("Mesa 1, Cuadrada");
+  click("Quitar mesa");
+
+  await waitFor(() => expect(saved().p_removed).toEqual(["t-1"]));
+  expect(screen.queryByRole("button", { name: "Mesa 1, Cuadrada" })).not.toBeInTheDocument();
+});
+
+test("arrastrar un área mueve también sus mesas", async () => {
+  const terraza: FloorArea = { name: "Terraza", cells: [{ col: 3, row: 1 }] };
+  const { saved, click } = renderFloor({
+    tables: [{ ...table("t-2", "Mesa 2", 3, 1), area: "Terraza" }],
+    initialAreas: [salon, terraza],
+  });
+  click("Terraza");
+  const spare = screen.getByRole("button", { name: "Casilla libre 3-2" });
+  document.elementFromPoint = () => spare;
+
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Terraza" }));
+  fireEvent.pointerMove(window);
+  fireEvent.pointerUp(window);
+
+  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", "Terraza", 3, 2)));
+  expect(saved().p_areas).toEqual([salon, { name: "Terraza", cells: [{ col: 3, row: 2 }] }]);
+});
+
+test("sin conexión solo se puede consultar", () => {
+  renderFloor({ isOnline: false });
+
+  expect(screen.getByText(/cambiarlo necesita conexión/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "+ Área" })).toBeDisabled();
 });
