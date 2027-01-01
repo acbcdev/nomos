@@ -9,21 +9,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
-import type { OtherMethod, PaymentSettings } from "@/sales/payment-methods";
-import type { CashActionResult } from "./home-cash-actions";
-import type { HomeBusiness, HomeProduct } from "./read-home";
+import { cashOnly, type OtherMethod, type PaymentSettings } from "@/sales/payment-methods";
+import type { ActionResult, DirectSaleInput } from "./home-actions";
+import type { HomeBusiness, HomeProduct } from "./home-view";
 
 const ZERO = 0n;
 type Line = { product: HomeProduct; quantity: number | null; lineTotal: bigint };
 
 /** Quantity products send `quantity`; amount products send `amountMinor`. */
-export type DirectSaleCollect = (input: {
-  items: { productId: string; quantity?: number; amountMinor?: string }[];
-  receivedMinor: string;
-  /** Present when paid by a method other than cash. */
-  method?: OtherMethod;
-  reference?: string;
-}) => Promise<CashActionResult>;
+export type DirectSaleCollect = (input: DirectSaleInput) => Promise<ActionResult>;
 
 export function HomeDirectSale({
   business,
@@ -49,13 +43,11 @@ export function HomeDirectSale({
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
-  const currency = business.currency ?? "COP";
+  const currency = business.currency;
   const scale = currencyScale(currency, business.locale);
   const separator = decimalSeparator(business.locale);
   const available = products.filter(
-    (product) =>
-      product.active &&
-      (product.sale_mode === "amount" || BigInt(product.price_minor_units) > ZERO),
+    (product) => product.sale_mode === "amount" || BigInt(product.price_minor_units) > ZERO,
   );
   const askingProduct = available.find(({ id }) => id === asking);
   const lines = available.flatMap<Line>((product) => {
@@ -155,8 +147,7 @@ export function HomeDirectSale({
 
       {!online && (
         <p className="rounded-lg border border-border bg-background px-3 py-2 text-[0.75rem] text-warn">
-          La venta directa desde Inicio necesita conexión. Puedes registrar ventas sin conexión en
-          Ventas.
+          Sin conexión solo se cobra en efectivo. La venta queda en este celular hasta sincronizar.
         </p>
       )}
 
@@ -166,7 +157,7 @@ export function HomeDirectSale({
             <button
               key={product.id}
               type="button"
-              disabled={!online || working}
+              disabled={working}
               onClick={() =>
                 product.sale_mode === "amount" ? setAsking(product.id) : bump(product.id, 1)
               }
@@ -275,7 +266,7 @@ export function HomeDirectSale({
 
       <Button
         type="button"
-        disabled={!online || working || lines.length === 0}
+        disabled={working || lines.length === 0}
         onClick={() => setKeypadOpen(true)}
       >
         Cobrar
@@ -293,7 +284,7 @@ export function HomeDirectSale({
           locale={business.locale}
           initialValue=""
           onConfirm={confirmCash}
-          payment={payment}
+          payment={online ? payment : cashOnly}
           onConfirmMethod={(method, reference) => collect(total, method, reference)}
         />
       )}

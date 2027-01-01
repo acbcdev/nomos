@@ -1,15 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { BusinessFrame } from "@/business/business-frame";
 import { Lede, PageHead, Section, State } from "@/business/page";
-import {
-  cashLabel,
-  homeDeviceId,
-  readHome,
-  time,
-  type HomeBusiness,
-  type HomeData,
-} from "./read-home";
+import { cashLabel, time, type HomeBusiness, type HomeView } from "./home-view";
+import type { HomeActions } from "./home-actions";
+import { useHome } from "./use-home";
 import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./home-panels";
 import { HomeDirectSale } from "./home-direct-sale";
 import { HomeFirstUse } from "./home-first-use";
@@ -17,7 +12,6 @@ import { HomeUpcomingOrders } from "./home-upcoming-orders";
 import { HomeDirectSales } from "./home-direct-sales";
 import { ReviewHoldBanner, ReviewSheet } from "./home-reviews";
 import { reviewKindLabel, type HomeReviewCase } from "./home-review-cases";
-import { useOnline } from "@/lib/use-online";
 
 function AccessPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -40,12 +34,33 @@ type Notice = {
   title: string;
   description: string;
   tone: "warn" | "info";
-  links?: { label: string; href: string }[];
-  retry?: boolean;
+  action?: { label: string; run: () => void };
 };
 
-function getHomeNotices(data: HomeData, online: boolean) {
-  const notices: Notice[] = [];
+const operationNames: Record<string, string> = {
+  account: "Cuenta",
+  item: "Producto en una cuenta",
+  payment: "Cobro",
+  refund: "Reembolso",
+  cash: "Caja",
+  order: "Encargo",
+  expense: "Gasto",
+  inventory: "Inventario",
+};
+
+function getHomeNotices(
+  data: HomeView,
+  online: boolean,
+  error: string,
+  onSync: () => void,
+  onDiscard: (id: string) => void,
+) {
+  const notices: Notice[] = data.rejected.map((operation) => ({
+    title: `${operationNames[operation.type.split(".")[0]!] ?? "Operación"} sin registrar`,
+    description: `${time(operation.recordedAt, data.business)} · ${operation.error}`,
+    tone: "warn",
+    action: { label: "Descartar", run: () => onDiscard(operation.id) },
+  }));
   if (!online)
     notices.push({
       title: "Sin conexión",
@@ -53,45 +68,21 @@ function getHomeNotices(data: HomeData, online: boolean) {
         "Los datos guardados en este celular pueden no reflejar los últimos cambios del negocio.",
       tone: "warn",
     });
-  if (data.reviewCount && !data.reviewCases?.length)
+  if (error)
     notices.push({
-      title: `${data.reviewCount} ${data.reviewCount === 1 ? "operación por revisar" : "operaciones por revisar"}`,
-      description: "Consulta los casos que requieren revisión en Ventas.",
+      title: "No se pudo actualizar",
+      description: `Ves lo último guardado en este celular. ${error}`,
       tone: "warn",
-      links: [{ label: "Revisar en Ventas", href: "/ventas" }],
+      action: online ? { label: "Reintentar", run: onSync } : undefined,
     });
-  const pending = data.links.flatMap(({ key, label, href }) => {
-    const count =
-      key === "pedidos" || key === "gastos" || key === "inventario" ? data.pending[key] : 0;
-    return count
-      ? [{ count, label: `${key === "pedidos" ? "Ventas" : label} · ${count}`, href }]
-      : [];
-  });
-  const count = pending.reduce((total, item) => total + item.count, 0);
-  if (count)
+  if (data.pending)
     notices.push({
-      title: `${count} ${count === 1 ? "operación pendiente" : "operaciones pendientes"}`,
-      description:
-        "Siguen guardadas en este celular. Consulta su estado en el módulo donde se registraron.",
+      title: `${data.pending} ${data.pending === 1 ? "operación pendiente" : "operaciones pendientes"}`,
+      description: "Siguen guardadas en este celular hasta sincronizar.",
       tone: "info",
-      links: pending,
-    });
-  if (data.failed)
-    notices.push({
-      title: "No se pudieron actualizar algunos datos",
-      description: "Los paneles muestran la información disponible.",
-      tone: "warn",
-      retry: online,
+      action: online && !error ? { label: "Sincronizar ahora", run: onSync } : undefined,
     });
   return notices;
-}
-
-function Retry({ onRetry }: { onRetry: () => void }) {
-  return (
-    <button className={link} type="button" onClick={onRetry}>
-      Reintentar
-    </button>
-  );
 }
 
 function Attention({
@@ -99,13 +90,11 @@ function Attention({
   reviewCases,
   openReviewId,
   onOpenReview,
-  onRetry,
 }: {
   notices: Notice[];
   reviewCases: HomeReviewCase[];
   openReviewId: string | null;
   onOpenReview: (id: string) => void;
-  onRetry: () => void;
 }) {
   const [showAllCases, setShowAllCases] = useState(false);
   const shownCases = showAllCases ? reviewCases : reviewCases.slice(0, 4);
@@ -133,15 +122,11 @@ function Attention({
                 }`}
               >
                 <span className="min-w-0">
-                  <State
-                    tone={item.blocks ? "warn" : "info"}
-                    className="font-medium [&>span:last-child]:text-foreground"
-                  >
+                  <State tone="warn" className="font-medium [&>span:last-child]:text-foreground">
                     {reviewKindLabel[item.kind]}
                   </State>
                   <span className="mt-0.5 block pl-3 text-[0.75rem] text-muted-foreground wrap-anywhere">
                     {item.title}
-                    {item.blocks ? " · bloquea el cierre" : ""}
                   </span>
                 </span>
                 <ChevronRight
@@ -165,8 +150,8 @@ function Attention({
             </button>
           </li>
         )}
-        {notices.map(({ title, description, tone, links, retry }) => (
-          <li key={title} className="border-t border-border">
+        {notices.map(({ title, description, tone, action }, index) => (
+          <li key={`${index}:${title}`} className="border-t border-border">
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 [&::-webkit-details-marker]:hidden">
                 <State tone={tone} className="font-medium [&>span:last-child]:text-foreground">
@@ -181,14 +166,11 @@ function Attention({
               </summary>
               <div className="pb-2 pl-3.5 text-[0.8125rem] text-muted-foreground">
                 <p>{description}</p>
-                <div className="flex flex-wrap items-center gap-x-3.5">
-                  {links?.map(({ label, href }) => (
-                    <HomeLink key={href} href={href}>
-                      {label}
-                    </HomeLink>
-                  ))}
-                  {retry && <Retry onRetry={onRetry} />}
-                </div>
+                {action && (
+                  <button className={link} type="button" onClick={action.run}>
+                    {action.label}
+                  </button>
+                )}
               </div>
             </details>
           </li>
@@ -199,15 +181,16 @@ function Attention({
 }
 
 function MissingBusiness({
-  data,
+  entered,
   online,
   onRetry,
 }: {
-  data: HomeData;
+  /** Someone entered on this device, but their business could not be read. */
+  entered: boolean;
   online: boolean;
   onRetry: () => void;
 }) {
-  if (data.failed || !online)
+  if (entered || !online)
     return (
       <AccessPanel
         title={online ? "No pudimos cargar el inicio" : "Sin conexión y sin negocio guardado"}
@@ -215,32 +198,29 @@ function MissingBusiness({
         <p className={muted}>
           {online
             ? "Vuelve a intentar para consultar tu espacio de trabajo."
-            : "Conéctate para iniciar sesión o configurar el negocio."}
+            : "Conéctate para entrar a tu negocio."}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3.5">
-          {online && <Retry onRetry={onRetry} />}
-          <HomeLink href="/configuracion">Ir a Configuración</HomeLink>
-        </div>
+        {online && (
+          <button className={link} type="button" onClick={onRetry}>
+            Reintentar
+          </button>
+        )}
       </AccessPanel>
     );
   return (
-    <AccessPanel title={data.hasSession ? "Configura tu negocio" : "Conecta tu negocio"}>
+    <AccessPanel title="Entra a tu negocio">
       <p className={muted}>
-        {data.hasSession
-          ? "Registra tu negocio, habilita los módulos y prepara este celular antes de operar."
-          : "Inicia sesión para entrar a un negocio existente o crea uno para empezar."}
+        Usa tu correo o tu PIN. Si empiezas ahora, ahí mismo creas el negocio.
       </p>
-      <div className="flex flex-wrap items-center gap-x-3.5">
-        <HomeLink primary href="/configuracion">
-          {data.hasSession ? "Configurar negocio" : "Iniciar sesión o crear un negocio"}
-        </HomeLink>
-      </div>
+      <HomeLink primary href="/entrar">
+        Entrar
+      </HomeLink>
     </AccessPanel>
   );
 }
 
-function NoModules({ data, business }: { data: HomeData; business: HomeBusiness }) {
-  const canConfigure = data.permissions?.["business.configure"];
+function NoModules({ data, business }: { data: HomeView; business: HomeBusiness }) {
+  const canConfigure = data.permissions["businesses.write"];
   return (
     <AccessPanel
       title={
@@ -257,32 +237,19 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
           Abrir configuración
         </HomeLink>
       )}
-      {!data.operatorReady && !canConfigure && (
-        <HomeLink href="/entrar">Preparar este celular</HomeLink>
-      )}
-    </AccessPanel>
-  );
-}
-
-function PrepareDevice() {
-  return (
-    <AccessPanel title="Prepara este celular">
-      <p className={muted}>Selecciona quién va a operar antes de abrir el turno de ventas.</p>
-      <HomeLink primary href="/entrar">
-        Preparar el celular o entrar con PIN
-      </HomeLink>
     </AccessPanel>
   );
 }
 
 // One sentence for the shift, built only from what the device actually knows.
-function TurnoLede({ data, business }: { data: HomeData; business: HomeBusiness }) {
-  const occupied = data.tables?.filter(({ status }) => status === "occupied").length ?? 0;
-  const count = data.accounts?.length;
+function TurnoLede({ data, business }: { data: HomeView; business: HomeBusiness }) {
+  const occupied = data.tables?.filter(({ state }) => state !== "free").length ?? 0;
+  const count = data.accounts.length;
   return (
     <Lede>
       {data.cashStatus === "open" && data.openedAt
-        ? `Caja abierta desde las ${time(data.openedAt, business)}.`
+        ? // Spanish times may already end in a period («a. m.»).
+          `Caja abierta desde las ${time(data.openedAt, business).replace(/\.$/, "")}.`
         : `${cashLabel(data.cashStatus)}.`}
       {data.tables?.length ? (
         <>
@@ -310,33 +277,32 @@ function TurnoLede({ data, business }: { data: HomeData; business: HomeBusiness 
 function Workspace({
   data,
   business,
+  actions,
   online,
-  onRetry,
+  error,
+  onSync,
+  onDiscard,
 }: {
-  data: HomeData;
+  data: HomeView;
   business: HomeBusiness;
+  actions: HomeActions;
   online: boolean;
-  onRetry: () => void;
+  error: string;
+  onSync: () => void;
+  onDiscard: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const [openReviewId, setOpenReviewId] = useState<string | null>(null);
   const [directSaleOpen, setDirectSaleOpen] = useState(false);
   const [panelToast, setPanelToast] = useState<string | null>(null);
-  const sales = data.operatorReady && data.links.some(({ key }) => key === "pedidos");
-  const canDirectSale = Boolean(
-    sales &&
-    data.cashStatus === "open" &&
-    data.permissions?.["orders.write"] &&
-    data.permissions?.["cash.collect"] &&
-    data.collectDirectSale,
-  );
+  const sales = data.links.some(({ key }) => key === "pedidos");
+  const canDirectSale = data.canSell && data.canCharge && data.cashStatus === "open";
   const mesas = data.links.find(({ key }) => key === "mesas");
-  const reviewCases = data.reviewCases ?? [];
-  const notices = getHomeNotices(data, online);
+  const { accounts, reviewCases } = data;
+  const notices = getHomeNotices(data, online, error, onSync, onDiscard);
   const available = data.links.some(({ key }) => key !== "configuracion");
-  const accounts = data.accounts ?? undefined;
   const account =
-    selected === "" ? undefined : (accounts?.find(({ id }) => id === selected) ?? accounts?.[0]);
+    selected === "" ? undefined : (accounts.find(({ id }) => id === selected) ?? accounts[0]);
   const openReview = openReviewId
     ? (reviewCases.find((item) => item.id === openReviewId) ?? null)
     : null;
@@ -344,7 +310,7 @@ function Workspace({
     setOpenReviewId(null);
     setDirectSaleOpen(false);
     setSelected((current) => {
-      const activeId = current === undefined ? accounts?.[0]?.id : current;
+      const activeId = current === undefined ? accounts[0]?.id : current;
       return activeId === id && data.cashSummary ? "" : id;
     });
   };
@@ -354,7 +320,7 @@ function Workspace({
     setOpenReviewId((current) => (current === id ? null : id));
   };
   const openFirstReview = () => {
-    const target = reviewCases.find((item) => item.blocks) ?? reviewCases[0];
+    const target = reviewCases[0];
     if (!target) return;
     setSelected("");
     setDirectSaleOpen(false);
@@ -365,21 +331,17 @@ function Workspace({
   return (
     <>
       {!available && <NoModules data={data} business={business} />}
-      {available && !data.operatorReady && <PrepareDevice />}
       <div
         className={`grid gap-x-12 ${side ? "min-[1024px]:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}
       >
-        {mesas && (
+        {mesas && data.tables && (
           <div className="mb-12">
             <MesasPlan
               tables={data.tables}
-              accounts={data.accounts}
-              cachedItems={data.cachedItems}
               business={business}
               selectedId={openReview ? undefined : account?.id}
               onSelect={toggleSelect}
               href={mesas.href}
-              cached={data.cached}
             />
           </div>
         )}
@@ -391,25 +353,19 @@ function Workspace({
                 reviewCase={openReview}
                 index={reviewCases.indexOf(openReview)}
                 total={reviewCases.length}
-                permissions={data.permissions}
-                online={online}
                 onClose={() => setOpenReviewId(null)}
-                onSubmit={async (choiceId, values, reason) => {
-                  if (!data.resolveReview) {
-                    return { ok: false, error: "Sin conexión para guardar la revisión." };
-                  }
-                  const result = await data.resolveReview(openReview, choiceId, values, reason);
+                onSubmit={async (choiceId, reason) => {
+                  const result = await actions.resolveReview(openReview, choiceId, reason);
                   if (result.ok) {
-                    const idx = reviewCases.indexOf(openReview);
-                    const nextCase = reviewCases[idx + 1] ?? reviewCases[idx - 1] ?? null;
-                    setOpenReviewId(nextCase?.id ?? null);
+                    const index = reviewCases.indexOf(openReview);
+                    const next = reviewCases[index + 1] ?? reviewCases[index - 1] ?? null;
+                    setOpenReviewId(next?.id ?? null);
                     setPanelToast(result.message);
-                    onRetry();
                   }
                   return result;
                 }}
               />
-            ) : directSaleOpen && data.collectDirectSale ? (
+            ) : directSaleOpen && canDirectSale ? (
               <HomeDirectSale
                 business={business}
                 products={data.products}
@@ -417,11 +373,10 @@ function Workspace({
                 payment={data.payment}
                 onClose={() => setDirectSaleOpen(false)}
                 onCollect={async (input) => {
-                  const result = await data.collectDirectSale!(input);
+                  const result = await actions.collectDirectSale(input);
                   if (result.ok) {
                     setDirectSaleOpen(false);
                     setPanelToast(result.message);
-                    onRetry();
                   }
                   return result;
                 }}
@@ -430,13 +385,12 @@ function Workspace({
               <TurnoPanel
                 data={data}
                 business={business}
-                accounts={accounts}
+                actions={actions}
                 account={account}
                 online={online}
                 onSelect={toggleSelect}
                 onReview={reviewCases.length > 0 ? openFirstReview : undefined}
                 onDirectSale={canDirectSale ? () => setDirectSaleOpen(true) : undefined}
-                onRefresh={onRetry}
               />
             ) : reviewCases.length > 0 ? (
               <section
@@ -463,13 +417,12 @@ function Workspace({
                 reviewCases={reviewCases}
                 openReviewId={openReview?.id ?? null}
                 onOpenReview={openReviewCase}
-                onRetry={onRetry}
               />
             )}
           </aside>
         )}
         <div className="min-w-0">
-          {data.directSales?.length ? (
+          {data.directSales.length ? (
             <div className="mb-12">
               <HomeDirectSales tickets={data.directSales} business={business} />
             </div>
@@ -481,81 +434,24 @@ function Workspace({
   );
 }
 
-function HomeContent({
-  data,
-  deviceId,
-  online,
-  onRetry,
-}: {
-  data: HomeData;
-  deviceId: string;
-  online: boolean;
-  onRetry: () => void;
-}) {
-  const business = data.business;
-  if (!business) return <MissingBusiness data={data} online={online} onRetry={onRetry} />;
-  if (data.firstUse)
-    return (
-      <HomeFirstUse
-        client={data.firstUse.client}
-        business={business}
-        products={data.products}
-        cashOpen={data.cashStatus === "open"}
-        tableCount={data.tables?.length ?? null}
-        actorId={data.firstUse.actorId}
-        deviceId={deviceId}
-        online={online}
-        onRefresh={onRetry}
-        onCollect={data.collectDirectSale ?? undefined}
-        payment={data.payment}
-      />
-    );
-  return <Workspace data={data} business={business} online={online} onRetry={onRetry} />;
-}
-
 export function Home() {
-  const online = useOnline();
-  const [deviceId] = useState(homeDeviceId);
-  const [revision, setRevision] = useState(0);
+  const { view, actions, loading, entered, online, error, sync, discard } = useHome();
   const [today] = useState(() => new Date());
-  const request = `${online}:${revision}`;
-  const [result, setResult] = useState<{ request: string; data: HomeData | null }>();
-  useEffect(() => {
-    let alive = true;
-    void readHome(deviceId, online).then(
-      (data) => {
-        if (alive) setResult({ request, data });
-      },
-      () => {
-        if (alive) setResult({ request, data: null });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [deviceId, online, request]);
-  const retry = () => setRevision((count) => count + 1);
-  const data = result?.data;
-  // A refresh keeps the current screen, so what is half written on it is not lost.
-  const ready = result !== undefined;
-  const business = data?.business ?? null;
+  const business = view?.business ?? null;
   const date = new Intl.DateTimeFormat(business?.locale ?? "es-CO", {
     dateStyle: "full",
     timeZone: business?.time_zone,
   }).format(today);
-  const pending = data ? Object.values(data.pending).reduce((total, count) => total + count, 0) : 0;
-  const summary =
-    data?.business && data.operatorReady && data.links.some((l) => l.key === "pedidos");
+  const sells = view?.links.some(({ key }) => key === "pedidos");
 
   return (
     <BusinessFrame
       business={business}
-      permissions={data?.permissions}
+      permissions={view?.permissions}
       active="inicio"
       contentId="home-content"
-      operator={data?.operator}
-      device={data?.device}
-      pending={business ? { count: pending, scope: "negocio" } : undefined}
+      operator={view?.operator}
+      pending={view ? { count: view.pending, scope: "negocio" } : undefined}
     >
       <main
         className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
@@ -566,20 +462,36 @@ export function Home() {
           eyebrow={<span className="inline-block first-letter:uppercase">{date}</span>}
           title="Inicio"
         >
-          {ready && data && summary && data.business && !data.firstUse && (
-            <TurnoLede data={data} business={data.business} />
-          )}
+          {view && sells && !view.firstUse && <TurnoLede data={view} business={view.business} />}
         </PageHead>
-        {!ready ? (
+        {view && actions ? (
+          view.firstUse ? (
+            <HomeFirstUse
+              actions={actions}
+              business={view.business}
+              products={view.products}
+              cashOpen={view.cashStatus === "open"}
+              tableCount={view.tables?.length ?? null}
+              online={online}
+              payment={view.payment}
+            />
+          ) : (
+            <Workspace
+              data={view}
+              business={view.business}
+              actions={actions}
+              online={online}
+              error={error}
+              onSync={sync}
+              onDiscard={discard}
+            />
+          )
+        ) : loading ? (
           <p className="text-muted-foreground" role="status">
             Cargando tu espacio de trabajo…
           </p>
-        ) : data ? (
-          <HomeContent data={data} deviceId={deviceId} online={online} onRetry={retry} />
         ) : (
-          <AccessPanel title="No pudimos cargar el inicio">
-            <Retry onRetry={retry} />
-          </AccessPanel>
+          <MissingBusiness entered={entered} online={online} onRetry={sync} />
         )}
       </main>
     </BusinessFrame>

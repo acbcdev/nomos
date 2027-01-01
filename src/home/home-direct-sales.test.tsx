@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { HomeDirectSales } from "./home-direct-sales";
-import type { HomeBusiness } from "./read-home";
+import type { HomeBusiness } from "./home-view";
 
 const business = {
   id: "biz-1",

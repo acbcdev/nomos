@@ -3,7 +3,7 @@ import { formatMinorUnits } from "@/business/money";
 import { Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { methodLabel } from "@/sales/payment-methods";
-import type { HomeBusiness } from "./read-home";
+import type { HomeBusiness } from "./home-view";
 
 export type DirectTicket = {
   id: string;
@@ -24,8 +24,7 @@ export function HomeDirectSales({
   business: HomeBusiness;
 }) {
   const [all, setAll] = useState(false);
-  // Inicio only loads tickets for a business with a currency.
-  const money = (value: bigint) => formatMinorUnits(value, business.currency!, business.locale);
+  const money = (value: bigint) => formatMinorUnits(value, business.currency, business.locale);
   const time = new Intl.DateTimeFormat(business.locale, {
     hour: "2-digit",
     minute: "2-digit",

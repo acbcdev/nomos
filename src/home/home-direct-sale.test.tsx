@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { HomeDirectSale } from "./home-direct-sale";
-import type { HomeBusiness, HomeProduct } from "./read-home";
+import type { HomeBusiness, HomeProduct } from "./home-view";
 
 const business: HomeBusiness = {
   id: "biz-1",
@@ -13,9 +13,8 @@ const business: HomeBusiness = {
 };
 
 const products: HomeProduct[] = [
-  { id: "p-1", name: "Latte", price_minor_units: 10500, sale_mode: "quantity", active: true },
-  { id: "p-2", name: "Pandebono", price_minor_units: 3500, sale_mode: "quantity", active: true },
-  { id: "p-3", name: "Inactivo", price_minor_units: 5000, sale_mode: "quantity", active: false },
+  { id: "p-1", name: "Latte", price_minor_units: "10500", sale_mode: "quantity" },
+  { id: "p-2", name: "Pandebono", price_minor_units: "3500", sale_mode: "quantity" },
 ];
 
 test("groups repeated products in a direct account and collects via cash keypad", async () => {
@@ -30,8 +29,6 @@ test("groups repeated products in a direct account and collects via cash keypad"
       onCollect={onCollect}
     />,
   );
-
-  expect(screen.queryByRole("button", { name: /Inactivo/ })).not.toBeInTheDocument();
 
   const catalog = within(screen.getByRole("group", { name: "Productos disponibles" }));
   fireEvent.click(catalog.getByRole("button", { name: /Latte/ }));
@@ -57,17 +54,20 @@ test("groups repeated products in a direct account and collects via cash keypad"
   expect(screen.getByRole("status")).toHaveTextContent("Cobro registrado.");
 });
 
-test("blocks direct sale collection when offline", () => {
+test("sells offline, in cash only", () => {
   render(
     <HomeDirectSale
       business={business}
       products={products}
       online={false}
+      payment={{ methods: ["nequi"], nequi: "300", breb: "" }}
       onClose={vi.fn()}
       onCollect={vi.fn()}
     />,
   );
 
-  expect(screen.getByText(/La venta directa desde Inicio necesita conexión/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Cobrar" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /Latte/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+  expect(screen.getByRole("button", { name: "Exacto" })).toBeVisible();
+  expect(screen.queryByText("Nequi")).not.toBeInTheDocument();
 });

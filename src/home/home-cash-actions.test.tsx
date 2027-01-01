@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { HomeCashActions } from "./home-cash-actions";
 import type { CashSummary } from "@/sales/sales-model";
-import type { HomeBusiness } from "./read-home";
+import type { HomeBusiness } from "./home-view";
 
 const business: HomeBusiness = {
   id: "biz-1",
@@ -46,7 +46,7 @@ function makeSummary(overrides: Partial<CashSummary> = {}): CashSummary {
   };
 }
 
-test("records an inline cash movement when cash.collect is granted", async () => {
+test("records an inline cash movement when charging is allowed", async () => {
   const onRecordMovement = vi
     .fn()
     .mockResolvedValue({ ok: true, message: "Movimiento registrado." });
@@ -56,7 +56,8 @@ test("records an inline cash movement when cash.collect is granted", async () =>
     <HomeCashActions
       summary={makeSummary()}
       business={business}
-      permissions={{ "cash.collect": true, "cash.open": false }}
+      canCollect
+      canClose={false}
       online
       pendingCount={0}
       onRecordMovement={onRecordMovement}
@@ -64,7 +65,7 @@ test("records an inline cash movement when cash.collect is granted", async () =>
     />,
   );
 
-  expect(screen.getByText(/Cerrar la caja requiere «Abrir y preparar caja»/)).toBeVisible();
+  expect(screen.getByText(/Cerrar la caja requiere «Abrir y cerrar caja»/)).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Nuevo movimiento" }));
   fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "out" } });
@@ -87,7 +88,8 @@ test("blocks closing cash when offline or with pending operations", () => {
     <HomeCashActions
       summary={makeSummary()}
       business={business}
-      permissions={{ "cash.open": true, "cash.collect": false }}
+      canCollect={false}
+      canClose
       online={false}
       pendingCount={2}
       onRecordMovement={vi.fn()}
@@ -95,7 +97,7 @@ test("blocks closing cash when offline or with pending operations", () => {
     />,
   );
 
-  expect(screen.getByText(/Registrar movimientos requiere «Cobrar en efectivo»/)).toBeVisible();
+  expect(screen.getByText(/Registrar movimientos requiere «Cobrar»/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Cerrar caja" })).toBeDisabled();
 });
 
@@ -106,7 +108,8 @@ test("opens keypad and submits counted cash when closing register", async () => 
     <HomeCashActions
       summary={makeSummary()}
       business={business}
-      permissions={{ "cash.open": true, "cash.collect": true }}
+      canCollect
+      canClose
       online
       pendingCount={0}
       onRecordMovement={vi.fn()}
@@ -118,10 +121,5 @@ test("opens keypad and submits counted cash when closing register", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Igual al esperado" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar cierre" }));
 
-  await waitFor(() =>
-    expect(onCloseCash).toHaveBeenCalledWith({
-      countedMinor: "150000",
-      lostDeviceReason: null,
-    }),
-  );
+  await waitFor(() => expect(onCloseCash).toHaveBeenCalledWith("150000"));
 });

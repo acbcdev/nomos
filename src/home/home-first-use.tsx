@@ -1,7 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
-import type { Json } from "@/backend/database-types";
-import type { BackendClient } from "@/business/business-types";
 import {
   currencyScale,
   decimalSeparator,
@@ -13,12 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { PaymentSettings } from "@/sales/payment-methods";
-import { HomeDirectSale, type DirectSaleCollect } from "./home-direct-sale";
-import type { HomeBusiness, HomeProduct } from "./read-home";
+import type { ActionResult, HomeActions } from "./home-actions";
+import { HomeDirectSale } from "./home-direct-sale";
+import type { HomeBusiness, HomeProduct } from "./home-view";
 
 type Step = "productos" | "caja" | "mesas";
-/** Runs one write and reports whether it was saved. */
-type Save = (write: () => PromiseLike<{ error: { message: string } | null }>) => Promise<boolean>;
 
 const muted = "text-[0.8125rem] text-muted-foreground wrap-anywhere";
 const openingSuggestions = [50_000, 100_000, 200_000];
@@ -26,29 +23,21 @@ const noTablesKey = (businessId: string) => `nomos-no-tables:${businessId}`;
 
 /** Inicio of a business that has not charged anything yet: what is missing and where to fill it in. */
 export function HomeFirstUse({
-  client,
+  actions,
   business,
   products,
   cashOpen,
   tableCount,
-  actorId,
-  deviceId,
   online,
-  onRefresh,
-  onCollect,
   payment,
 }: {
-  client: BackendClient;
+  actions: HomeActions;
   business: HomeBusiness;
   products: HomeProduct[];
   cashOpen: boolean;
   /** Null while the business has no Mesas module or its tables are unknown. */
   tableCount: number | null;
-  actorId: string | null;
-  deviceId: string;
   online: boolean;
-  onRefresh: () => void;
-  onCollect?: DirectSaleCollect;
   payment?: PaymentSettings;
 }) {
   const [open, setOpen] = useState<Step | "venta">("productos");
@@ -57,28 +46,18 @@ export function HomeFirstUse({
   );
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
-  const currency = business.currency ?? "COP";
+  const currency = business.currency;
   const money = (value: bigint) => formatMinorUnits(value, currency, business.locale);
   const ready = products.length > 0 && cashOpen;
   const blocked = !online || working;
 
-  const save: Save = async (write) => {
+  const save = async (write: () => Promise<ActionResult>) => {
     setWorking(true);
     setError("");
-    try {
-      const result = await write();
-      if (result.error) {
-        setError(result.error.message);
-        return false;
-      }
-      onRefresh();
-      return true;
-    } catch {
-      setError("No se pudo guardar. Revisa la conexión.");
-      return false;
-    } finally {
-      setWorking(false);
-    }
+    const result = await write();
+    if (!result.ok) setError(result.message);
+    setWorking(false);
+    return result.ok;
   };
 
   function pick(step: Step | "venta") {
@@ -134,7 +113,7 @@ export function HomeFirstUse({
             id="home-start"
             title="Para empezar"
             action={
-              <Button type="button" disabled={!ready || !onCollect} onClick={() => pick("venta")}>
+              <Button type="button" disabled={!ready} onClick={() => pick("venta")}>
                 <Plus aria-hidden="true" /> Venta directa
               </Button>
             }
@@ -168,48 +147,25 @@ export function HomeFirstUse({
         </div>
 
         <aside className="min-w-0 content-start min-[1024px]:col-start-2">
-          {open === "venta" && ready && onCollect ? (
+          {open === "venta" && ready ? (
             <HomeDirectSale
               business={business}
               products={products}
               online={online}
               onClose={() => pick("productos")}
-              onCollect={onCollect}
+              onCollect={actions.collectDirectSale}
               payment={payment}
             />
           ) : open === "caja" ? (
             <Card eyebrow="Necesario para vender" title="Caja">
               {cashOpen ? (
                 <p className={muted}>La caja está abierta.</p>
-              ) : actorId ? (
+              ) : (
                 <OpenCash
                   business={business}
                   blocked={blocked}
-                  onOpen={(amount) =>
-                    save(() =>
-                      client.rpc("open_business_cash", {
-                        p_operation_id: crypto.randomUUID(),
-                        p_business_id: business.id,
-                        p_device_id: deviceId,
-                        p_actor_id: actorId,
-                        p_opening_amount: amount,
-                        p_participating_device_ids: [deviceId],
-                      }),
-                    )
-                  }
+                  onOpen={(amount) => void save(() => actions.openCash(amount))}
                 />
-              ) : (
-                <>
-                  <p className={muted}>
-                    Antes de abrir la caja, este dispositivo debe quedar listo.
-                  </p>
-                  <a
-                    className="mt-3 inline-flex min-h-11 items-center text-[0.8125rem] font-semibold underline underline-offset-[3px]"
-                    href="/entrar"
-                  >
-                    Preparar este dispositivo
-                  </a>
-                </>
               )}
             </Card>
           ) : open === "mesas" ? (
@@ -226,7 +182,7 @@ export function HomeFirstUse({
                     setNoTables(true);
                     pick(products.length ? "caja" : "productos");
                   }}
-                  onCreate={(count) => save(() => createTables(client, business, deviceId, count))}
+                  onCreate={(count) => void save(() => actions.createTables(count))}
                 />
               )}
             </Card>
@@ -236,15 +192,13 @@ export function HomeFirstUse({
                 products={products}
                 money={money}
                 blocked={blocked}
-                onRemove={(product) => save(() => saveProduct(client, business.id, product, false))}
+                onRemove={(product) => void save(() => actions.saveProduct(product, false))}
               />
               <AddProduct
                 business={business}
                 products={products}
                 blocked={blocked}
-                onAdd={(product) =>
-                  save(() => saveProduct(client, business.id, { ...product, id: null }, true))
-                }
+                onAdd={(product) => save(() => actions.saveProduct(product))}
               />
             </Card>
           )}
@@ -258,78 +212,6 @@ export function HomeFirstUse({
       </div>
     </>
   );
-}
-
-function saveProduct(
-  client: BackendClient,
-  businessId: string,
-  product: {
-    id: string | null;
-    name: string;
-    price_minor_units: string | number;
-    sale_mode: string;
-  },
-  active: boolean,
-) {
-  return client.rpc("save_business_product", {
-    p_business_id: businessId,
-    p_product_id: product.id,
-    p_name: product.name,
-    p_price_minor_units: String(product.price_minor_units),
-    p_sale_mode: product.sale_mode,
-    p_active: active,
-  } as never);
-}
-
-// A new business only has Pedidos, so creating tables also turns Mesas on.
-async function createTables(
-  client: BackendClient,
-  business: HomeBusiness,
-  deviceId: string,
-  count: number,
-) {
-  if (!business.enabled_modules.includes("mesas")) {
-    const current = await client.from("test_businesses").select("*").eq("id", business.id).single();
-    if (current.error) return current;
-    const settings = current.data;
-    // With no charge yet nothing is pending, so this device confirms its copy and does not block the change.
-    const ids = { p_business_id: business.id, p_device_id: deviceId };
-    const copy = await client.rpc("get_business_device_snapshot", ids);
-    const confirmed = copy.data as { revision: number; snapshot: Json } | null;
-    if (confirmed?.snapshot)
-      await client.rpc("acknowledge_business_device_sync", {
-        ...ids,
-        p_revision: confirmed.revision,
-        p_snapshot: confirmed.snapshot,
-      });
-    const enabled = await client.rpc("update_business_configuration", {
-      p_business_id: business.id,
-      p_name: settings.name,
-      p_accent: settings.accent,
-      p_currency: settings.currency,
-      p_locale: settings.locale,
-      p_time_zone: settings.time_zone,
-      p_day_start: settings.operational_day_start,
-      p_enabled_modules: [...settings.enabled_modules, "mesas"],
-      p_margin_hours: settings.offline_margin_hours,
-      p_hard_limit_hours: settings.offline_hard_limit_hours,
-      p_cash_mode: settings.cash_entry_mode,
-      p_counter_timing: settings.counter_payment_timing,
-      p_takeout_timing: settings.takeout_payment_timing,
-      p_refund_mode: settings.refund_mode,
-      p_counter_service_tracking: settings.counter_service_tracking,
-      p_takeout_service_tracking: settings.takeout_service_tracking,
-    });
-    if (enabled.error) return enabled;
-  }
-  for (let index = 1; index <= count; index++) {
-    const created = await client.rpc("create_business_table", {
-      p_business_id: business.id,
-      p_name: `Mesa ${String(index).padStart(2, "0")}`,
-    });
-    if (created.error) return created;
-  }
-  return { error: null };
 }
 
 function Card({
@@ -401,11 +283,7 @@ function AddProduct({
   business: HomeBusiness;
   products: HomeProduct[];
   blocked: boolean;
-  onAdd: (product: {
-    name: string;
-    price_minor_units: string;
-    sale_mode: string;
-  }) => Promise<boolean>;
+  onAdd: (product: Omit<HomeProduct, "id">) => Promise<boolean>;
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -419,7 +297,7 @@ function AddProduct({
       ? 0n
       : parseMinorUnits(
           price,
-          currencyScale(business.currency ?? "COP", business.locale),
+          currencyScale(business.currency, business.locale),
           decimalSeparator(business.locale),
         );
     const problem = !clean
@@ -500,7 +378,7 @@ function OpenCash({
 }) {
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
-  const currency = business.currency ?? "COP";
+  const currency = business.currency;
 
   function submit(event: FormEvent) {
     event.preventDefault();

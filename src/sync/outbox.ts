@@ -119,6 +119,11 @@ export type Operations = {
   };
 };
 
+/** An operation to record; give its `id` when others recorded with it point at the row it creates. */
+export type NewOperation = {
+  [Type in keyof Operations]: { id?: string; type: Type; data: Operations[Type] };
+}[keyof Operations];
+
 export type PendingOperation = {
   /** Local order of recording. */
   sequence?: number;
@@ -168,16 +173,23 @@ export const outbox = {
     type: Type,
     data: Operations[Type],
   ) {
-    const id = crypto.randomUUID();
-    await operations.add({
+    const operation = { type, data } as unknown as NewOperation;
+    return (await outbox.recordAll(businessId, userId, [operation]))[0];
+  },
+  /** All of them or none, in the given order. */
+  async recordAll(businessId: string, userId: string, items: NewOperation[]) {
+    const now = Date.now();
+    const rows = items.map(({ id = crypto.randomUUID(), type, data }, index) => ({
       id,
       businessId,
       userId,
       type,
       data,
-      recordedAt: new Date().toISOString(),
-    });
-    return id;
+      // A millisecond apart: what is read back is sorted by this.
+      recordedAt: new Date(now + index).toISOString(),
+    }));
+    await db.transaction("rw", operations, () => operations.bulkAdd(rows));
+    return rows.map((row) => row.id);
   },
   pending(businessId: string, userId: string) {
     return own(businessId, userId).sortBy("sequence");
