@@ -181,7 +181,29 @@ Cambios de dominio que exige «varias cajas»:
 - [x] Mostrar accesos a los módulos habilitados y autorizados para esa persona.
 - [x] Mostrar tareas pendientes relevantes: caja, sincronización, configuración incompleta o revisiones.
 - [x] Diseñar estados sin negocio, sin sesión, sin módulos activos y sin permisos.
-- [ ] Definir el primer recorrido de una persona que aún no configuró su negocio.
+- [x] Definir el primer recorrido de una persona que aún no configuró su negocio (ver «Decisiones del prototipo de Primer uso»).
+
+### Decisiones del prototipo de Primer uso (2026-12-31)
+
+Aprobado. Referencia viva: `prototypes/primer-uso/` (variante **Lista**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. No está en producción. Rondas descartadas, solo como referencia de código (no se ejecutan): `ronda-1/` (Guía, Lista sin importación y Vendiendo; la Lista fue la base) y `ronda-2/` (Al lado, Chat y En su sitio; de Al lado quedó la revisión).
+
+- **Es Inicio, sin pantalla aparte:** un negocio recién creado ve «Salón» con la sección «Para empezar»: filas **Lo que vendes**, **Caja** y **Mesas** (opcional), con estado de punto + texto. La frase bajo el título dice qué falta. «+ Venta directa» se activa con al menos un producto y la caja abierta. Los módulos apagados no aparecen en el menú.
+- **Una sola tarjeta a la derecha:** en la misma columna de una cuenta abierta se importa, se revisa el original, se abre la caja y aparece el ticket.
+- **Importar sin formato preferido:** una sola caja para pegar, escribir, arrastrar o adjuntar (lista, carta, hoja de cálculo, PDF, fotos), más «Usar mi agente» y «Escribir a mano». La fila «Lo que vendes» tiene su botón **Importar**. Descartado: presentar la importación como «fotos».
+- **Revisión en el mismo marco:** filas editables a la izquierda, las dudosas primero; a la derecha el original en su propio formato, con la línea revisada resaltada. «Crear N productos» va arriba del original para que quede visible.
+- **Reglas:** nada se guarda sin aprobar; un dato que no se lee o es ambiguo se marca y no se inventa; un producto sin precio queda fuera; sin conexión no se importa ni se guarda.
+- **Después de la primera venta:** la izquierda muestra las mesas y debajo las ventas directas. «Cuando quieras» recuerda Equipo, Cobros y Módulos.
+- La lectura del prototipo es simulada: cualquier origen devuelve la misma lista de ejemplo.
+
+Falta para implementar:
+
+- [ ] Decidir qué es «mi agente»: el lector dentro de Nomos, un agente externo o ambos. Uno externo necesita un conector que solo pueda crear borradores.
+- [ ] Conciliar con las decisiones de IA del MVP (`.scratch/mvp/issues/08-evaluacion-y-limites-ia.md`): cada capacidad es opt-in por negocio, la activa un administrador y requiere una suite aprobada. Importar el catálogo no es ninguna de las tres capacidades definidas (chat, comprobantes, análisis) y aquí se usa antes de configurar nada.
+- [ ] Decidir si el borrador se guarda o vive en la sesión (en el prototipo se pierde al recargar), y qué formatos, tamaños y cantidad de archivos se aceptan.
+- [ ] Importar sobre un catálogo con productos: cómo tratar duplicados.
+- [ ] Alcance: hoy solo productos y cantidad de mesas. Gastos, existencias, recetas y equipo no se importan.
+- [ ] Crear mesas desde aquí debe activar el módulo `mesas`; un negocio nuevo solo trae `pedidos`.
+- [ ] No probado en el prototipo: móvil, tema claro, adjuntar o arrastrar un archivo real, usar el agente y escribir a mano en la versión final, sin conexión, cobrar la primera venta y las mesas que aparecen después.
 
 ## 3. Ventas y mesas (`/ventas`)
 

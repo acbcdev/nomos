@@ -1,11 +1,10 @@
 import { useState, type DragEvent } from "react";
-import { Bot, Paperclip, PencilLine } from "lucide-react";
 import { money } from "../marco/demo";
 import type { Start } from "./data";
 import { kindOf, sheet, type Import, type Kind, type Row } from "./importer";
 import { AddProduct, MoneyInput, ProductList } from "./parts";
 
-const titles: Record<Kind, string> = {
+export const sourceTitle: Record<Kind, string> = {
   foto: "Foto",
   archivo: "lista-precios.xlsx",
   texto: "Texto pegado",
@@ -16,7 +15,7 @@ const titles: Record<Kind, string> = {
 export function Source({ kind, mark }: { kind: Kind; mark?: string | null }) {
   return (
     <figure className={kind === "foto" ? "q-photo" : "q-doc"} aria-label="Original">
-      <p className="q-source-title">{kind === "foto" ? "Café Laurel" : titles[kind]}</p>
+      {kind === "foto" && <p className="q-photo-title">Café Laurel</p>}
       <ul>
         {sheet.map((l) => (
           <li key={l.id} data-mark={mark === l.id || undefined}>
@@ -45,15 +44,8 @@ export function Sources({ im, s, onManual }: { im: Import; s: Start; onManual: (
     else setText(e.dataTransfer.getData("text"));
   }
   return (
-    <div className="p-stack">
-      {off && (
-        <p className="n-help" data-error role="status">
-          Sin conexión no se puede importar.
-        </p>
-      )}
+    <>
       <form
-        className="q-box"
-        data-off={off || undefined}
         onDragOver={(e) => e.preventDefault()}
         onDrop={drop}
         onSubmit={(e) => {
@@ -61,17 +53,26 @@ export function Sources({ im, s, onManual }: { im: Import; s: Start; onManual: (
           if (text.trim()) im.read("texto");
         }}
       >
-        <textarea
-          aria-label="Lo que quieres importar"
-          placeholder="Pega, escribe o arrastra lo que tengas: lista, carta, hoja de cálculo, PDF, fotos…"
-          disabled={off}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => take(e.clipboardData.files)}
-        />
-        <div className="q-box-bar">
+        <label className="i-field">
+          <span className="i-label">Pega o arrastra lo que tengas</span>
+          <textarea
+            id="q-paste"
+            className="i-in q-paste"
+            placeholder="Lista, carta, hoja de cálculo, PDF, fotos…"
+            disabled={off}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => take(e.clipboardData.files)}
+          />
+        </label>
+        {off && (
+          <p className="n-help" data-error role="status">
+            Sin conexión no se puede importar.
+          </p>
+        )}
+        <div className="h-detail-actions q-spread">
           <label className="n-button q-attach">
-            <Paperclip size={16} aria-hidden="true" /> Adjuntar
+            Adjuntar
             <input type="file" multiple disabled={off} onChange={(e) => take(e.target.files)} />
           </label>
           <button className="n-primary" disabled={off || !text.trim()}>
@@ -79,38 +80,42 @@ export function Sources({ im, s, onManual }: { im: Import; s: Start; onManual: (
           </button>
         </div>
       </form>
-      <div className="q-ways">
-        <button className="n-button" disabled={off} onClick={() => setOpen("agent")}>
-          <Bot size={16} aria-hidden="true" /> Usar mi agente
+      <p className="q-alt">
+        <button className="h-more" disabled={off} onClick={() => setOpen("agent")}>
+          Usar mi agente
         </button>
-        <button className="n-button" onClick={() => setOpen("manual")}>
-          <PencilLine size={16} aria-hidden="true" /> A mano
+        <button className="h-more" onClick={() => setOpen("manual")}>
+          Escribir a mano
         </button>
-      </div>
+      </p>
       {open === "agent" && (
-        <div className="p-stack q-agent">
+        <>
           <p className="n-help">
             Dale este código a tu agente. Lo que envíe llega como borrador: no puede escribir sin
             que lo apruebes.
           </p>
-          <output className="q-code">NOM-4821</output>
-          <button className="n-button" onClick={() => im.read("agente")}>
-            Simular que ya envió
-          </button>
-        </div>
+          <div className="h-detail-actions q-spread">
+            <output className="q-code">NOM-4821</output>
+            <button className="n-button" onClick={() => im.read("agente")}>
+              Simular que ya envió
+            </button>
+          </div>
+        </>
       )}
       {open === "manual" && (
-        <div className="p-stack">
+        <>
           <ProductList s={s} />
           <AddProduct s={s} />
           {!!s.products.length && (
-            <button className="n-primary p-wide" onClick={onManual}>
-              Seguir
-            </button>
+            <div className="h-detail-actions">
+              <button className="n-primary" onClick={onManual}>
+                Seguir
+              </button>
+            </div>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -131,20 +136,23 @@ export function RowFields({ im, row, onFocus }: { im: Import; row: Row; onFocus?
       ) : (
         <MoneyInput
           id={`q-${row.id}`}
+          label={`Precio de ${row.name}`}
           value={row.price ? String(row.price) : ""}
           placeholder="Precio"
           onChange={(v) => im.set(row.id, { price: Number(v) })}
         />
       )}
       {row.doubt && (
-        <p className="q-why">
-          {row.doubt.why}
+        <div className="q-why">
+          <span className="n-state" data-tone="warn">
+            {row.doubt.why}
+          </span>
           {row.doubt.options?.map((v) => (
             <button key={v} className="n-button" onClick={() => im.set(row.id, { price: v })}>
               {money(v)}
             </button>
           ))}
-        </p>
+        </div>
       )}
     </div>
   );
@@ -161,21 +169,21 @@ export function Reading({ kind }: { kind: Kind }) {
   return (
     <div className="q-reading" role="status">
       <Source kind={kind} />
-      <p>Leyendo…</p>
+      <p className="n-help">Leyendo…</p>
     </div>
   );
 }
 
-export function Failed({ im, onManual }: { im: Import; onManual: () => void }) {
+export function Failed({ im, onLater }: { im: Import; onLater: () => void }) {
   return (
-    <div className="p-stack" role="alert">
-      <p>No pude leer lo que enviaste. No se creó nada.</p>
-      <div className="p-actions">
+    <div role="alert">
+      <p className="h-empty">No pude leer lo que enviaste. No se creó nada.</p>
+      <div className="h-detail-actions">
+        <button className="n-button" onClick={onLater}>
+          Reintentar después
+        </button>
         <button className="n-primary" onClick={im.restart}>
           Probar con otra cosa
-        </button>
-        <button className="n-button" onClick={onManual}>
-          Reintentar después
         </button>
       </div>
     </div>

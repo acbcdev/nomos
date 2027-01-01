@@ -4,7 +4,6 @@
 // Three variants, switchable with ?v= (←/→), scenes with ?s= (↑/↓).
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import "@fontsource-variable/manrope";
-import { accentStyle } from "../marco/accent";
 import type { Area } from "../marco/demo";
 import { getSystemTheme, palettes, subscribeSystemTheme } from "../marco/theme";
 import type { Frame } from "../marco/ui";
@@ -109,20 +108,13 @@ export function Prototype() {
 
   return (
     <>
-      {/* The guide has no shell, so the theme root wraps every variant. */}
-      <div
-        className={`v v-shell v-${palette.id} p-root`}
-        data-theme={theme}
-        style={accentStyle(palette.accent)}
-      >
-        <Stage
-          key={`${current}-${scene}-${mount}`}
-          current={current}
-          scene={scene}
-          frame={frame}
-          mount={mount}
-        />
-      </div>
+      <Stage
+        key={`${current}-${scene}-${mount}`}
+        current={current}
+        scene={scene}
+        frame={frame}
+        mount={mount}
+      />
       <nav className="proto-picker" aria-label="Prototype variants">
         {variants.map(({ name }, i) => (
           <button

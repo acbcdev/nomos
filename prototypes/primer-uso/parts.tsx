@@ -1,25 +1,53 @@
-import { useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Plus, X } from "lucide-react";
 import { money } from "../marco/demo";
 import { Charge, Receipt } from "../inicio/Cobro";
+import { Glyph } from "../inicio/TableViews";
 import { grouped, type Start } from "./data";
 
+// Only Inicio's vocabulary here: h-detail card, n-dialog-head, i-field, h-detail-actions.
 export const digits = (value: string) => value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 7);
+
+// The right column card, as Inicio draws an open account.
+export function Card({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="h-detail">
+      <header className="n-dialog-head">
+        <div>
+          <p className="n-eyebrow">{eyebrow}</p>
+          <h2>{title}</h2>
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
 
 export function MoneyInput({
   id,
   value,
   onChange,
   placeholder = "$ 0",
+  label,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  label?: string;
 }) {
   return (
     <input
       id={id}
+      aria-label={label}
       className="i-in n-amount"
       inputMode="numeric"
       autoComplete="off"
@@ -32,40 +60,32 @@ export function MoneyInput({
 
 export function ErrorText({ text }: { text: string }) {
   return (
-    <p className="n-help p-error" data-error role="alert">
+    <p className="n-help" data-error role="alert">
       {text}
     </p>
   );
 }
 
-// Name + price, one row, Enter adds and keeps typing.
-export function AddProduct({
-  s,
-  onAdded,
-}: {
-  s: Start;
-  onAdded?: (name: string, price: number) => void;
-}) {
+// Name + price, Enter adds and keeps typing.
+export function AddProduct({ s }: { s: Start }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [byAmount, setByAmount] = useState(false);
   const [error, setError] = useState("");
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const amount = byAmount ? 0 : Number(price);
-    const failed = s.addProduct(name, amount, byAmount);
+    const failed = s.addProduct(name, byAmount ? 0 : Number(price), byAmount);
     setError(failed ?? "");
     if (failed) return;
-    onAdded?.(name.trim(), amount);
     setName("");
     setPrice("");
     setByAmount(false);
-    (e.currentTarget as HTMLFormElement).querySelector("input")?.focus();
+    e.currentTarget.querySelector("input")?.focus();
   }
   return (
-    <form className="p-add" onSubmit={submit} noValidate>
-      <div className="p-add-row">
-        <label>
+    <form onSubmit={submit} noValidate>
+      <div className="i-grid2">
+        <label className="i-field">
           <span className="i-label">Producto</span>
           <input
             className="i-in"
@@ -75,7 +95,7 @@ export function AddProduct({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <label>
+        <label className="i-field">
           <span className="i-label">Precio</span>
           {byAmount ? (
             <input className="i-in" disabled value="Al vender" />
@@ -83,13 +103,15 @@ export function AddProduct({
             <MoneyInput id="p-price" value={price} onChange={setPrice} />
           )}
         </label>
-        <button className="n-button">Agregar</button>
       </div>
-      <label className="p-check">
+      <label className="q-check">
         <input type="checkbox" checked={byAmount} onChange={(e) => setByAmount(e.target.checked)} />
         Se vende por importe
       </label>
       {error && <ErrorText text={error} />}
+      <div className="h-detail-actions">
+        <button className="n-button">Agregar</button>
+      </div>
     </form>
   );
 }
@@ -97,89 +119,73 @@ export function AddProduct({
 export function ProductList({ s }: { s: Start }) {
   if (!s.products.length) return null;
   return (
-    <ul className="p-list" aria-label="Catálogo">
+    <ul className="n-lines q-catalog" aria-label="Catálogo">
       {s.products.map((p) => (
         <li key={p.name}>
-          <span>{p.name}</span>
-          <span className="n-amount">{p.byAmount ? "Por importe" : money(p.price)}</span>
-          <button
-            className="n-icon"
-            aria-label={`Quitar ${p.name}`}
-            onClick={() => s.removeProduct(p.name)}
-          >
-            <X size={16} strokeWidth={1.6} aria-hidden="true" />
-          </button>
+          {p.name}
+          <span>
+            <span className="n-amount">{p.byAmount ? "Por importe" : money(p.price)}</span>
+            <button
+              className="n-icon"
+              aria-label={`Quitar ${p.name}`}
+              onClick={() => s.removeProduct(p.name)}
+            >
+              <X size={16} strokeWidth={1.6} aria-hidden="true" />
+            </button>
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-export function TablesForm({ s, onDone }: { s: Start; onDone?: () => void }) {
+export function TablesForm({ s, onDone }: { s: Start; onDone: () => void }) {
   const [count, setCount] = useState(s.tables || 6);
   const [error, setError] = useState("");
   function save(n: number) {
     const failed = s.saveTables(n);
     setError(failed ?? "");
-    if (!failed) onDone?.();
+    if (!failed) onDone();
   }
   return (
-    <div className="p-stack">
-      <div className="p-count" role="group" aria-label="Cantidad de mesas">
-        <button
-          className="n-button"
-          aria-label="Una menos"
-          onClick={() => setCount((c) => Math.max(1, c - 1))}
-        >
-          −
-        </button>
-        <output className="n-amount">{count}</output>
-        <button
-          className="n-button"
-          aria-label="Una más"
-          onClick={() => setCount((c) => Math.min(40, c + 1))}
-        >
-          +
-        </button>
-      </div>
-      <ul className="p-tables" aria-hidden="true">
-        {Array.from({ length: count }, (_, i) => (
-          <li key={i}>{String(i + 1).padStart(2, "0")}</li>
-        ))}
-      </ul>
-      <div className="p-actions">
-        <button className="n-primary" onClick={() => save(count)}>
-          Crear {count} mesas
-        </button>
+    <>
+      <label className="i-field">
+        <span className="i-label">Cuántas mesas</span>
+        <input
+          className="i-in"
+          type="number"
+          min={1}
+          max={40}
+          value={count}
+          onChange={(e) => setCount(Math.min(40, Math.max(1, +e.target.value)))}
+        />
+      </label>
+      <p className="n-help">El lugar de cada una se acomoda después en Configuración.</p>
+      {error && <ErrorText text={error} />}
+      <div className="h-detail-actions">
         <button className="n-button" onClick={() => save(0)}>
           No atiendo en mesas
         </button>
+        <button className="n-primary" onClick={() => save(count)}>
+          Crear {count} mesas
+        </button>
       </div>
-      {error && <ErrorText text={error} />}
-    </div>
+    </>
   );
 }
 
-export function RegisterForm({
-  s,
-  onDone,
-  label = "Abrir caja",
-}: {
-  s: Start;
-  onDone?: () => void;
-  label?: string;
-}) {
+export function RegisterForm({ s, onDone }: { s: Start; onDone: () => void }) {
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
   function submit(e: FormEvent) {
     e.preventDefault();
     const failed = s.openRegister(Number(raw));
     setError(failed ?? "");
-    if (!failed) onDone?.();
+    if (!failed) onDone();
   }
   return (
-    <form className="p-stack" onSubmit={submit} noValidate>
-      <label>
+    <form onSubmit={submit} noValidate>
+      <label className="i-field">
         <span className="i-label">Efectivo con el que empieza</span>
         <MoneyInput id="p-opening" value={raw} onChange={setRaw} />
       </label>
@@ -196,25 +202,17 @@ export function RegisterForm({
           </button>
         ))}
       </div>
-      <button className="n-primary p-wide">{raw ? label : `${label} sin efectivo`}</button>
       {error && <ErrorText text={error} />}
+      <div className="h-detail-actions">
+        <button className="n-primary">{raw ? "Abrir caja" : "Abrir caja sin efectivo"}</button>
+      </div>
     </form>
   );
 }
 
 // Direct sale over the catalog just created. Charge and receipt are Inicio's.
-export function Ticket({
-  s,
-  title = "Nuevo ticket",
-  before,
-  startPaying = false,
-}: {
-  s: Start;
-  title?: string;
-  before?: () => boolean;
-  startPaying?: boolean;
-}) {
-  const [paying, setPaying] = useState(startPaying);
+export function Ticket({ s }: { s: Start }) {
+  const [paying, setPaying] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const lines = grouped(s.draft);
@@ -235,13 +233,7 @@ export function Ticket({
       />
     );
   return (
-    <div className="h-detail">
-      <header className="n-dialog-head">
-        <div>
-          <p className="n-eyebrow">Venta directa</p>
-          <h2>{title}</h2>
-        </div>
-      </header>
+    <Card eyebrow="Venta directa · se cobra al momento" title="Nuevo ticket">
       {lines.length ? (
         <ul className="n-lines">
           {lines.map(([name, price]) => (
@@ -252,7 +244,7 @@ export function Ticket({
           ))}
         </ul>
       ) : (
-        <p className="h-empty">Toca un producto para agregarlo.</p>
+        <p className="h-empty">Toca los productos para armar el ticket.</p>
       )}
       <div className="h-quick" role="group" aria-label="Agregar producto">
         {s.products.map((p) => (
@@ -267,7 +259,6 @@ export function Ticket({
       </div>
       {asking && (
         <form
-          className="p-amount"
           onSubmit={(e) => {
             e.preventDefault();
             if (!amount) return;
@@ -276,52 +267,45 @@ export function Ticket({
             setAmount("");
           }}
         >
-          <label htmlFor="p-by-amount" className="i-label">
-            Importe de {asking}
+          <label className="i-field q-gap">
+            <span className="i-label">Importe de {asking}</span>
+            <MoneyInput id="p-by-amount" value={amount} onChange={setAmount} />
           </label>
-          <MoneyInput id="p-by-amount" value={amount} onChange={setAmount} />
-          <button className="n-button">Agregar</button>
+          <div className="h-detail-actions">
+            <button className="n-button">Agregar</button>
+          </div>
         </form>
       )}
       <p className="n-total">
         Total <span className="n-amount">{money(total)}</span>
       </p>
       <div className="h-detail-actions">
-        {!!total && (
-          <button className="n-button" onClick={s.discard}>
-            Descartar
-          </button>
-        )}
-        <button
-          className="n-primary"
-          disabled={!total}
-          onClick={() => (!before || before()) && setPaying(true)}
-        >
+        <button className="n-primary" disabled={!total} onClick={() => setPaying(true)}>
           Cobrar {money(total)}
         </button>
       </div>
-    </div>
+    </Card>
   );
 }
 
 // What can wait until after the first sale.
 export function Later({ s }: { s: Start }) {
   const rows = [
-    ...(s.tables === null ? [["Mesas", "Para abrir cuentas por mesa."]] : []),
-    ["Equipo", "Invita a quien trabaja contigo."],
-    ["Cobros", "Activa Nequi, Bre-B o tarjeta."],
-    ["Módulos", "Inventario, Gastos y Notas están apagados."],
+    ["Equipo", "Invita a quien trabaja contigo"],
+    ["Cobros", "Activa Nequi, Bre-B o tarjeta"],
+    ["Módulos", "Inventario, Gastos y Notas están apagados"],
+    ...(s.tables === 0 ? [["Mesas", "Para abrir cuentas por mesa"]] : []),
   ];
   return (
-    <section className="n-section" aria-labelledby="p-later">
+    <section className="n-section" aria-labelledby="q-later">
       <header className="n-section-head">
-        <h2 id="p-later">Cuando quieras</h2>
+        <h2 id="q-later">Cuando quieras</h2>
         <p className="n-count">En Configuración</p>
       </header>
-      <ul className="p-later">
+      <ul className="h-sold q-later">
         {rows.map(([name, text]) => (
           <li key={name}>
-            <strong>{name}</strong>
+            <span className="h-when">{name}</span>
             <span>{text}</span>
           </li>
         ))}
@@ -330,42 +314,62 @@ export function Later({ s }: { s: Start }) {
   );
 }
 
-// Inicio once the first sale is done: what day-to-day looks like from here.
-export function Running({ s, onSell }: { s: Start; onSell: () => void }) {
-  const total = s.sales.reduce((sum, t) => sum + t.total, 0);
+// The floor with Inicio's own table drawing.
+export function Floor({ count }: { count: number }) {
   return (
-    <>
-      {!!s.tables && (
-        <section className="n-section">
-          <header className="n-section-head">
-            <h2>Mesas</h2>
-          </header>
-          <ul className="p-tables">
-            {Array.from({ length: s.tables }, (_, i) => (
-              <li key={i}>{String(i + 1).padStart(2, "0")}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="n-section">
-        <header className="n-section-head">
-          <h2>Ventas directas</h2>
-          <p className="n-count">
-            {s.sales.length} · <span className="n-amount">{money(total)}</span>
-          </p>
-          <button className="n-primary" onClick={onSell}>
-            Venta directa
-          </button>
-        </header>
-        <ul className="n-lines">
-          {s.sales.map((t) => (
-            <li key={t.code}>
-              {t.lines.map(([n]) => n).join(", ")} · {t.method}
-              <span className="n-amount">{money(t.total)}</span>
+    <div className="p-floor" style={{ gridTemplateColumns: "1fr" }}>
+      <section className="p-area" data-i="0" aria-label="Salón">
+        <p className="p-area-name">Salón</p>
+        <ul style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+          {Array.from({ length: count }, (_, i) => (
+            <li key={i}>
+              <div className="t-sil" data-state="free">
+                <span className="t-sil-art">
+                  <Glyph kind="cuadrada" />
+                  <b>{String(i + 1).padStart(2, "0")}</b>
+                </span>
+                <small className="t-free">Libre</small>
+              </div>
             </li>
           ))}
         </ul>
       </section>
-    </>
+    </div>
+  );
+}
+
+export function Sold({ s }: { s: Start }) {
+  const total = s.sales.reduce((sum, t) => sum + t.total, 0);
+  return (
+    <section className="n-section" aria-labelledby="q-sold">
+      <header className="n-section-head">
+        <h2 id="q-sold">Ventas directas</h2>
+        <p className="n-count">
+          {s.sales.length} tickets · <span className="n-amount">{money(total)}</span>
+        </p>
+      </header>
+      <ul className="h-sold">
+        {s.sales.map((t) => (
+          <li key={t.code}>
+            <span className="h-when">11:05</span>
+            <span>
+              {t.lines.map(([n]) => n).join(", ")}
+              <small>
+                {t.code} · {t.method}
+              </small>
+            </span>
+            <span className="n-amount">{money(t.total)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function SellButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+  return (
+    <button className="n-primary h-new" disabled={disabled} onClick={onClick}>
+      <Plus size={16} strokeWidth={1.8} aria-hidden="true" /> Venta directa
+    </button>
   );
 }
