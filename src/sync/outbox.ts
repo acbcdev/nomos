@@ -22,7 +22,15 @@ export type Operations = {
   "product.recipe": { product_id: string; recipe_id: string | null };
   "floor.save": {
     areas: Json[];
-    tables: { id: string; name: string; shape: string; area: string; col: number; row: number }[];
+    /** A table off the plan has no area and no cell. */
+    tables: {
+      id: string;
+      name: string;
+      shape: string;
+      area: string | null;
+      col: number | null;
+      row: number | null;
+    }[];
     removed?: string[];
   };
   "account.create": { name: string; mode: "counter" | "takeout"; table_id?: string | null };

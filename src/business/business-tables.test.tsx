@@ -27,8 +27,12 @@ function renderFloor({
   tables = [table("t-1", "Mesa 1", 1, 1)],
   initialAreas = [salon],
   isOnline = true,
+  rejection = null as string | null,
 } = {}) {
-  const rpc = vi.fn(async () => ({ data: null, error: null }));
+  const rpc = vi.fn(async () => ({
+    data: null,
+    error: rejection ? { message: rejection } : null,
+  }));
   const feedback: Feedback = {
     working: false,
     perform: async (task) => {
@@ -130,6 +134,16 @@ test("quita una mesa del plano sin borrar su historial", async () => {
 
   await waitFor(() => expect(saved().removed).toEqual(["t-1"]));
   expect(screen.queryByRole("button", { name: "Mesa 1, Cuadrada" })).not.toBeInTheDocument();
+});
+
+test("un cambio rechazado se explica junto al plano y el plano vuelve atrás", async () => {
+  const { click } = renderFloor({ rejection: "La mesa tiene cuentas abiertas" });
+
+  click("Mesa 1, Cuadrada");
+  click("Quitar mesa");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("La mesa tiene cuentas abiertas");
+  expect(screen.getByRole("button", { name: "Mesa 1, Cuadrada" })).toBeInTheDocument();
 });
 
 test("arrastrar un área mueve también sus mesas", async () => {
