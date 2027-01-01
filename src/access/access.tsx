@@ -24,10 +24,15 @@ type Entry = {
   authorizationId: string;
   expiresAt: string;
   snapshot: Record<string, unknown>;
-  people: { id: string; email: string; permissions: Record<string, boolean> }[];
+  members: {
+    id: string;
+    email: string;
+    name: string | null;
+    permissions: Record<string, boolean>;
+  }[];
 };
-/** Someone who already entered on this device. */
-type Known = {
+/** A member who already entered on this device. */
+type KnownMember = {
   id: string;
   email: string;
   name: string | null;
@@ -41,7 +46,7 @@ type Step =
   | { at: "code"; email: string }
   | { at: "welcome"; email: string; userId: string; entry: Entry }
   | { at: "noinvite"; email: string; userId: string; creating: boolean }
-  | { at: "door"; person: Known };
+  | { at: "door"; member: KnownMember };
 
 const MAX_PIN_MISSES = 5;
 const missesKey = (userId: string) => `nomos-pin-misses:${userId}`;
@@ -55,16 +60,16 @@ const parseEmail = (raw: string) => z.email().safeParse(raw.trim().toLowerCase()
 const firstName = (name: string | null) => (name ? `Hola, ${name.split(" ")[0]}` : "Hola");
 
 async function readKnown() {
-  const known: Known[] = [];
+  const known: KnownMember[] = [];
   for (const saved of await readLocalAuthorizations()) {
     if (saved.status === "revoked" || saved.status === "lost") continue;
     const business = (saved.snapshot.business as { name?: string } | undefined)?.name ?? "";
-    for (const person of saved.authorizedUsers)
-      if (await localPinExists(person.id))
+    for (const member of saved.authorizedUsers)
+      if (await localPinExists(member.id))
         known.push({
-          id: person.id,
-          email: person.email.toLowerCase(),
-          name: person.name ?? null,
+          id: member.id,
+          email: member.email.toLowerCase(),
+          name: member.name ?? null,
           businessId: saved.businessId,
           business,
           expiresAt: saved.expiresAt,
@@ -79,16 +84,16 @@ async function rememberEntry(entry: Entry, userId: string) {
     businessId: entry.businessId,
     deviceId: localDeviceId(),
     authorizationId: entry.authorizationId,
-    name: "Este celular",
+    name: "Este dispositivo",
     expiresAt,
     status: "authorized",
-    authorizedUsers: entry.people.map((person) => ({
-      ...person,
-      name: person.id === userId ? (entry.name ?? undefined) : undefined,
+    authorizedUsers: entry.members.map(({ name, ...member }) => ({
+      ...member,
+      name: name ?? undefined,
     })),
     snapshot: entry.snapshot,
   });
-  const permissions = entry.people.find((person) => person.id === userId)?.permissions ?? {};
+  const permissions = entry.members.find((member) => member.id === userId)?.permissions ?? {};
   localStorage.setItem(
     `nomos-sync-device:${userId}`,
     JSON.stringify({
@@ -110,7 +115,7 @@ export function Access({
   onEntered: () => void;
 }) {
   const [step, setStep] = useState<Step>({ at: "loading" });
-  const [known, setKnown] = useState<Known[]>([]);
+  const [known, setKnown] = useState<KnownMember[]>([]);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
@@ -122,10 +127,10 @@ export function Access({
   const [lockedUntil, setLockedUntil] = useState(0);
 
   useEffect(() => {
-    void readKnown().then((people) => {
-      setKnown(people);
+    void readKnown().then((members) => {
+      setKnown(members);
       // One person here goes straight to their PIN. With several, whoever comes says who they are.
-      setStep(people.length === 1 ? { at: "door", person: people[0] } : { at: "contact" });
+      setStep(members.length === 1 ? { at: "door", member: members[0] } : { at: "contact" });
     });
   }, []);
 
@@ -178,7 +183,7 @@ export function Access({
   async function enter(name = "") {
     const { data, error: failure } = await client.rpc("enter_business", {
       p_device_id: localDeviceId(),
-      p_device_name: "Este celular",
+      p_device_name: "Este dispositivo",
       p_name: name,
     });
     if (failure) throw new Error(failure.message);
@@ -206,25 +211,25 @@ export function Access({
     });
   }
 
-  function unlock(value: string, person: Known) {
-    const misses = readMisses(person.id);
+  function unlock(value: string, member: KnownMember) {
+    const misses = readMisses(member.id);
     // Too many guesses: prove the email again, or wait when that is not possible.
-    if (misses.count >= MAX_PIN_MISSES && online) return send(person.email);
+    if (misses.count >= MAX_PIN_MISSES && online) return send(member.email);
     if (misses.until > Date.now()) {
       setPin("");
       setLockedUntil(misses.until);
       return setError("Demasiados intentos. Espera un minuto.");
     }
     void run(async () => {
-      if (!(await verifyLocalPin(value, [person.id]))) {
+      if (!(await verifyLocalPin(value, [member.id]))) {
         setPin("");
         const count = misses.count + 1;
         const until = count >= MAX_PIN_MISSES && !online ? Date.now() + 60_000 : 0;
-        localStorage.setItem(missesKey(person.id), JSON.stringify({ count, until }));
+        localStorage.setItem(missesKey(member.id), JSON.stringify({ count, until }));
         if (count >= MAX_PIN_MISSES) {
           if (online) {
             setBusy(false);
-            send(person.email);
+            send(member.email);
             return;
           }
           setLockedUntil(until);
@@ -232,27 +237,27 @@ export function Access({
         }
         throw new Error("Ese PIN no coincide.");
       }
-      localStorage.removeItem(missesKey(person.id));
+      localStorage.removeItem(missesKey(member.id));
       if (!online) {
-        if (person.expiresAt <= Date.now())
+        if (member.expiresAt <= Date.now())
           throw new Error("Tu acceso sin conexión venció. Conéctate para entrar.");
-        setLocalActiveUser(person.businessId, person.id);
-        await switchSession(client, person.id);
+        setLocalActiveUser(member.businessId, member.id);
+        await switchSession(client, member.id);
         onEntered();
         return;
       }
       // The saved session ended: only a new code opens it again.
-      if (!(await switchSession(client, person.id))) {
+      if (!(await switchSession(client, member.id))) {
         setBusy(false);
-        send(person.email);
+        send(member.email);
         return;
       }
       const entry = await enter();
       if (!entry) {
-        go({ at: "noinvite", email: person.email, userId: person.id, creating: false });
+        go({ at: "noinvite", email: member.email, userId: member.id, creating: false });
         return;
       }
-      await rememberEntry(entry, person.id);
+      await rememberEntry(entry, member.id);
       onEntered();
     });
   }
@@ -261,8 +266,8 @@ export function Access({
     event.preventDefault();
     const parsed = parseEmail(email);
     if (!parsed) return setError("Escribe un correo completo.");
-    const person = known.find((item) => item.email === parsed);
-    if (person) go({ at: "door", person });
+    const member = known.find((item) => item.email === parsed);
+    if (member) go({ at: "door", member });
     else send(parsed);
   }
 
@@ -317,8 +322,8 @@ export function Access({
     title = "Escribe el código";
     shown = step.email;
   } else if (step.at === "door") {
-    title = firstName(step.person.name);
-    shown = step.person.email;
+    title = firstName(step.member.name);
+    shown = step.member.email;
   } else if (step.at === "welcome") {
     title = firstName(step.entry.name);
     shown = step.email;
@@ -432,7 +437,7 @@ export function Access({
               {...digits("access-pin", "Tu PIN", pin, setPin)}
               secret
               disabled={busy || lockedUntil > 0}
-              onDone={(value) => unlock(value, step.person)}
+              onDone={(value) => unlock(value, step.member)}
             />
             <ErrorText>{error}</ErrorText>
             {online && (
@@ -441,7 +446,7 @@ export function Access({
                 variant="link"
                 className="justify-self-start px-0"
                 disabled={busy}
-                onClick={() => send(step.person.email)}
+                onClick={() => send(step.member.email)}
               >
                 {busy ? "Enviando…" : "Olvidé mi PIN"}
               </Button>

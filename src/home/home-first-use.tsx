@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
+import type { Json } from "@/backend/database-types";
 import type { BackendClient } from "@/business/business-types";
 import {
   currencyScale,
@@ -225,7 +226,7 @@ export function HomeFirstUse({
                     setNoTables(true);
                     pick(products.length ? "caja" : "productos");
                   }}
-                  onCreate={(count) => save(() => createTables(client, business, count))}
+                  onCreate={(count) => save(() => createTables(client, business, deviceId, count))}
                 />
               )}
             </Card>
@@ -281,11 +282,26 @@ function saveProduct(
 }
 
 // A new business only has Pedidos, so creating tables also turns Mesas on.
-async function createTables(client: BackendClient, business: HomeBusiness, count: number) {
+async function createTables(
+  client: BackendClient,
+  business: HomeBusiness,
+  deviceId: string,
+  count: number,
+) {
   if (!business.enabled_modules.includes("mesas")) {
     const current = await client.from("test_businesses").select("*").eq("id", business.id).single();
     if (current.error) return current;
     const settings = current.data;
+    // With no charge yet nothing is pending, so this device confirms its copy and does not block the change.
+    const ids = { p_business_id: business.id, p_device_id: deviceId };
+    const copy = await client.rpc("get_business_device_snapshot", ids);
+    const confirmed = copy.data as { revision: number; snapshot: Json } | null;
+    if (confirmed?.snapshot)
+      await client.rpc("acknowledge_business_device_sync", {
+        ...ids,
+        p_revision: confirmed.revision,
+        p_snapshot: confirmed.snapshot,
+      });
     const enabled = await client.rpc("update_business_configuration", {
       p_business_id: business.id,
       p_name: settings.name,
@@ -309,7 +325,7 @@ async function createTables(client: BackendClient, business: HomeBusiness, count
   for (let index = 1; index <= count; index++) {
     const created = await client.rpc("create_business_table", {
       p_business_id: business.id,
-      p_name: String(index).padStart(2, "0"),
+      p_name: `Mesa ${String(index).padStart(2, "0")}`,
     });
     if (created.error) return created;
   }

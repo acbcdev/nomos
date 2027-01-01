@@ -108,6 +108,7 @@ test("entregar con saldo cobra solo el saldo", async () => {
       p_actor_id: "user-1",
     }),
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Listo" }));
   expect(screen.getByRole("status")).toHaveTextContent("E-018 entregado · saldo");
 });
 
@@ -203,4 +204,24 @@ test("el saldo puede cobrarse por Nequi aunque la caja esté cerrada", async () 
       expect.objectContaining({ p_method: "nequi" }),
     ),
   );
+});
+
+test("tras entregar y cobrar muestra el recibo y un reintento no duplica la operación", async () => {
+  const { client } = renderBoard();
+  client.rpc.mockResolvedValueOnce({ data: null, error: { message: "Sin respuesta" } });
+  const deliver = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Entregar y cobrar/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Exacto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar exacto" }));
+  };
+  fireEvent.click(screen.getByRole("button", { name: /Laura Ríos/ }));
+
+  await deliver();
+  await screen.findByRole("alert");
+  await deliver();
+
+  const receipt = await screen.findByRole("dialog", { name: "Recibo E-018" });
+  expect(text(receipt)).toContain("Saldo cobrado $ 95.000 · Efectivo");
+  const [first, second] = client.rpc.mock.calls.map(([, args]) => args.p_operation_id);
+  expect(second).toBe(first);
 });

@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import type { BackendClient, Product } from "@/business/business-types";
 import { Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
-import { cashOnly, type PaymentSettings } from "@/sales/payment-methods";
+import { cashOnly, methodLabel, type PaymentSettings } from "@/sales/payment-methods";
 import { OrderBuilder, type OrderDraft } from "./order-builder";
 import {
   away,
@@ -56,6 +63,17 @@ export function OrderBoard({
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState<{ order: ScheduledOrder; method: string } | null>(null);
+  // A retry of the same write reuses its operation ids, so the server records it once.
+  const attempts = useRef(new Map<string, { operation: string; cash: string }>());
+  function attempt(key: string) {
+    const ids = attempts.current.get(key) ?? {
+      operation: crypto.randomUUID(),
+      cash: crypto.randomUUID(),
+    };
+    attempts.current.set(key, ids);
+    return ids;
+  }
   const { date: today, time } = businessNow(now, business.time_zone);
   const pending = orders.filter(({ status }) => status === "pending");
   const delivered = orders.filter(({ status }) => status === "delivered");
@@ -88,10 +106,12 @@ export function OrderBoard({
   }
 
   async function create(draft: OrderDraft) {
+    const key = JSON.stringify(draft);
+    const ids = attempt(key);
     const saved = await run(
       () =>
         client.rpc("create_business_scheduled_order", {
-          p_operation_id: crypto.randomUUID(),
+          p_operation_id: ids.operation,
           p_business_id: business.id,
           p_device_id: deviceId,
           p_actor_id: actorId,
@@ -101,32 +121,38 @@ export function OrderBoard({
           p_due_time: draft.dueTime,
           p_items: draft.items,
           p_advance: draft.advanceMinor,
-          p_cash_operation_id: crypto.randomUUID(),
+          p_cash_operation_id: ids.cash,
           p_note: draft.note,
           p_method: draft.method,
         }),
       (data) => `${code((data as { number: number }).number)} guardado`,
     );
-    if (saved) setCreating(false);
+    if (!saved) return;
+    attempts.current.delete(key);
+    setCreating(false);
   }
 
   async function deliver(order: ScheduledOrder, method = "efectivo") {
     const balance = owed(order);
+    const ids = attempt(order.id);
     const saved = await run(
       () =>
         client.rpc("deliver_business_scheduled_order", {
-          p_operation_id: crypto.randomUUID(),
+          p_operation_id: ids.operation,
           p_business_id: business.id,
           p_order_id: order.id,
           p_device_id: deviceId,
           p_actor_id: actorId,
-          p_cash_operation_id: crypto.randomUUID(),
+          p_cash_operation_id: ids.cash,
           p_method: method,
         }),
       () =>
         `${code(order.number)} entregado${balance ? ` · saldo ${money(balance, business)} cobrado` : ""}`,
     );
-    if (saved) setOpen(null);
+    if (!saved) return;
+    attempts.current.delete(order.id);
+    setOpen(null);
+    if (balance) setReceipt({ order, method });
   }
 
   const feedback = (
@@ -154,7 +180,7 @@ export function OrderBoard({
             today={today}
             time={time}
             canTakeAdvance={collects}
-            methods={payment.methods.filter(() => canCollect)}
+            methods={canCollect ? payment.methods : []}
             cashOpen={cashOpen}
             blocked={blocked}
             onSave={(draft) => void create(draft)}
@@ -172,7 +198,7 @@ export function OrderBoard({
           <Section
             id="orders-pending"
             title="Por entregar"
-            count={`${pending.length} ${pending.length === 1 ? "programado" : "programados"}`}
+            count={`${pending.length} ${pending.length === 1 ? "encargo" : "encargos"}`}
             action={
               <Button type="button" onClick={() => setCreating(true)}>
                 <Plus aria-hidden="true" /> Nuevo encargo
@@ -247,8 +273,13 @@ export function OrderBoard({
                       {order.customer_name}
                       <small className={`block ${muted}`}>{code(order.number)}</small>
                     </span>
-                    <span className="tabular-nums">
+                    <span className="text-right tabular-nums">
                       {money(BigInt(order.total_minor_units), business)}
+                      <small className={`block ${muted}`}>
+                        {order.balance_method
+                          ? `Saldo ${money(owed(order), business)} · ${methodLabel(order.balance_method)}`
+                          : "Sin saldo por cobrar"}
+                      </small>
                     </span>
                   </li>
                 ))}
@@ -259,6 +290,7 @@ export function OrderBoard({
         <Summary orders={pending} business={business} today={today} />
       </div>
       {feedback}
+      {receipt && <Receipt {...receipt} business={business} onClose={() => setReceipt(null)} />}
       {paying && (
         <CashKeypadDialog
           open
@@ -282,6 +314,54 @@ export function OrderBoard({
         />
       )}
     </>
+  );
+}
+
+/** What was charged when the order was handed over. */
+function Receipt({
+  order,
+  method,
+  business,
+  onClose,
+}: {
+  order: ScheduledOrder;
+  method: string;
+  business: OrderBusiness;
+  onClose: () => void;
+}) {
+  const amount = (label: string, value: bigint) => (
+    <p className="flex justify-between gap-3">
+      <span>{label}</span> <span className="tabular-nums">{money(value, business)}</span>
+    </p>
+  );
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader className="text-left">
+          <DialogTitle className="font-serif text-[1.375rem] font-normal">
+            Recibo {code(order.number)}
+          </DialogTitle>
+          <DialogDescription>{order.customer_name}</DialogDescription>
+        </DialogHeader>
+        <ul>
+          {order.items.map((item) => (
+            <li key={item.product_id}>
+              {item.quantity} × {item.name}
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-1 border-t border-border pt-3">
+          {amount("Total", BigInt(order.total_minor_units))}
+          {amount("Anticipo", BigInt(order.advance_minor_units))}
+          <p className="font-semibold">
+            Saldo cobrado {money(owed(order), business)} · {methodLabel(method)}
+          </p>
+        </div>
+        <Button type="button" onClick={onClose}>
+          Listo
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 

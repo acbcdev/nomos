@@ -20,6 +20,8 @@ export type ScheduledOrder = {
   advance_minor_units: string;
   status: "pending" | "delivered";
   delivered_at: string | null;
+  /** How the balance was charged; null when nothing was left to charge. */
+  balance_method?: string | null;
 };
 export type OrderBusiness = { id: string; locale: string; currency: string; time_zone: string };
 

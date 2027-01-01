@@ -14,6 +14,7 @@ const empty: HomeData = {
   business: null,
   firstUse: null,
   orders: null,
+  directSales: null,
   payment: { methods: [], nequi: "", breb: "" },
   permissions: null,
   links: [],

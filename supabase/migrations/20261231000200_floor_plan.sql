@@ -54,3 +54,19 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'resources',jsonb_build_object('scope','business','accounts','all-open','tables','all')
   ) from public.test_businesses b where b.id=p_business_id;
 $$;
+
+-- An account opened offline on a table removed meanwhile brings the table back instead of hiding it.
+create function public.restore_occupied_business_table()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status='occupied' and new.removed_at is not null then
+    new.removed_at:=null;
+    if exists(select 1 from public.business_tables t where t.business_id=new.business_id and t.name=new.name and t.removed_at is null and t.id<>new.id) then
+      new.name:=left(new.name,69)||' (anterior)';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger restore_occupied_business_table before update of status on public.business_tables
+for each row execute function public.restore_occupied_business_table();

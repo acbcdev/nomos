@@ -4,8 +4,11 @@ import { BusinessFrame } from "@/business/business-frame";
 import type { Product } from "@/business/business-types";
 import { ModuleAccessNotice, type ModuleAccessCause } from "@/business/module-access";
 import { Lede, PageHead } from "@/business/page";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
-import { homeDeviceId } from "@/home/read-home";
+import {
+  getLocalActiveUser,
+  localDeviceId,
+  readLocalAuthorizations,
+} from "@/devices/local-authorization";
 import { useOnline } from "@/lib/use-online";
 import { cashOnly, readPaymentSettings, type PaymentSettings } from "@/sales/payment-methods";
 import { OrderBoard } from "./order-board";
@@ -110,7 +113,7 @@ async function load(deviceId: string): Promise<Loaded> {
 
 export function ScheduledOrders() {
   const online = useOnline();
-  const [deviceId] = useState(homeDeviceId);
+  const [deviceId] = useState(localDeviceId);
   const [revision, setRevision] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");

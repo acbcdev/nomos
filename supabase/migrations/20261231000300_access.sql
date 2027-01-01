@@ -59,10 +59,10 @@ grant execute on function public.cancel_business_invitation(uuid,uuid) to authen
 create function public.enter_business(p_device_id text,p_device_name text,p_name text default '')
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); my_email text; target uuid; invite public.business_invitations;
-  previous public.business_devices; device public.business_devices; people uuid[]; hours integer;
+  previous public.business_devices; device public.business_devices; member_ids uuid[]; hours integer;
 begin
   if me is null then raise exception 'Sesión requerida' using errcode='42501'; end if;
-  if char_length(p_device_id) not between 8 and 120 then raise exception 'Celular inválido'; end if;
+  if char_length(p_device_id) not between 8 and 120 then raise exception 'Dispositivo inválido'; end if;
   select lower(email) into my_email from auth.users where id=me and email_confirmed_at is not null;
   select business_id into target from public.business_members where user_id=me limit 1;
 
@@ -94,15 +94,25 @@ begin
   select * into previous from public.business_devices
     where business_id=target and device_id=p_device_id order by prepared_at desc limit 1;
   if previous.status in ('revoked','lost') then
-    raise exception 'Este celular fue revocado. Pide que lo autoricen de nuevo.' using errcode='42501';
+    raise exception 'Este dispositivo fue revocado. Pide que lo autoricen de nuevo.' using errcode='42501';
   end if;
-  people:=array(select distinct person from unnest(coalesce(previous.authorized_user_ids,'{}'::uuid[])||me) person
-    where exists(select 1 from public.business_members m where m.business_id=target and m.user_id=person));
+  member_ids:=array(select distinct member_id from unnest(coalesce(previous.authorized_user_ids,'{}'::uuid[])||me) member_id
+    where exists(select 1 from public.business_members m where m.business_id=target and m.user_id=member_id));
   select offline_hard_limit_hours into hours from public.test_businesses where id=target;
-  insert into public.business_devices(business_id,device_id,name,status,authorized_user_ids,authorization_snapshot,turn_ends_at,expires_at,prepared_by)
-  values(target,p_device_id,trim(p_device_name),'authorized',people,public.build_business_device_snapshot(target,people),
-    now()+make_interval(hours=>hours),now()+make_interval(hours=>hours),me)
-  returning * into device;
+  -- One live authorization per device, so revoking it stops the device.
+  if previous.status='authorized' then
+    update public.business_devices set authorized_user_ids=member_ids,
+      authorization_snapshot=public.build_business_device_snapshot(target,member_ids),
+      turn_ends_at=now()+make_interval(hours=>hours),expires_at=now()+make_interval(hours=>hours),prepared_at=now(),prepared_by=me
+      where id=previous.id returning * into device;
+  else
+    insert into public.business_devices(business_id,device_id,name,status,authorized_user_ids,authorization_snapshot,turn_ends_at,expires_at,prepared_by)
+    values(target,p_device_id,trim(p_device_name),'authorized',member_ids,public.build_business_device_snapshot(target,member_ids),
+      now()+make_interval(hours=>hours),now()+make_interval(hours=>hours),me)
+    returning * into device;
+  end if;
+  update public.business_devices set status='revoked',revoked_at=now(),acknowledged_at=now()
+    where business_id=target and device_id=p_device_id and status='authorized' and id<>device.id;
 
   return jsonb_build_object(
     'businessId',target,
@@ -111,8 +121,8 @@ begin
     'authorizationId',device.id,
     'expiresAt',device.expires_at,
     'snapshot',device.authorization_snapshot,
-    'people',(select jsonb_agg(jsonb_build_object('id',m.user_id,'email',u.email,'permissions',m.permissions))
-      from public.business_members m join auth.users u on u.id=m.user_id where m.business_id=target and m.user_id=any(people))
+    'members',(select jsonb_agg(jsonb_build_object('id',m.user_id,'email',u.email,'name',m.name,'permissions',m.permissions))
+      from public.business_members m join auth.users u on u.id=m.user_id where m.business_id=target and m.user_id=any(member_ids))
   );
 end;
 $$;

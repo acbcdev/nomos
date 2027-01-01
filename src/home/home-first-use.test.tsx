@@ -139,6 +139,7 @@ test("crear mesas activa el módulo y crea cada una", async () => {
 
   await waitFor(() => expect(onRefresh).toHaveBeenCalled());
   expect(client.rpc.mock.calls).toEqual([
+    ["get_business_device_snapshot", expect.objectContaining({ p_business_id: "biz-1" })],
     [
       "update_business_configuration",
       expect.objectContaining({
@@ -149,8 +150,8 @@ test("crear mesas activa el módulo y crea cada una", async () => {
         p_takeout_service_tracking: true,
       }),
     ],
-    ["create_business_table", { p_business_id: "biz-1", p_name: "01" }],
-    ["create_business_table", { p_business_id: "biz-1", p_name: "02" }],
+    ["create_business_table", { p_business_id: "biz-1", p_name: "Mesa 01" }],
+    ["create_business_table", { p_business_id: "biz-1", p_name: "Mesa 02" }],
   ]);
 });
 

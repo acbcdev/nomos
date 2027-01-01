@@ -71,6 +71,7 @@ begin
   if p_advance !~ '^(0|[1-9][0-9]*)$' or char_length(p_advance)>30 or p_advance::numeric>total then raise exception 'El anticipo no puede superar el total'; end if;
   perform public.assert_business_payment_method(p_business_id,p_method);
   select coalesce(max(number),0)+1 into next_number from public.business_scheduled_orders where business_id=p_business_id;
+  if p_advance::numeric>0 and not public.device_actor_has_permission(p_business_id,p_device_id,p_actor_id,'cash.collect') then raise exception 'Permiso para cobrar requerido' using errcode='42501'; end if;
   if p_advance::numeric>0 and p_method='efectivo' then
     select id into register_id from public.business_cash_registers where business_id=p_business_id and status='open';
     if register_id is null then raise exception 'Abre la caja para recibir el anticipo'; end if;
@@ -100,6 +101,7 @@ begin
   end if;
   balance:=target.total_minor_units::numeric-target.advance_minor_units::numeric;
   perform public.assert_business_payment_method(p_business_id,p_method);
+  if balance>0 and not public.device_actor_has_permission(p_business_id,p_device_id,p_actor_id,'cash.collect') then raise exception 'Permiso para cobrar requerido' using errcode='42501'; end if;
   if balance>0 and p_method='efectivo' then
     select id into register_id from public.business_cash_registers where business_id=p_business_id and status='open';
     if register_id is null then raise exception 'Abre la caja para cobrar el saldo'; end if;

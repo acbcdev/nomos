@@ -47,6 +47,7 @@ import {
 import { attempt, now } from "@/lib/utils";
 import {
   cashOnly,
+  chargeAccount,
   methodLabel,
   readPaymentSettings,
   type PaymentSettings,
@@ -1653,16 +1654,12 @@ export function useSales() {
         p_account_id: accountId,
         p_recorded_at: recordedAt,
       };
-      const { data: paymentData, error: payError } = via
-        ? await client.rpc("pay_business_account_by_method", {
-            ...charge,
-            p_method: via.method,
-            p_reference: via.reference,
-          })
-        : await client.rpc("pay_business_account", {
-            ...charge,
-            p_received: receivedMinor.toString(),
-          });
+      const { data: paymentData, error: payError } = await chargeAccount(
+        client,
+        charge,
+        receivedMinor.toString(),
+        via,
+      );
       if (payError) setError(payError.message);
       else {
         const { data: receiptData, error: receiptError } = await client.rpc(

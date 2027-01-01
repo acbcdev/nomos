@@ -2091,6 +2091,16 @@ export type Database = {
         };
         Returns: undefined;
       };
+      list_business_direct_sales: {
+        Args: { p_business_id: string };
+        Returns: {
+          id: string;
+          paid_at: string;
+          summary: string;
+          method: string;
+          total_minor_units: string;
+        }[];
+      };
       list_business_tables: {
         Args: { p_business_id: string };
         Returns: Database["public"]["Tables"]["business_tables"]["Row"][];

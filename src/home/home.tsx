@@ -14,6 +14,7 @@ import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./ho
 import { HomeDirectSale } from "./home-direct-sale";
 import { HomeFirstUse } from "./home-first-use";
 import { HomeUpcomingOrders } from "./home-upcoming-orders";
+import { HomeDirectSales } from "./home-direct-sales";
 import { ReviewHoldBanner, ReviewSheet } from "./home-reviews";
 import { reviewKindLabel, type HomeReviewCase } from "./home-review-cases";
 import { useOnline } from "@/lib/use-online";
@@ -468,6 +469,11 @@ function Workspace({
           </aside>
         )}
         <div className="min-w-0">
+          {data.directSales?.length ? (
+            <div className="mb-12">
+              <HomeDirectSales tickets={data.directSales} business={business} />
+            </div>
+          ) : null}
           <GestionPanel data={data} business={business} />
         </div>
       </div>

@@ -136,3 +136,23 @@ begin
   return register;
 end;
 $$;
+
+-- Tickets of direct sales charged in the open cash shift, newest first.
+create function public.list_business_direct_sales(p_business_id uuid)
+returns table(id uuid,paid_at timestamptz,summary text,method text,total_minor_units text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists(select 1 from public.business_members m where m.business_id=p_business_id and m.user_id=auth.uid()) then raise exception 'Membresía requerida' using errcode='42501'; end if;
+  return query select a.id,p.created_at,
+    (select string_agg(case when i.quantity>1 then i.quantity||' × ' else '' end||i.product_name,', ' order by i.created_at) from public.business_account_items i where i.account_id=a.id),
+    p.method,p.total_minor_units
+  from public.business_accounts a
+  join public.business_account_payments p on p.account_id=a.id
+  join public.business_cash_registers r on r.id=p.register_id and r.status='open'
+  -- A direct sale is the account opened with this name by "Venta directa".
+  where a.business_id=p_business_id and a.name='Venta directa'
+  order by p.created_at desc;
+end;
+$$;
+revoke all on function public.list_business_direct_sales(uuid) from public,anon;
+grant execute on function public.list_business_direct_sales(uuid) to authenticated;

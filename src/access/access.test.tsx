@@ -12,7 +12,14 @@ const entry = {
   authorizationId: "auth-1",
   expiresAt: "2999-01-01T00:00:00Z",
   snapshot: { business: { name: "Café Laurel" } },
-  people: [{ id: "u1", email: "sofia@correo.co", permissions: { "orders.write": true } }],
+  members: [
+    {
+      id: "u1",
+      email: "sofia@correo.co",
+      name: "Sofía León",
+      permissions: { "orders.write": true },
+    },
+  ],
 };
 
 function fakeClient(result: unknown = entry) {

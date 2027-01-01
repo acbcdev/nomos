@@ -7,6 +7,7 @@ import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-aut
 import { expenseStorage } from "@/expenses/storage";
 import { inventoryStorage } from "@/inventory/storage";
 import type { ScheduledOrder } from "@/scheduled-orders/order-model";
+import type { DirectTicket } from "./home-direct-sales";
 import type { PendingCashMovement } from "@/sales/cash-breakdown";
 import type {
   AccountPaymentConflict,
@@ -17,7 +18,7 @@ import type {
   UnverifiedOperationReview,
 } from "@/sales/sales-model";
 import { salesStorage } from "@/sales/storage";
-import { cashOnly, readPaymentSettings } from "@/sales/payment-methods";
+import { cashOnly, chargeAccount, readPaymentSettings } from "@/sales/payment-methods";
 import {
   buildHomeReviewCases,
   resolveHomeReviewCase,
@@ -145,6 +146,8 @@ export async function readHome(deviceId: string, online: boolean, client = backe
   const paid =
     connected && canStart ? await rows(connected.rpc("list_business_paid_accounts", args)) : null;
   const firstUse = paid?.length === 0;
+  const directSales =
+    connected && sales ? await rows(connected.rpc("list_business_direct_sales", args)) : null;
   const orders =
     connected && has("encargos")
       ? await rows(connected.rpc("list_business_scheduled_orders", args))
@@ -470,21 +473,18 @@ export async function readHome(deviceId: string, online: boolean, client = backe
               p_account_id: opened.id,
               p_recorded_at: new Date().toISOString(),
             };
-            const { error: payError } = method
-              ? await connected.rpc("pay_business_account_by_method", {
-                  ...charge,
-                  p_method: method,
-                  p_reference: reference ?? "",
-                })
-              : await connected.rpc("pay_business_account", {
-                  ...charge,
-                  p_received: receivedMinor,
-                });
+            const { error: payError } = await chargeAccount(
+              connected,
+              charge,
+              receivedMinor,
+              method && { method, reference: reference ?? "" },
+            );
             return payError
               ? { ok: false, message: payError.message }
               : { ok: true, message: "Venta directa cobrada." };
           }
         : null,
+    directSales: (directSales as DirectTicket[] | null) ?? null,
     orders: (orders as unknown as ScheduledOrder[] | null | undefined) ?? null,
     payment:
       connected && business && (accountsAllowed || firstUse)

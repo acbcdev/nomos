@@ -22,6 +22,31 @@ export function howToCheck(method: OtherMethod, settings: PaymentSettings) {
   return "Comprueba el comprobante del datáfono.";
 }
 
+type Charge = {
+  p_operation_id: string;
+  p_business_id: string;
+  p_device_id: string;
+  p_actor_id: string;
+  p_account_id: string;
+  p_recorded_at: string;
+};
+
+/** Charges the whole account: with the cash received, or by another method for the exact total. */
+export function chargeAccount(
+  client: BackendClient,
+  charge: Charge,
+  receivedMinor: string,
+  via?: PaymentVia,
+) {
+  return via
+    ? client.rpc("pay_business_account_by_method", {
+        ...charge,
+        p_method: via.method,
+        p_reference: via.reference,
+      })
+    : client.rpc("pay_business_account", { ...charge, p_received: receivedMinor });
+}
+
 /** Cash only when the settings cannot be read, so charging never depends on them. */
 export async function readPaymentSettings(
   client: BackendClient,
