@@ -376,12 +376,13 @@ Aprobado. Referencia viva: `prototypes/acceso/`. **Directo**: una sola pantalla 
 
 Comportamiento del prototipo aprobado:
 
-- Todas las personas crean un PIN en el primer ingreso.
-- Si solo una persona ha entrado aquí, se abre directo en su PIN, con «Cambiar» para salir de ahí.
+- El PIN se crea solo cuando alguien más ya entró en ese dispositivo, o al recuperar uno olvidado (2027-01-01; antes lo creaban todas las personas en el primer ingreso).
+- Si solo una persona ha entrado aquí, se abre directo en su PIN, con «Cambiar» para salir de ahí; si no tiene PIN, su correo ya viene escrito.
 - El nombre viene en la invitación: quien administra lo escribe al invitar. El prototipo de Equipo ya pide el nombre.
 - Si alguien tiene invitación se dice solo después de comprobar su código.
 - «Olvidé mi PIN» envía un código a la persona y pide un PIN nuevo; necesita conexión.
-- Sin invitación, la acción principal es usar otro correo; crear un negocio queda como segunda opción.
+- Sin invitación se abre directo «Crea tu negocio», que dice para qué correo no hubo invitación y permite cambiarlo (2027-01-01; antes había una pantalla intermedia).
+- Sin nadie en el dispositivo, cualquier pantalla muestra el ingreso en su lugar y al entrar abre la que se pidió (2027-01-01).
 - Con el acceso vencido y sin conexión nadie entra; al volver la conexión, entrar con PIN lo renueva.
 
 Antes de llevarlo a producción: ingreso con código por correo e invitaciones en el servidor. Spec inicial: `.scratch/acceso/spec.md`.

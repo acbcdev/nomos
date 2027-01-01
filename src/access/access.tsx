@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -15,7 +15,7 @@ import {
   verifyLocalPin,
 } from "@/devices/local-authorization";
 
-// The front door: enter with an email and a code the first time, then with a PIN on this device.
+// The front door: enter with an email and a code. Only a device shared by several members asks for a PIN.
 
 type Entry = BusinessCopy;
 /** A member who already entered on this device. */
@@ -24,14 +24,15 @@ type KnownMember = {
   email: string;
   name: string | null;
   businessId: string;
-  business: string;
+  hasPin: boolean;
 };
 type Step =
   | { at: "loading" }
   | { at: "contact" }
-  | { at: "code"; email: string }
-  | { at: "welcome"; email: string; userId: string; entry: Entry }
-  | { at: "noinvite"; email: string; userId: string; creating: boolean }
+  /** `keepPin`: the PIN was right and only the session had ended. */
+  | { at: "code"; email: string; keepPin: boolean }
+  | { at: "pin"; email: string; userId: string; entry: Entry }
+  | { at: "create"; email: string; userId: string; needsPin: boolean }
   | { at: "door"; member: KnownMember };
 
 const MAX_PIN_MISSES = 5;
@@ -47,20 +48,21 @@ const firstName = (name: string | null) => (name ? `Hola, ${name.split(" ")[0]}`
 
 async function readKnown() {
   const known: KnownMember[] = [];
-  for (const saved of await readLocalAuthorizations()) {
-    const business = (saved.snapshot.business as { name?: string } | undefined)?.name ?? "";
+  for (const saved of await readLocalAuthorizations())
     for (const member of saved.authorizedUsers)
-      if (await localPinExists(member.id))
-        known.push({
-          id: member.id,
-          email: member.email.toLowerCase(),
-          name: member.name ?? null,
-          businessId: saved.businessId,
-          business,
-        });
-  }
+      known.push({
+        id: member.id,
+        email: member.email.toLowerCase(),
+        name: member.name ?? null,
+        businessId: saved.businessId,
+        hasPin: await localPinExists(member.id),
+      });
   return known;
 }
+
+/** Alone on a device there is nobody to switch with, so there is no PIN to create. */
+const needsPin = (known: KnownMember[], userId: string) =>
+  known.some((member) => member.id !== userId || member.hasPin);
 
 const memberOf = (entry: Entry, userId: string) =>
   entry.members.find((member) => member.user_id === userId);
@@ -114,8 +116,10 @@ export function Access({
   useEffect(() => {
     void readKnown().then((members) => {
       setKnown(members);
-      // One person here goes straight to their PIN. With several, whoever comes says who they are.
-      setStep(members.length === 1 ? { at: "door", member: members[0] } : { at: "contact" });
+      // One person here is recognized. With several, whoever comes says who they are.
+      const only = members.length === 1 ? members[0] : undefined;
+      if (only) setEmail(only.email);
+      setStep(only?.hasPin ? { at: "door", member: only } : { at: "contact" });
     });
   }, []);
 
@@ -152,7 +156,7 @@ export function Access({
     setBusy(false);
   }
 
-  function send(to: string) {
+  function send(to: string, keepPin = false) {
     if (!online) return setError("Sin conexión no podemos enviarte el código.");
     void run(async () => {
       const { error: failure } = await client.auth.signInWithOtp({
@@ -161,7 +165,7 @@ export function Access({
       });
       if (failure) throw new Error(failure.message);
       setWait(30);
-      go({ at: "code", email: to });
+      go({ at: "code", email: to, keepPin });
     });
   }
 
@@ -171,7 +175,7 @@ export function Access({
     return data ? readBusiness(client, data) : null;
   }
 
-  function check(token: string, to: string) {
+  function check(token: string, to: string, keepPin: boolean) {
     if (!online) return setError("Sin conexión no podemos comprobar el código.");
     void run(async () => {
       const { data, error: failure } = await client.auth.verifyOtp({
@@ -179,16 +183,19 @@ export function Access({
         token,
         type: "email",
       });
-      if (failure || !data.user) throw new Error("Ese código no coincide.");
+      if (failure || !data.user) {
+        setCode("");
+        throw new Error("Ese código no coincide.");
+      }
       const userId = data.user.id;
       await switchSession(client, userId);
       localStorage.removeItem(missesKey(userId));
       const entry = await enter();
-      go(
-        entry
-          ? { at: "welcome", email: to, userId, entry }
-          : { at: "noinvite", email: to, userId, creating: false },
-      );
+      const pinNeeded = !keepPin && needsPin(known, userId);
+      if (!entry) return go({ at: "create", email: to, userId, needsPin: pinNeeded });
+      if (pinNeeded) return go({ at: "pin", email: to, userId, entry });
+      await rememberEntry(entry, userId);
+      onEntered();
     });
   }
 
@@ -228,12 +235,12 @@ export function Access({
       // The saved session ended: only a new code opens it again.
       if (!(await switchSession(client, member.id))) {
         setBusy(false);
-        send(member.email);
+        send(member.email, true);
         return;
       }
       const entry = await enter();
       if (!entry) {
-        go({ at: "noinvite", email: member.email, userId: member.id, creating: false });
+        go({ at: "create", email: member.email, userId: member.id, needsPin: false });
         return;
       }
       await rememberEntry(entry, member.id);
@@ -246,25 +253,24 @@ export function Access({
     const parsed = parseEmail(email);
     if (!parsed) return setError("Escribe un correo completo.");
     const member = known.find((item) => item.email === parsed);
-    if (member) go({ at: "door", member });
+    if (member?.hasPin) go({ at: "door", member });
     else send(parsed);
   }
 
-  function finish(event: FormEvent, userId: string, entry: Entry) {
-    event.preventDefault();
-    if (pin.length !== 6) return setError(badPinLength);
+  function finish(value: string, userId: string, entry: Entry) {
     void run(async () => {
-      await saveLocalPin(userId, pin);
+      setPin("");
+      await saveLocalPin(userId, value);
       await rememberEntry(entry, userId);
       onEntered();
     });
   }
 
-  function create(event: FormEvent, userId: string) {
+  function create(event: FormEvent, userId: string, withPin: boolean) {
     event.preventDefault();
     if (!businessName.trim()) return setError("Falta el nombre del negocio.");
     if (!ownName.trim()) return setError("Falta tu nombre.");
-    if (pin.length !== 6) return setError(badPinLength);
+    if (withPin && pin.length !== 6) return setError(badPinLength);
     void run(async () => {
       const { data, error: failure } = await client.rpc("create_business", {
         p_name: businessName.trim(),
@@ -272,7 +278,7 @@ export function Access({
       });
       if (failure) throw new Error(failure.message);
       const entry = await readBusiness(client, data);
-      await saveLocalPin(userId, pin);
+      if (withPin) await saveLocalPin(userId, pin);
       await rememberEntry(entry, userId);
       onEntered();
     });
@@ -303,11 +309,11 @@ export function Access({
   } else if (step.at === "door") {
     title = firstName(step.member.name);
     shown = step.member.email;
-  } else if (step.at === "welcome") {
+  } else if (step.at === "pin") {
     title = firstName(memberOf(step.entry, step.userId)?.name ?? null);
     shown = step.email;
-  } else if (step.at === "noinvite") {
-    title = step.creating ? "Crea tu negocio" : "No encontramos tu invitación";
+  } else if (step.at === "create") {
+    title = "Crea tu negocio";
     shown = step.email;
   }
 
@@ -319,24 +325,23 @@ export function Access({
           <h1 className="font-serif text-[2rem] leading-[1.1] font-normal tracking-[-0.02em] text-balance">
             {title}
           </h1>
-          {step.at === "welcome" && (
+          {step.at === "pin" && (
             <p className="mt-2 text-muted-foreground">{step.entry.business.name}</p>
           )}
           {shown && (
             <p className="mt-3 text-[0.875rem] wrap-anywhere text-muted-foreground">
               {step.at === "code" && "Lo enviamos a "}
+              {step.at === "create" && "No encontramos una invitación para "}
               <b className="font-semibold text-foreground">{shown}</b>{" "}
-              {!(step.at === "noinvite" && !step.creating) && (
-                <button
-                  type="button"
-                  className="underline underline-offset-2"
-                  aria-label="Cambiar correo"
-                  // A typo is fixed; another person starts clean.
-                  onClick={() => changeContact(step.at === "door" ? "" : shown)}
-                >
-                  Cambiar
-                </button>
-              )}
+              <button
+                type="button"
+                className="underline underline-offset-2"
+                aria-label="Cambiar correo"
+                // A typo is fixed; another person starts clean.
+                onClick={() => changeContact(step.at === "door" ? "" : shown)}
+              >
+                Cambiar
+              </button>
             </p>
           )}
         </header>
@@ -353,6 +358,7 @@ export function Access({
               label="Correo"
               inputMode="email"
               autoComplete="username"
+              autoFocus
               value={email}
               onChange={(next) => {
                 setError("");
@@ -373,7 +379,7 @@ export function Access({
               hideLabel
               autoComplete="one-time-code"
               disabled={busy}
-              onDone={(token) => check(token, step.email)}
+              onDone={(token) => check(token, step.email, step.keepPin)}
             />
             <ErrorText>{error}</ErrorText>
             {busy ? (
@@ -388,7 +394,7 @@ export function Access({
                 variant="link"
                 className="justify-self-start px-0"
                 disabled={!online}
-                onClick={() => send(step.email)}
+                onClick={() => send(step.email, step.keepPin)}
               >
                 Pedir otro
               </Button>
@@ -396,18 +402,16 @@ export function Access({
           </div>
         )}
 
-        {step.at === "welcome" && (
-          <form
-            className="grid gap-3"
-            noValidate
-            onSubmit={(event) => finish(event, step.userId, step.entry)}
-          >
-            <Digits {...digits("access-new-pin", "Crea tu PIN", pin, setPin)} secret />
+        {step.at === "pin" && (
+          <div className="grid gap-3">
+            <Digits
+              {...digits("access-new-pin", "Crea tu PIN", pin, setPin)}
+              secret
+              disabled={busy}
+              onDone={(value) => finish(value, step.userId, step.entry)}
+            />
             <ErrorText>{error}</ErrorText>
-            <Button type="submit" disabled={busy}>
-              Entrar
-            </Button>
-          </form>
+          </div>
         )}
 
         {step.at === "door" && (
@@ -433,48 +437,41 @@ export function Access({
           </div>
         )}
 
-        {step.at === "noinvite" &&
-          (step.creating ? (
-            <form
-              className="grid gap-3"
-              noValidate
-              onSubmit={(event) => create(event, step.userId)}
-            >
-              <TextField
-                id="access-business"
-                label="Nombre del negocio"
-                maxLength={120}
-                value={businessName}
-                onChange={setBusinessName}
+        {step.at === "create" && (
+          <form
+            className="grid gap-3"
+            noValidate
+            onSubmit={(event) => create(event, step.userId, step.needsPin)}
+          >
+            <TextField
+              id="access-business"
+              label="Nombre del negocio"
+              autoFocus
+              maxLength={120}
+              value={businessName}
+              onChange={setBusinessName}
+            />
+            <TextField
+              id="access-name"
+              label="Tu nombre"
+              autoComplete="name"
+              maxLength={80}
+              value={ownName}
+              onChange={setOwnName}
+            />
+            {step.needsPin && (
+              <Digits
+                {...digits("access-own-pin", "Crea tu PIN", pin, setPin)}
+                secret
+                autoFocus={false}
               />
-              <TextField
-                id="access-name"
-                label="Tu nombre"
-                autoComplete="name"
-                maxLength={80}
-                value={ownName}
-                onChange={setOwnName}
-              />
-              <Digits {...digits("access-own-pin", "Crea tu PIN", pin, setPin)} secret />
-              <ErrorText>{error}</ErrorText>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Creando…" : "Crear negocio"}
-              </Button>
-            </form>
-          ) : (
-            <div className="grid gap-2">
-              <Button type="button" onClick={() => changeContact("")}>
-                Usar otro correo
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => go({ ...step, creating: true })}
-              >
-                Crear un negocio
-              </Button>
-            </div>
-          ))}
+            )}
+            <ErrorText>{error}</ErrorText>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Creando…" : "Crear negocio"}
+            </Button>
+          </form>
+        )}
       </main>
     </div>
   );
@@ -501,6 +498,7 @@ function TextField({
   onChange: (next: string) => void;
   inputMode?: "email";
   autoComplete?: string;
+  autoFocus?: boolean;
   maxLength?: number;
 }) {
   return (
@@ -521,6 +519,7 @@ function Digits({
   hideLabel,
   secret,
   disabled,
+  autoFocus = true,
   autoComplete = "off",
 }: {
   id: string;
@@ -531,24 +530,30 @@ function Digits({
   hideLabel?: boolean;
   secret?: boolean;
   disabled?: boolean;
+  autoFocus?: boolean;
   autoComplete?: string;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  // Disabling drops the focus: after a wrong code, type again without tapping the field.
+  useEffect(() => {
+    if (autoFocus && !disabled) input.current?.focus();
+  }, [autoFocus, disabled]);
   return (
     <Field>
       <FieldLabel htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
         {label}
       </FieldLabel>
       <Input
+        ref={input}
         id={id}
         type={secret ? "password" : "text"}
         inputMode="numeric"
         autoComplete={autoComplete}
-        maxLength={6}
-        autoFocus
         disabled={disabled}
         className="h-14 text-center text-[1.75rem] tracking-[0.5em] tabular-nums"
         value={value}
         onChange={(event) => {
+          // No maxLength: it would cut a code pasted as «123 456».
           const next = event.target.value.replace(/\D/g, "").slice(0, 6);
           onChange(next);
           if (next.length === 6) onDone?.(next);
