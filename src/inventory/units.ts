@@ -9,6 +9,10 @@ const units = {
 export type InventoryUnit = keyof typeof units;
 export type QuantityRatio = { numerator: bigint; denominator: bigint };
 
+/** The units a quantity in `unit` can also be written in. */
+export const compatibleUnits = (unit: InventoryUnit) =>
+  (Object.keys(units) as InventoryUnit[]).filter((id) => units[id].family === units[unit].family);
+
 function decimal(value: string) {
   const match = value.trim().match(/^(0|[1-9]\d*)(?:\.(\d{1,6}))?$/);
   if (!match) return null;

@@ -1,114 +1,61 @@
-import type { BackendClient } from "@/business/business-types";
-import type { InventoryItemSnapshot } from "./storage";
+import type { ActionResult } from "@/sync/keep";
+import { compatibleUnits, type InventoryUnit } from "./units";
 
-export const units = ["mg", "g", "kg", "ml", "l", "unit"] as const;
-export type Unit = (typeof units)[number];
-export type InventoryItem = InventoryItemSnapshot;
-export type Product = { id: string; name: string; sale_mode: "quantity" | "amount" };
-export type Business = {
+export type InventoryItem = {
   id: string;
   name: string;
-  enabled_modules: string[];
-  accent?: string;
-  currency?: string;
-  locale?: string;
-  time_zone?: string;
-};
-export type Presentation = {
-  id: string;
-  name: string;
-  package_content: number;
-  package_unit: Unit;
-};
-export type InventoryMovement = {
-  operation_id: string;
-  item_id: string;
-  item_name: string;
-  movement_kind: string;
-  quantity_base: number | null;
-  purchase_amount_minor_units: string | null;
-  operational_day: string;
-  created_at: string;
-};
-export type DeviceAllocation = {
-  item_id: string;
-  item_name: string;
-  product_id: string | null;
-  device_id: string;
-  device_name: string;
-  assigned_quantity: number;
-  used_quantity: number;
-  reserved_quantity: number;
-  available_quantity: number;
-};
-export type InventoryRecipe = {
-  id: string;
-  version: number;
-  name: string;
-  yield_quantity: number | null;
-  yield_unit: string | null;
-  ingredients: unknown;
-};
-export type ProductRecipeLink = {
-  product_id: string;
-  recipe_id: string;
-  recipe_name: string;
-  recipe_version: number;
-};
-export type ExpenseOption = {
-  operation_id: string;
-  description: string;
-  amount_minor_units: string;
-};
-export type ExpenseInventoryLink = {
-  expense_operation_id: string;
-  expense_description: string;
-  amount_minor_units: string;
-  inventory_operation_id: string;
-  item_name: string;
-  quantity_base: number | null;
-  linked_at: string;
-};
-export type InventoryAdjustment = {
-  operation_id: string;
-  item_id: string;
-  item_name: string;
-  device_id: string;
-  kind: string;
+  kind: "ingredient" | "product";
+  unit: InventoryUnit;
+  /** What the movements add up to, this member's unsynced ones included. It may be negative. */
   quantity: number;
+  productId: string | null;
+  active: boolean;
+  /** What a package held the last time it was bought, in the item's unit. */
+  lastPackage: number | null;
+};
+
+export type InventoryMovement = {
+  id: string;
+  itemId: string;
+  type: "purchase" | "entry" | "consumption" | "loss" | "return" | "count";
+  /** Signed, in the item's unit. */
+  quantity: number;
+  cost: number | null;
   reason: string;
-  returned_item_id: string | null;
-  created_at: string;
-};
-export type ReturnableItem = {
-  item_id: string;
-  item_name: string;
-  product_id: string;
-  delivered_quantity: number;
-  returned_quantity: number;
+  expenseId: string | null;
+  /** Empty when this member may not read when someone else recorded it. */
+  recordedAt: string;
+  pending: boolean;
 };
 
-export function errorText(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : error && typeof error === "object" && "message" in error && typeof error.message === "string"
-      ? error.message
-      : "No se pudo completar la operación.";
-}
+/** A delivered product that may still come back to stock. */
+export type Returnable = { id: string; productId: string; label: string; quantity: number };
 
-/** Shared busy flag, connectivity and result messages for every Inventory section. */
-export type Feedback = {
-  working: boolean;
-  online: boolean;
-  perform: (task: () => Promise<void>, options?: { keepNotice?: boolean }) => Promise<void>;
-  fail: (message: string) => void;
-  confirm: (message: string) => void;
+export const movementNames: Record<InventoryMovement["type"], string> = {
+  purchase: "Compra",
+  entry: "Entrada",
+  consumption: "Consumo por ventas",
+  loss: "Merma",
+  return: "Devolución física",
+  count: "Conteo físico",
 };
 
-/** What every block of Administración needs, including how to reload after a write. */
-export type AdministrationSection = {
-  client: BackendClient;
-  business: Business;
-  feedback: Feedback;
-  onSaved: () => Promise<void>;
+const unitNames: Record<InventoryUnit, string> = {
+  mg: "mg",
+  g: "g",
+  kg: "kg",
+  ml: "ml",
+  l: "l",
+  unit: "u",
 };
+export const unitName = (unit: InventoryUnit) => unitNames[unit];
+
+export const formatQuantity = (quantity: number, unit: InventoryUnit, locale = "es-CO") =>
+  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(quantity)} ${unitName(unit)}`;
+
+export const allUnits = Object.keys(unitNames) as InventoryUnit[];
+export const unitsFor = (item: InventoryItem | undefined) =>
+  item ? compatibleUnits(item.unit) : allUnits;
+
+/** Runs an action showing its result; resolves to whether it was saved. */
+export type Run = (task: () => Promise<ActionResult>) => Promise<boolean>;

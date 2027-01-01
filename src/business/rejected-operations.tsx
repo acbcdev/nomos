@@ -1,20 +1,20 @@
 import { Button } from "@/components/ui/button";
-import type { OrdersView } from "./orders-view";
+
+export type Rejected = { id: string; what: string; error: string };
 
 /** What the business did not take: someone has to read why before it goes away. */
-export function RejectedOrders({
+export function RejectedOperations({
+  label,
   rejected,
   onDiscard,
 }: {
-  rejected: OrdersView["rejected"];
+  label: string;
+  rejected: Rejected[];
   onDiscard: (id: string) => void;
 }) {
   if (!rejected.length) return null;
   return (
-    <ul
-      aria-label="Encargos por resolver"
-      className="mb-8 rounded-lg border border-border bg-card px-5 py-2"
-    >
+    <ul aria-label={label} className="mb-8 rounded-lg border border-border bg-card px-5 py-2">
       {rejected.map(({ id, what, error }) => (
         <li
           key={id}

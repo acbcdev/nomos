@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
 import { Section } from "@/business/page";
+import { RejectedOperations } from "@/business/rejected-operations";
 import { Button } from "@/components/ui/button";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
 import { cashOnly, methodLabel } from "@/sales/payment-methods";
@@ -21,7 +22,6 @@ import { muted } from "./order-styles";
 import { OrderSummary } from "./order-summary";
 import type { OrdersView } from "./orders-view";
 import { PendingOrder } from "./pending-order";
-import { RejectedOrders } from "./rejected-orders";
 import type { OrderDraft } from "./use-order-draft";
 
 export function OrderBoard({
@@ -122,7 +122,7 @@ export function OrderBoard({
 
   return (
     <>
-      <RejectedOrders rejected={rejected} onDiscard={onDiscard} />
+      <RejectedOperations label="Encargos por resolver" rejected={rejected} onDiscard={onDiscard} />
       <div className="grid gap-x-12 gap-y-8 min-[1024px]:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           <Section
