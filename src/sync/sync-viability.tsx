@@ -20,7 +20,6 @@ import { canDeviceWrite, hasDeviceQuotaRemaining } from "./authorization";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { refreshDeviceAuthorization as refreshLocalDeviceAuthorization } from "@/devices/refresh-authorization";
-import "./sync.css";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
 
@@ -201,7 +200,7 @@ function LoginPanel({ busy, run }: { busy: boolean; run: Run }) {
     });
   }
   return (
-    <section className="controls-panel">
+    <section className="my-4">
       <h2>Preparar una persona de prueba</h2>
       <form onSubmit={(event) => authenticate(false, event)}>
         <FieldGroup>
@@ -228,7 +227,7 @@ function LoginPanel({ busy, run }: { busy: boolean; run: Run }) {
               minLength={8}
             />
           </Field>
-          <div className="sync-actions">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button type="submit" disabled={busy}>
               Iniciar sesión
             </Button>
@@ -243,7 +242,7 @@ function LoginPanel({ busy, run }: { busy: boolean; run: Run }) {
           </div>
         </FieldGroup>
       </form>
-      <p className="small-note">
+      <p>
         Cada dispositivo inicia sesión con una cuenta autorizada. Las credenciales no se guardan en
         esta pantalla.
       </p>
@@ -277,7 +276,7 @@ function CreateBusinessPanel({
     });
   }
   return (
-    <section className="controls-panel">
+    <section className="my-4">
       <h2>Preparar el negocio sintético</h2>
       <form onSubmit={createBusiness}>
         <FieldGroup>
@@ -336,7 +335,7 @@ function OfflineForm({
     });
   }
   return (
-    <section className="controls-panel">
+    <section className="my-4">
       <h2>Guardar sin conexión</h2>
       <form onSubmit={saveOffline}>
         <FieldGroup>
@@ -353,7 +352,7 @@ function OfflineForm({
           <Field>
             <FieldLabel htmlFor="sync-file">Archivo privado opcional</FieldLabel>
             <Input id="sync-file" type="file" ref={fileInput} />
-            <p className="small-note">
+            <p>
               <FileUp aria-hidden="true" /> Se conserva localmente y se carga antes de publicar la
               operación.
             </p>
@@ -362,9 +361,7 @@ function OfflineForm({
             Guardar en este dispositivo
           </Button>
           {!quotaLeft && (
-            <p role="status" className="small-note">
-              Cupo de prueba alcanzado. Sincroniza antes de registrar más.
-            </p>
+            <p role="status">Cupo de prueba alcanzado. Sincroniza antes de registrar más.</p>
           )}
         </FieldGroup>
       </form>
@@ -374,27 +371,37 @@ function OfflineForm({
 
 function RecordList({ records, pendingCount }: { records: LocalRecord[]; pendingCount: number }) {
   return (
-    <section className="controls-panel">
-      <div className="section-heading">
+    <section className="my-4">
+      <div>
         <h2>Estado en este dispositivo</h2>
         <Badge variant="outline">{pendingCount} pendientes</Badge>
       </div>
       <Separator />
-      <ul className="sync-records">
+      <ul className="m-0 mt-2 flex list-none flex-col p-0">
         {records.map((record) => (
-          <li key={record.operationId}>
-            <div>
+          <li
+            key={record.operationId}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border py-3.5"
+          >
+            <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
               <strong>{record.label}</strong>
-              <span>
+              <span className="text-[12px] text-muted-foreground">
                 {record.attachment || record.attachmentPath
                   ? "Archivo privado adjunto"
                   : "Sin archivo"}
               </span>
             </div>
-            <Badge variant={record.status === "sent" ? "secondary" : "outline"}>
+            <Badge
+              className="text-[12px] text-muted-foreground"
+              variant={record.status === "sent" ? "secondary" : "outline"}
+            >
               {recordLabel(record.status)}
             </Badge>
-            {record.error && <p role="status">{record.error}</p>}
+            {record.error && (
+              <p role="status" className="col-span-full text-[12px] text-muted-foreground">
+                {record.error}
+              </p>
+            )}
           </li>
         ))}
       </ul>
@@ -422,30 +429,28 @@ function SyncStatusPanel({
   onSync: () => void;
 }) {
   return (
-    <section className="sync-status controls-panel">
+    <section className="my-4 flex items-end justify-between gap-5 max-[601px]:flex-col max-[601px]:items-stretch">
       <div>
-        <div className="section-heading">
+        <div className="mb-2.5">
           <div>
-            <p className="eyebrow">
-              {setup ? "DISPOSITIVO PREPARADO" : "DISPOSITIVO SIN PREPARAR"}
-            </p>
+            <p>{setup ? "DISPOSITIVO PREPARADO" : "DISPOSITIVO SIN PREPARAR"}</p>
             <h2>Operaciones sintéticas</h2>
           </div>
           <Badge variant={canWrite ? "secondary" : "outline"}>{writeLabel(canWrite, setup)}</Badge>
         </div>
         {setup ? (
-          <p className="small-note">
+          <p>
             Cupo local de prueba: {used} de {allowance}. Autorización sintética hasta{" "}
             {new Date(setup.expiresAt).toLocaleTimeString()}.
           </p>
         ) : (
-          <p className="small-note">
+          <p>
             Este dispositivo puede consultar y recibir datos. El inicio de sesión no lo prepara para
             registrar operaciones.
           </p>
         )}
       </div>
-      <div className="sync-actions">
+      <div className="flex flex-wrap items-center gap-2.5">
         {!setup && (
           <Button variant="outline" disabled={busy} onClick={onPrepare}>
             Preparar este dispositivo
@@ -756,18 +761,18 @@ export function SyncViability() {
   const hasBusiness = Boolean(setup || membership);
 
   return (
-    <div className="nomos-shell">
-      <main className="sync-viability">
-        <a className="local-home" href="/">
+    <div>
+      <main className="mx-auto max-w-[820px] pb-9 [&_h2]:text-[22px] [&_h2]:tracking-[-0.5px]">
+        <a className="text-[18px] font-[650] text-(--ivory)" href="/">
           <ArrowLeft aria-hidden="true" /> Nomos / Inicio
         </a>
-        <header className="workspace-heading">
+        <header>
           <div>
-            <p className="eyebrow">05 / VIABILIDAD</p>
+            <p>05 / VIABILIDAD</p>
             <h1>Sincronización manual</h1>
             <p>Prueba sintética de operaciones y archivos entre dispositivos.</p>
           </div>
-          <Badge variant="outline">
+          <Badge variant="outline" className="flex gap-1.5">
             {online ? <Cloud aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
             {online ? "Con conexión" : "Sin conexión"}
           </Badge>
@@ -805,8 +810,8 @@ export function SyncViability() {
               />
             )}
             <RecordList records={deviceRecords} pendingCount={pendingCount} />
-            <div className="sync-actions">
-              <span className="small-note">Sesión: {session.user.email}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span>Sesión: {session.user.email}</span>
               <Button variant="ghost" onClick={() => void signOut()}>
                 Cerrar sesión
               </Button>

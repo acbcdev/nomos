@@ -141,7 +141,7 @@ test("concilia reembolsos offline y deja incompleto el cierre por celular perdid
 
   await firstPage.goto("/configuracion#dispositivos");
   const lostDeviceCard = firstPage
-    .locator(".registered-devices article")
+    .getByTestId("registered-device")
     .filter({ hasText: "Mostrador B" });
   await lostDeviceCard.getByRole("button", { name: "Declarar perdido" }).click();
   await firstPage

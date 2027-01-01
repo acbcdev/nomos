@@ -1,3 +1,5 @@
+import { cn } from "cn";
+import { Card, CardEyebrow, CardHeader, ItemCard } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Calculator, Plus } from "lucide-react";
@@ -43,10 +45,10 @@ export function SalesTransfers({
 }) {
   const { business } = ctx;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Traslados entre cuentas</h2>
       <p>El registro conserva el origen, el destino y el importe trasladado.</p>
-      <div className="sales-history">
+      <div className="grid gap-2.5">
         {(salesCache?.transfers ?? []).slice(0, 10).map((transfer) => (
           <p key={transfer.operation_id}>
             {transfer.source_account_name} → {transfer.destination_account_name} ·{" "}
@@ -59,7 +61,7 @@ export function SalesTransfers({
           </p>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -104,21 +106,21 @@ export function OpenSale({
     void onOpenAccount({ name: accountName, serviceMode });
   }
   return (
-    <section className="business-card">
-      <div className="business-section-title">
+    <Card>
+      <CardHeader>
         <div>
-          <p className="eyebrow">03 / CUENTA</p>
+          <CardEyebrow>03 / CUENTA</CardEyebrow>
           <h2>Abrir una venta</h2>
         </div>
-      </div>
+      </CardHeader>
       <form onSubmit={open}>
         <FieldGroup>
           <Field>
-            <label className="sales-label" htmlFor="account-name">
+            <label className="text-[0.9rem] font-medium" htmlFor="account-name">
               Nombre de la cuenta
             </label>
             <input
-              className="sales-input"
+              className="h-10 w-full rounded-[10px] border border-border bg-transparent px-3 py-2 [font:inherit] text-inherit"
               id="account-name"
               value={accountName}
               onChange={(event) => setAccountName(event.target.value)}
@@ -159,7 +161,7 @@ export function OpenSale({
           </Button>
         </FieldGroup>
       </form>
-      <div className="sales-accounts">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
         {accounts.map((account) => {
           const accountItems = salesCache?.items[account.id] ?? [];
           const accountTotal = accountItems.reduce(
@@ -194,8 +196,8 @@ export function OpenSale({
         })}
       </div>
       {paidAccounts.length > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">RECIBOS ANTERIORES</p>
+        <div className="grid gap-2.5">
+          <p>RECIBOS ANTERIORES</p>
           {paidAccounts.map((account) => (
             <Button
               key={account.id}
@@ -211,7 +213,7 @@ export function OpenSale({
           ))}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -270,25 +272,29 @@ export function SelectedAccount({
   const awaitingPayment = paymentTiming === "before_service" && selectedAccount?.status !== "paid";
   const totalMinor = items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   return (
-    <section
+    <Card
       id="sales-current-account"
-      className="business-card"
+      className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       tabIndex={-1}
       aria-labelledby="sales-current-account-title"
     >
-      <div className="business-section-title">
+      <CardHeader>
         <div>
-          <p className="eyebrow">03 / PRODUCTOS</p>
+          <CardEyebrow>03 / PRODUCTOS</CardEyebrow>
           <h2 id="sales-current-account-title">Cuenta seleccionada</h2>
         </div>
         <Badge variant="outline">{selectedAccount?.name}</Badge>
-      </div>
-      <div className="sales-products">
+      </CardHeader>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5 max-[601px]:grid-cols-2">
         {products.map((product) => (
           <button
             type="button"
             key={product.id}
-            className={`sales-product${selectedProduct === product.id ? " selected" : ""}`}
+            className={cn(
+              "grid cursor-pointer gap-2 rounded-[14px] border border-border bg-card p-3.5 text-left text-inherit [&_b]:text-[0.84rem] [&_b]:text-muted-foreground [&_span]:text-[0.84rem] [&_span]:text-muted-foreground",
+              selectedProduct === product.id &&
+                "border-seed shadow-[0_0_0_2px_color-mix(in_srgb,var(--seed)_18%,transparent)]",
+            )}
             onClick={() => setSelectedProduct(product.id)}
           >
             <strong>{product.name}</strong>
@@ -304,13 +310,13 @@ export function SelectedAccount({
         ))}
       </div>
       {selectedCapacity && (
-        <p className="small-note">
+        <p>
           Cupo de este celular para {selected?.name}: {selectedCapacity.available_quantity}{" "}
           disponibles · {selectedCapacity.reserved_quantity} reservadas.
         </p>
       )}
       {accountHasOtherDeviceControlledSales && (
-        <p className="small-note" role="status">
+        <p role="status">
           La copia puede estar incompleta. Este celular solo puede continuar usando sus propios
           cupos.
         </p>
@@ -351,7 +357,7 @@ export function SelectedAccount({
         />
       )}
       <Separator />
-      <ul className="sales-lines">
+      <ul className="m-0 grid list-none gap-2.5 p-0 [&_li]:flex [&_li]:justify-between [&_li]:gap-4">
         {items.map((item) => (
           <li key={item.id}>
             <span>
@@ -392,7 +398,7 @@ export function SelectedAccount({
           </li>
         ))}
       </ul>
-      <div className="sales-total">
+      <div className="flex items-center justify-between text-[1.15rem] [&_strong]:text-[1.6rem]">
         <span>Total</span>
         <strong className="tabular-nums">{totalLabel}</strong>
       </div>
@@ -409,7 +415,7 @@ export function SelectedAccount({
         />
       )}
       {items.length === 0 && <CancelEmptyAccount ctx={ctx} onCancel={onCancel} />}
-    </section>
+    </Card>
   );
 }
 
@@ -446,7 +452,7 @@ function AddItemForm({
     }
   }
   return (
-    <form className="sales-add" onSubmit={(event) => void add(event)}>
+    <form className="max-w-[460px]" onSubmit={(event) => void add(event)}>
       <FieldGroup>
         {product.sale_mode === "quantity" ? (
           <Field>
@@ -486,7 +492,7 @@ function AddItemForm({
             </option>
             <option value="pending">Por preparar</option>
           </select>
-          <p className="small-note">
+          <p>
             {paymentTiming === "before_service"
               ? "Cobra antes de entregar; los productos quedan por preparar."
               : "Entrega todos los productos antes de cobrar."}
@@ -532,7 +538,7 @@ function TableTransfer({
       setDestinationId("");
   }
   return (
-    <div className="member-card">
+    <ItemCard as="div">
       <h3>Separar productos sin cobrar</h3>
       <FieldGroup>
         <Field>
@@ -570,7 +576,7 @@ function TableTransfer({
             />
           </Field>
         )}
-        <p className="small-note">
+        <p>
           El importe registrado se reparte entre origen y destino. El último traslado conserva el
           saldo exacto.
         </p>
@@ -582,7 +588,7 @@ function TableTransfer({
           Trasladar producto
         </Button>
       </FieldGroup>
-    </div>
+    </ItemCard>
   );
 }
 
@@ -604,7 +610,7 @@ function ServiceMovements({
 }) {
   const { working } = ctx;
   return (
-    <div className="member-card">
+    <ItemCard as="div">
       <h3>Preparación de esta cuenta</h3>
       <p>
         Marca cantidades listas y registra cada entrega por separado. Sin conexión, los cambios
@@ -628,13 +634,13 @@ function ServiceMovements({
           item.delivered_quantity ?? (item.service_status === "delivered" ? units : 0);
         const pending = units - ready - delivered;
         return (
-          <article key={`service-${item.id}`} className="member-card">
+          <ItemCard key={`service-${item.id}`}>
             <strong>{item.product_name}</strong>
             <p>
               Pendientes {Math.max(0, pending)} · Listas {ready} · Entregadas {delivered}
               {pending < 0 ? ` · Excedente ${Math.abs(pending)}` : ""}
             </p>
-            <div className="sales-actions">
+            <div className="flex flex-wrap gap-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -652,10 +658,10 @@ function ServiceMovements({
                 Marcar entregadas
               </Button>
             </div>
-          </article>
+          </ItemCard>
         );
       })}
-    </div>
+    </ItemCard>
   );
 }
 
@@ -694,10 +700,10 @@ export function PayForm({
   }
   return (
     <>
-      <form className="sales-pay" onSubmit={(event) => void pay(event)}>
+      <form className="max-w-[460px]" onSubmit={(event) => void pay(event)}>
         <FieldGroup>
           {cashEntryMode === "exact" ? (
-            <p className="small-note">Cobro rápido configurado: recibe exactamente {totalLabel}.</p>
+            <p>Cobro rápido configurado: recibe exactamente {totalLabel}.</p>
           ) : (
             <Field>
               <FieldLabel htmlFor="cash-received">
@@ -754,7 +760,7 @@ export function PayForm({
                   : `Cambio a entregar: ${formatMinorUnits(diff, business.currency, business.locale)}`}
             </State>
           )}
-          <div className="sales-actions">
+          <div className="flex flex-wrap gap-2.5">
             <Button type="button" disabled={working} onClick={(event) => void pay(event)}>
               Cobrar cuenta completa
             </Button>
@@ -878,7 +884,10 @@ export function SalesTablesSection({
           onPickTable(first.id);
       }}
       createTableForm={
-        <form className="inline-form tables-create-form" onSubmit={(event) => void create(event)}>
+        <form
+          className="my-5 flex flex-wrap items-end gap-2 **:data-[slot=field]:flex-[1_1_170px]"
+          onSubmit={(event) => void create(event)}
+        >
           <Field>
             <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
             <Input

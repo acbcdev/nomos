@@ -1,3 +1,4 @@
+import { Card, ItemCard } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,11 @@ export function InventoryCatalog({
   }
 
   return (
-    <section className="business-card" id="catalogo-inventario" tabIndex={-1}>
+    <Card
+      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring"
+      id="catalogo-inventario"
+      tabIndex={-1}
+    >
       <h2>Catálogo con control de existencias</h2>
       <p>
         El catálogo de ventas no pasa a ser controlado por crear un producto. Selecciona qué
@@ -120,7 +125,7 @@ export function InventoryCatalog({
                   ))}
                 </select>
               </Field>
-              <p className="small-note">
+              <p>
                 Las existencias controladas se cuentan en unidades. Los productos vendidos por
                 importe permanecen sin control.
               </p>
@@ -131,7 +136,7 @@ export function InventoryCatalog({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -192,7 +197,7 @@ export function ProductRecipes({
 
   if (!quantityProducts.length) return null;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Recetas para productos preparados</h2>
       <p>
         Vincula una receta guardada con un producto vendido por cantidad. La receta debe tener un
@@ -202,7 +207,7 @@ export function ProductRecipes({
       {quantityProducts.map((product) => {
         const link = links.find((entry) => entry.product_id === product.id);
         return (
-          <article className="member-card" key={product.id}>
+          <ItemCard key={product.id}>
             <strong>
               {product.name}
               {link ? ` · ${link.recipe_name} v${link.recipe_version}` : " · sin receta vinculada"}
@@ -234,10 +239,10 @@ export function ProductRecipes({
             >
               Guardar vínculo
             </Button>
-          </article>
+          </ItemCard>
         );
       })}
-    </section>
+    </Card>
   );
 }
 
@@ -270,7 +275,7 @@ function ItemAllocations({
 }) {
   const disabled = feedback.working || !feedback.online;
   return (
-    <article className="member-card">
+    <ItemCard>
       <strong>
         {item.name} · saldo físico {item.quantity_on_hand} {item.base_unit}
       </strong>
@@ -294,7 +299,7 @@ function ItemAllocations({
               </Field>
             ))}
           </FieldGroup>
-          <div className="sales-actions">
+          <div className="flex flex-wrap gap-2.5">
             <Button
               type="button"
               variant="outline"
@@ -311,7 +316,7 @@ function ItemAllocations({
       ) : (
         <p>No hay celulares autorizados para asignar cupos.</p>
       )}
-    </article>
+    </ItemCard>
   );
 }
 
@@ -363,7 +368,7 @@ export function DeviceAllocations({
 
   if (!allocatable.length) return null;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Cupos por celular</h2>
       <p>
         El cupo se asigna conectado y queda fijo mientras haya cambios sin sincronizar. Las ventas
@@ -385,7 +390,7 @@ export function DeviceAllocations({
           onSave={(equal) => void saveAllocations(item.id, equal)}
         />
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -426,7 +431,7 @@ export function ExpenseInventoryLinks({
 
   if (!business.enabled_modules.includes("gastos") || !expenses.length) return null;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Vincular compra y gasto</h2>
       <p>
         Vincula registros existentes. El enlace no vuelve a registrar gasto, existencias ni salida
@@ -483,7 +488,7 @@ export function ExpenseInventoryLinks({
         </Button>
       </FieldGroup>
       {links.map((link) => (
-        <article className="member-card" key={link.expense_operation_id}>
+        <ItemCard key={link.expense_operation_id}>
           <strong>
             {link.expense_description} ↔ {link.item_name}
           </strong>
@@ -491,8 +496,8 @@ export function ExpenseInventoryLinks({
             {link.amount_minor_units} · {link.quantity_base ?? "cantidad desconocida"} · vínculo
             idempotente
           </p>
-        </article>
+        </ItemCard>
       ))}
-    </section>
+    </Card>
   );
 }

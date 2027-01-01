@@ -1,10 +1,14 @@
+import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
 import { Lede, PageHead } from "@/business/page";
 import { SalesSections } from "./sales-sections";
 import { client, useSales } from "./use-sales";
-import "./sales.css";
+
+// Sales screens stack card content and use shorter selects than the other modules.
+const salesSurface =
+  "**:data-[slot=card]:grid **:data-[slot=card]:gap-[18px] [&_select]:min-h-10! [&_select]:rounded-[10px]! [&_select]:border! [&_select]:border-border! [&_select]:bg-card! [&_select]:px-3! [&_select]:py-2! [&_select]:[font:inherit]! [&_select]:text-inherit!";
 
 export function Sales() {
   const sales = useSales();
@@ -21,7 +25,7 @@ export function Sales() {
   } = sales;
   if (!client)
     return (
-      <main className="sales-main">
+      <main className={salesSurface}>
         <Alert data-tone="error">
           <AlertTitle>Backend sin configurar</AlertTitle>
           <AlertDescription>
@@ -35,7 +39,10 @@ export function Sales() {
       <main
         id="business-content"
         tabIndex={-1}
-        className="sales-main mx-auto grid w-full max-w-[76rem] gap-5 px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8"
+        className={cn(
+          salesSurface,
+          "mx-auto grid w-full max-w-[76rem] gap-5 px-[clamp(20px,4vw,40px)] pt-4 pb-14 outline-none min-[860px]:pt-8",
+        )}
       >
         <SalesHeading tables={activeSalesLink === "mesas"} />
         <SessionPrompt

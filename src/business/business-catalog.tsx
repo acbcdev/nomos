@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Check, PackagePlus, Plus } from "lucide-react";
@@ -153,10 +154,10 @@ export function BusinessCatalog({
   const inactiveProducts = filtered.filter((item) => !item.active);
 
   return (
-    <section id="business-catalog" className="business-card">
-      <div className="business-section-title">
+    <Card id="business-catalog">
+      <CardHeader>
         <div>
-          <p className="eyebrow">03 / CATÁLOGO COMPARTIDO</p>
+          <CardEyebrow>03 / CATÁLOGO COMPARTIDO</CardEyebrow>
           <h2>
             <PackagePlus aria-hidden="true" /> Productos y precios
           </h2>
@@ -170,8 +171,8 @@ export function BusinessCatalog({
             </Button>
           )}
         </div>
-      </div>
-      <p className="small-note">
+      </CardHeader>
+      <p>
         Los precios se muestran antes de vender. Vender por importe no exige cantidad física ni
         control de stock.
       </p>
@@ -285,6 +286,6 @@ export function BusinessCatalog({
           </div>
         </form>
       </div>
-    </section>
+    </Card>
   );
 }

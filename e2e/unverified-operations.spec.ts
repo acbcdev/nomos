@@ -67,9 +67,7 @@ test("pone una cuenta posterior a la revocación en Por revisar", async ({ brows
   await second.setOffline(true);
 
   await firstPage.goto("/configuracion#dispositivos");
-  const device = firstPage
-    .locator(".registered-devices article")
-    .filter({ hasText: "Caja auxiliar" });
+  const device = firstPage.getByTestId("registered-device").filter({ hasText: "Caja auxiliar" });
   await device.getByRole("button", { name: "Revocar" }).click();
   await expect(
     firstPage.getByText("Revocación registrada. El celular la conocerá al reconectar."),

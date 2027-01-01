@@ -44,7 +44,6 @@ import {
   minorUnitsInput,
   cachedReceiptKey,
 } from "./sales-model";
-import "./sales.css";
 import { attempt, now } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
 

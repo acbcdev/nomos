@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { X } from "lucide-react";
@@ -31,7 +32,6 @@ import {
   type SubmitNoteAction,
 } from "./notes-panel";
 import { useRecipeCostInputs } from "./use-recipe-costs";
-import "../business/business.css";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -92,7 +92,7 @@ function RecipeCreateSection({
   }
 
   return (
-    <section className="business-card mt-12">
+    <Card>
       <h2>Receta nueva</h2>
       <p>
         Las cantidades, unidades y resultado son referencias para consultar y estimar. Guardar no
@@ -125,7 +125,7 @@ function RecipeCreateSection({
           }
         />
       </form>
-    </section>
+    </Card>
   );
 }
 

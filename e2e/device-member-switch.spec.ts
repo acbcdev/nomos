@@ -46,7 +46,7 @@ test("switching local people preserves each person on offline operations", async
     ).toContainText("Turno preparado");
 
     for (const email of [ownerEmail, teammateEmail]) {
-      const pinRow = page.locator(".pin-row").filter({ hasText: email });
+      const pinRow = page.getByTestId("pin-row").filter({ hasText: email });
       await pinRow
         .getByLabel(`PIN local de ${email}`)
         .fill(email === ownerEmail ? "042681" : "135790");

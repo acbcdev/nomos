@@ -88,7 +88,7 @@ export function CashKeypadDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm gap-4 p-5 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none">
+      <DialogContent className="max-w-sm gap-4 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0">
         <DialogHeader className="text-left">
           <DialogTitle className="font-serif text-[1.375rem] font-normal">{title}</DialogTitle>
           <DialogDescription className="flex items-baseline justify-between gap-2 text-[0.8125rem]">

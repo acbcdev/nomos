@@ -1,3 +1,4 @@
+import { Card, ItemCard } from "@/components/ui/card";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -127,7 +128,7 @@ export function UnverifiedReviews({
         también el permiso de la operación; rechazar conserva el registro y el motivo.
       </p>
       {unverifiedReviews.map((operation) => (
-        <article key={operation.operation_id} className="member-card">
+        <ItemCard key={operation.operation_id}>
           <strong>
             {operation.source} · {operation.actor} · {operation.device_name ?? operation.device_id}
           </strong>
@@ -220,7 +221,7 @@ export function UnverifiedReviews({
                 maxLength={500}
               />
             </Field>
-            <div className="sales-actions">
+            <div className="flex flex-wrap gap-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -270,11 +271,11 @@ export function UnverifiedReviews({
               </Button>
             </div>
           </FieldGroup>
-        </article>
+        </ItemCard>
       ))}
       {unverifiedReviewHistory.length > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">HISTORIAL DE OPERACIONES</p>
+        <div className="grid gap-2.5">
+          <p>HISTORIAL DE OPERACIONES</p>
           {unverifiedReviewHistory.map((entry) => (
             <p key={`${entry.operation_id}:${entry.reviewed_at}`}>
               {entry.source} · {entry.operation_id.slice(0, 8)} · {entry.decision} · {entry.reason}{" "}
@@ -358,7 +359,7 @@ export function TimeReviews({
         const key = `${operation.source}:${operation.operation_id}`;
         const reason = timeReviewReasons[key] ?? "";
         return (
-          <article key={key} className="member-card">
+          <ItemCard key={key}>
             <strong>
               {operation.source} · {operation.actor} · {operation.device_id}
             </strong>
@@ -395,7 +396,7 @@ export function TimeReviews({
                   }}
                 />
               </Field>
-              <div className="sales-actions">
+              <div className="flex flex-wrap gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -413,12 +414,12 @@ export function TimeReviews({
                 </Button>
               </div>
             </FieldGroup>
-          </article>
+          </ItemCard>
         );
       })}
       {timeReviewHistory.length > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">HISTORIAL DE REVISIÓN</p>
+        <div className="grid gap-2.5">
+          <p>HISTORIAL DE REVISIÓN</p>
           {timeReviewHistory.map((entry) => (
             <p key={`${entry.source}:${entry.operation_id}:${entry.reviewed_at}`}>
               {entry.source} · {entry.operation_id.slice(0, 8)} ·{" "}
@@ -482,7 +483,7 @@ export function CashReviews({
       {pendingCashReviews.map((review) => {
         const reason = cashReviewReasons[review.register_id] ?? "";
         return (
-          <article key={review.register_id} className="member-card">
+          <ItemCard key={review.register_id}>
             <strong>
               Caja {review.register_id.slice(0, 8)} · cerrada{" "}
               {new Date(review.closed_at).toLocaleString(business?.locale)}
@@ -524,7 +525,7 @@ export function CashReviews({
                 </Button>
               </FieldGroup>
             )}
-          </article>
+          </ItemCard>
         );
       })}
     </div>
@@ -621,7 +622,7 @@ export function RefundReviews({
       {refundReviews.map((review) => {
         const reason = refundReviewReasons[review.payment_id] ?? "";
         return (
-          <article key={review.payment_id} className="member-card">
+          <ItemCard key={review.payment_id}>
             <strong>
               {review.account_name} · cobro {review.payment_id.slice(0, 8)}
             </strong>
@@ -654,7 +655,7 @@ export function RefundReviews({
                   maxLength={500}
                 />
               </Field>
-              <div className="sales-actions">
+              <div className="flex flex-wrap gap-2.5">
                 {review.refunds.map((refund) => (
                   <Button
                     key={refund.operation_id}
@@ -687,12 +688,12 @@ export function RefundReviews({
                 </Button>
               </div>
             </FieldGroup>
-          </article>
+          </ItemCard>
         );
       })}
       {refundReviewHistory.length > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">HISTORIAL DE CONCILIACIÓN</p>
+        <div className="grid gap-2.5">
+          <p>HISTORIAL DE CONCILIACIÓN</p>
           {refundReviewHistory.map((entry) => (
             <p key={`${entry.payment_id}:${entry.reviewed_at}`}>
               {entry.payment_id.slice(0, 8)} ·{" "}
@@ -784,14 +785,14 @@ export function PaymentConflicts({
     });
   }
   return (
-    <section className="business-card">
+    <Card>
       <h2>Conflictos de cobro por cuenta</h2>
       <p>
         La nube ya conserva un cobro y este celular intentó registrar otro. Confirma si fue un
         reintento duplicado o si también se recibió efectivo. No se genera un reembolso automático.
       </p>
       {accountPaymentConflicts.map((conflict) => (
-        <article className="member-card" key={conflict.operation_id}>
+        <ItemCard key={conflict.operation_id}>
           <strong>
             {conflict.account_name}
             {conflict.table_id
@@ -831,7 +832,7 @@ export function PaymentConflicts({
                   maxLength={500}
                 />
               </Field>
-              <div className="sales-actions">
+              <div className="flex flex-wrap gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -864,9 +865,9 @@ export function PaymentConflicts({
               · {conflict.reason}
             </p>
           )}
-        </article>
+        </ItemCard>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -914,7 +915,7 @@ export function SalesReviews({
   const { show, visible } = reviewVisibility(queues, ctx.localPerson?.permissions);
   if (!visible) return null;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Por revisar</h2>
       {!ctx.isOnline && (
         <State tone="warn" className="mb-3">
@@ -947,6 +948,6 @@ export function SalesReviews({
           onReviewed={onRefundReviewed}
         />
       )}
-    </section>
+    </Card>
   );
 }

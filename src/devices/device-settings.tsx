@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -21,7 +22,6 @@ import type { LocalDeviceAuthorization } from "./local-authorization";
 import { refreshDeviceAuthorization } from "./refresh-authorization";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
-import "./devices.css";
 
 type Props = {
   client: SupabaseClient<Database>;
@@ -147,16 +147,16 @@ function PrepareDeviceCard({
   }
 
   return (
-    <section className="business-card">
-      <div className="business-section-title">
+    <Card>
+      <CardHeader>
         <div>
-          <p className="eyebrow">01 / AUTORIZAR CELULAR</p>
+          <CardEyebrow>01 / AUTORIZAR CELULAR</CardEyebrow>
           <h2>
             <ShieldCheck aria-hidden="true" /> Preparar este dispositivo
           </h2>
         </div>
         <Badge variant="outline">{isOnline ? "Con conexión" : "Sin conexión"}</Badge>
-      </div>
+      </CardHeader>
       <form onSubmit={prepare}>
         <FieldGroup>
           <Field>
@@ -179,12 +179,18 @@ function PrepareDeviceCard({
               required
             />
           </Field>
-          <fieldset className="device-users">
-            <legend>Personas que podrán iniciar sesión con PIN</legend>
+          <fieldset className="m-0 my-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-2.5 border-0 p-0">
+            <legend className="col-span-full mb-2 p-0 font-bold">
+              Personas que podrán iniciar sesión con PIN
+            </legend>
             {members.map((member) => (
-              <label key={member.user_id}>
+              <label
+                key={member.user_id}
+                className="grid grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-0.5 rounded-[13px] border border-border p-3"
+              >
                 <input
                   type="checkbox"
+                  className="row-span-2 size-4.5 accent-(--accent-ink)"
                   checked={selectedUsers.includes(member.user_id)}
                   onChange={(event) =>
                     setSelectedUsers((current) =>
@@ -195,11 +201,13 @@ function PrepareDeviceCard({
                   }
                 />
                 <span>{member.email || "Invitado"}</span>
-                <small>{grantedList(member.permissions)}</small>
+                <small className="col-start-2 [overflow-wrap:anywhere]">
+                  {grantedList(member.permissions)}
+                </small>
               </label>
             ))}
           </fieldset>
-          <p className="small-note">
+          <p className="my-3!">
             Fin de turno + {business.offline_margin_hours} h de margen; límite{" "}
             {business.offline_hard_limit_hours} h desde preparación. Renovar requiere conexión y
             permiso.
@@ -209,7 +217,7 @@ function PrepareDeviceCard({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -275,10 +283,10 @@ function LocalSessionCard({
   }
 
   return (
-    <section className="business-card">
-      <div className="business-section-title">
+    <Card>
+      <CardHeader>
         <div>
-          <p className="eyebrow">02 / SESIÓN LOCAL</p>
+          <CardEyebrow>02 / SESIÓN LOCAL</CardEyebrow>
           <h2>
             <LockKeyhole aria-hidden="true" /> Personas autorizadas
           </h2>
@@ -286,12 +294,18 @@ function LocalSessionCard({
         <Badge variant={active ? "secondary" : "outline"}>
           {authorizationLabel(active, authorization.status)}
         </Badge>
-      </div>
+      </CardHeader>
       {authorization.authorizedUsers.map((person) => (
-        <div className="pin-row" key={person.id}>
-          <div>
-            <strong>{person.email}</strong>
-            <small>{grantedList(person.permissions)}</small>
+        <div
+          key={person.id}
+          data-testid="pin-row"
+          className="grid grid-cols-[minmax(0,1fr)_minmax(100px,170px)_auto_auto] items-center gap-3 border-t border-border py-3.5 max-[701px]:grid-cols-[minmax(0,1fr)_auto]"
+        >
+          <div className="min-w-0 max-[701px]:col-span-full">
+            <strong className="block [overflow-wrap:anywhere]">{person.email}</strong>
+            <small className="mt-1 [overflow-wrap:anywhere]">
+              {grantedList(person.permissions)}
+            </small>
           </div>
           {maySetPin(person.id) && (
             <>
@@ -312,14 +326,17 @@ function LocalSessionCard({
               </Button>
             </>
           )}
-          <span className="small-note">
+          <span className="my-3 max-[701px]:col-start-2 max-[701px]:row-start-2">
             {pinConfigured[person.id] ? "PIN configurado" : "Sin PIN"}
           </span>
         </div>
       ))}
       {!localUserId ? (
-        <form className="local-login" onSubmit={(event) => void enterLocalSession(event)}>
-          <Field>
+        <form
+          className="my-[18px] flex items-end gap-3 max-[701px]:flex-col max-[701px]:items-start"
+          onSubmit={(event) => void enterLocalSession(event)}
+        >
+          <Field className="w-[min(100%,280px)]">
             <FieldLabel htmlFor="local-pin">Entrar con PIN en este celular</FieldLabel>
             <Input
               id="local-pin"
@@ -335,7 +352,7 @@ function LocalSessionCard({
           <Button type="submit">Iniciar sesión local</Button>
         </form>
       ) : (
-        <div className="local-session">
+        <div className="my-[18px] flex flex-wrap items-center gap-3">
           <Badge variant="secondary">
             Sesión local:{" "}
             {authorization.authorizedUsers.find((person) => person.id === localUserId)?.email}
@@ -351,7 +368,7 @@ function LocalSessionCard({
           </Button>
         </div>
       )}
-      <p className="small-note">
+      <p className="my-3!">
         <Clock3 aria-hidden="true" /> Preparado {new Date(authorization.expiresAt).toLocaleString()}{" "}
         · operación offline siempre guarda persona y celular en su pendiente. Cerrar sesión no borra
         pendientes.
@@ -364,7 +381,7 @@ function LocalSessionCard({
       >
         Sincronizar pendientes
       </Button>
-    </section>
+    </Card>
   );
 }
 
@@ -413,30 +430,36 @@ function DeviceList({
   }
 
   return (
-    <section className="business-card">
-      <div className="business-section-title">
+    <Card>
+      <CardHeader>
         <div>
-          <p className="eyebrow">03 / CELULARES DEL NEGOCIO</p>
+          <CardEyebrow>03 / CELULARES DEL NEGOCIO</CardEyebrow>
           <h2>
             <Smartphone aria-hidden="true" /> Autorizaciones
           </h2>
         </div>
-      </div>
-      <div className="registered-devices">
+      </CardHeader>
+      <div className="grid gap-3">
         {devices.map((row) => (
-          <article key={row.id}>
-            <div>
-              <strong>{row.name}</strong>
-              <small>
+          <article
+            key={row.id}
+            data-testid="registered-device"
+            className="flex items-center justify-between gap-3.5 rounded-[14px] border border-border p-3.5 max-[701px]:flex-col max-[701px]:items-start"
+          >
+            <div className="min-w-0">
+              <strong className="block [overflow-wrap:anywhere]">{row.name}</strong>
+              <small className="mt-1 [overflow-wrap:anywhere]">
                 {row.status === "authorized" && new Date(row.expires_at).getTime() <= now
                   ? "Vencido · permite solo consulta y sincronización"
                   : row.status}{" "}
                 · vence {new Date(row.expires_at).toLocaleString()}
               </small>
-              {row.status === "lost" && <small>Motivo: {row.lost_reason}</small>}
+              {row.status === "lost" && (
+                <small className="mt-1 [overflow-wrap:anywhere]">Motivo: {row.lost_reason}</small>
+              )}
             </div>
             {row.status === "authorized" && canRevoke && (
-              <div className="device-actions">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   disabled={disabled}
@@ -479,7 +502,7 @@ function DeviceList({
           </article>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -627,7 +650,11 @@ export function DeviceSettings({ client, business, userId, permissions, onDevice
   }
 
   return (
-    <section id="dispositivos" className="device-settings" aria-labelledby="device-settings-title">
+    <section
+      id="dispositivos"
+      className="grid scroll-mt-[100px] gap-4 [&_[data-slot=card]_[data-slot=field-group]]:gap-4"
+      aria-labelledby="device-settings-title"
+    >
       <header>
         <h2 id="device-settings-title">Dispositivos</h2>
         <p>
@@ -636,7 +663,7 @@ export function DeviceSettings({ client, business, userId, permissions, onDevice
         </p>
       </header>
       {!localAuthorization && (!business || !canAuthorize) && (
-        <p className="small-note">
+        <p>
           Una persona con permiso debe preparar este celular antes de que puedas entrar con PIN.
         </p>
       )}
@@ -689,7 +716,7 @@ export function DeviceSettings({ client, business, userId, permissions, onDevice
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <p className="device-footnote">
+      <p className="py-3.5 text-[12px] text-muted-foreground">
         La autorización local conserva una copia de la última configuración. Las operaciones hechas
         después de una revocación se revisan al sincronizar; declarar pérdida conserva pendientes
         como no verificados.

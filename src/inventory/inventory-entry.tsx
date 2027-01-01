@@ -1,3 +1,4 @@
+import { Card, ItemCard } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -330,8 +331,8 @@ export function InventoryEntry({
   }
 
   return (
-    <section
-      className="business-card inventory-entry"
+    <Card
+      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring"
       id="registrar-entrada"
       tabIndex={-1}
       aria-labelledby="inventory-entry-title"
@@ -342,7 +343,7 @@ export function InventoryEntry({
         convierten a la unidad base del artículo.
       </p>
       <form onSubmit={(event) => void recordEntry(event)}>
-        <FieldGroup className="inventory-entry-fields">
+        <FieldGroup>
           <Field>
             <FieldLabel htmlFor="inventory-item">Artículo</FieldLabel>
             <select
@@ -413,7 +414,7 @@ export function InventoryEntry({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -448,10 +449,14 @@ export function PendingEntries({
 
   if (!drafts.length) return null;
   return (
-    <section className="business-card inventory-pending" id="entradas-pendientes" tabIndex={-1}>
+    <Card
+      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring"
+      id="entradas-pendientes"
+      tabIndex={-1}
+    >
       <h2>Entradas pendientes</h2>
       {drafts.map((draft) => (
-        <article className="member-card" key={draft.operationId}>
+        <ItemCard key={draft.operationId}>
           <strong>
             {items.find((item) => item.id === draft.itemId)?.name ?? "Artículo guardado"}
           </strong>
@@ -461,7 +466,7 @@ export function PendingEntries({
               : `${draft.quantity} ${draft.unit}`}{" "}
             · Pendiente de sincronizar
           </p>
-        </article>
+        </ItemCard>
       ))}
       <Button
         type="button"
@@ -470,6 +475,6 @@ export function PendingEntries({
       >
         Sincronizar ahora
       </Button>
-    </section>
+    </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ReceiptText } from "lucide-react";
@@ -36,10 +37,10 @@ export function SalesReceipt({
   const { business } = ctx;
 
   return (
-    <section className="business-card receipt">
-      <div className="business-section-title">
+    <Card className="border-seed">
+      <CardHeader>
         <div>
-          <p className="eyebrow">RECIBO INTERNO</p>
+          <CardEyebrow>RECIBO INTERNO</CardEyebrow>
           <h2>
             <ReceiptText aria-hidden="true" /> {receipt.business.name}
           </h2>
@@ -47,11 +48,11 @@ export function SalesReceipt({
         <Badge variant={receipt.syncStatus === "pending" ? "outline" : "secondary"}>
           {receipt.syncStatus === "pending" ? "Cobrado · pendiente de sincronizar" : "Cobrado"}
         </Badge>
-      </div>
+      </CardHeader>
       <p>
         {receipt.account.name} · Cobrado {new Date(receipt.paidAt).toLocaleString(business.locale)}
       </p>
-      <ul className="sales-lines">
+      <ul className="m-0 grid list-none gap-2.5 p-0 [&_li]:flex [&_li]:justify-between [&_li]:gap-4">
         {receipt.items.map((item) => (
           <li key={item.id}>
             <span>
@@ -93,10 +94,8 @@ export function SalesReceipt({
           receipt.business.locale,
         )}
       </p>
-      <p className="small-note">
-        Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.
-      </p>
-      <div className="sales-actions">
+      <p>Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.</p>
+      <div className="flex flex-wrap gap-2.5">
         {receipt.syncStatus !== "pending" && (
           <Button variant="outline" onClick={() => void loadReceipt(receiptAccountId)}>
             Consultar de nuevo
@@ -106,7 +105,7 @@ export function SalesReceipt({
           Nueva cuenta vinculada
         </Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -131,7 +130,7 @@ export function ReceiptCorrections({
 }) {
   const receiptProps = { ctx, receipt, receiptAccountId, loadReceipt };
   return (
-    <section className="business-card">
+    <Card>
       <h2>Correcciones y devoluciones</h2>
       <ReceiptHistory
         ctx={ctx}
@@ -144,7 +143,7 @@ export function ReceiptCorrections({
       )}
       <CorrectionForm {...receiptProps} />
       <ItemCancellationForm {...receiptProps} />
-    </section>
+    </Card>
   );
 }
 
@@ -164,8 +163,8 @@ export function ReceiptHistory({
   return (
     <>
       {(receipt.refunds?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">REEMBOLSOS REGISTRADOS</p>
+        <div className="grid gap-2.5">
+          <p>REEMBOLSOS REGISTRADOS</p>
           {refundReviews.some((review) => review.payment_id === receipt.payment.id) && (
             <p role="status">Reembolsos de más de un celular: requieren revisión humana.</p>
           )}
@@ -188,8 +187,8 @@ export function ReceiptHistory({
         </div>
       )}
       {(receipt.corrections?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">CORRECCIONES DEL REGISTRO</p>
+        <div className="grid gap-2.5">
+          <p>CORRECCIONES DEL REGISTRO</p>
           {receipt.corrections?.map((correction) => (
             <p key={`${correction.created_at}-${correction.received_minor_units}`}>
               Recibido corregido:{" "}
@@ -207,8 +206,8 @@ export function ReceiptHistory({
         </div>
       )}
       {(receipt.cancellations?.length ?? 0) > 0 && (
-        <div className="sales-history">
-          <p className="eyebrow">PRODUCTOS CANCELADOS</p>
+        <div className="grid gap-2.5">
+          <p>PRODUCTOS CANCELADOS</p>
           {receipt.cancellations?.map((cancellation) => (
             <p key={cancellation.id ?? cancellation.item_id}>
               {receipt.items.find((item) => item.id === cancellation.item_id)?.product_name} ·{" "}
@@ -402,7 +401,7 @@ export function RefundForm({
           />
         </Field>
         {!isOnline && (
-          <p className="small-note">
+          <p>
             El cobro está guardado en este celular; otro celular podría haberlo reembolsado. Se
             comprobará al sincronizar.
           </p>
@@ -554,9 +553,7 @@ export function CorrectionForm({
             required
           />
         </Field>
-        <p className="small-note">
-          La corrección conserva el cobro original y no registra una salida de caja.
-        </p>
+        <p>La corrección conserva el cobro original y no registra una salida de caja.</p>
         <Button
           type="submit"
           variant="outline"
@@ -709,12 +706,12 @@ export function ItemCancellationForm({
           />
         </Field>
         {business.refund_mode === "disabled" && (
-          <p className="small-note">
+          <p>
             No se puede cancelar un producto pagado mientras los reembolsos estén deshabilitados.
           </p>
         )}
         {cancelItemId && (
-          <p className="small-note">
+          <p>
             {itemFullyRefunded(receipt, cancelItemId)
               ? "El producto cuenta con reembolso completo."
               : "Primero registra el reembolso completo permitido del producto."}

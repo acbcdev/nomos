@@ -384,7 +384,7 @@ function Menu({
         />
         <Input
           type="search"
-          className="min-h-11 pl-9!"
+          className="pl-9"
           placeholder="Buscar producto"
           aria-label="Buscar producto"
           value={query}
@@ -481,7 +481,7 @@ function Round({
     <Button
       size="icon"
       variant="outline"
-      className="size-11 flex-none rounded-full"
+      className="size-11 flex-none"
       aria-label={label}
       disabled={disabled}
       onClick={onClick}

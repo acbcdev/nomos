@@ -1,3 +1,4 @@
+import { Card, ItemCard } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,14 +31,14 @@ function adjustmentLabel(kind: string) {
 
 function AdjustmentHistory({ adjustments }: { adjustments: InventoryAdjustment[] }) {
   return adjustments.map((adjustment) => (
-    <article className="member-card" key={adjustment.operation_id}>
+    <ItemCard key={adjustment.operation_id}>
       <strong>
         {adjustmentLabel(adjustment.kind)} · {adjustment.item_name} · {adjustment.quantity}
       </strong>
       <p>
         {adjustment.reason} · {new Date(adjustment.created_at).toLocaleString()}
       </p>
-    </article>
+    </ItemCard>
   ));
 }
 
@@ -95,9 +96,9 @@ export function InventoryAdjustments({
   }
 
   return (
-    <section
-      className="business-card"
+    <Card
       id="ajustar-inventario"
+      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring"
       tabIndex={-1}
       aria-labelledby="inventory-adjustments-title"
     >
@@ -196,7 +197,7 @@ export function InventoryAdjustments({
         </FieldGroup>
       </form>
       <AdjustmentHistory adjustments={adjustments} />
-    </section>
+    </Card>
   );
 }
 
@@ -240,7 +241,7 @@ export function ReactivationCount({
 
   if (!items.length) return null;
   return (
-    <section className="business-card">
+    <Card>
       <h2>Conteo físico para reactivar</h2>
       <p>
         Cuenta lo que existe hoy. Al activar Inventario, esos conteos fijarán el saldo inicial; las
@@ -273,6 +274,6 @@ export function ReactivationCount({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }

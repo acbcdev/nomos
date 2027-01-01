@@ -1,3 +1,4 @@
+import { Card, ItemCard } from "@/components/ui/card";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { State } from "@/business/page";
@@ -727,7 +728,7 @@ export function InventoryLinker({
   }
 
   return (
-    <section className="business-card mt-12">
+    <Card>
       <h2>Vincular compra y gasto</h2>
       <p>
         Los vínculos conectan registros existentes y no vuelven a contabilizar importes ni caja.
@@ -782,7 +783,7 @@ export function InventoryLinker({
         </Button>
       </FieldGroup>
       {links.map((item) => (
-        <article className="member-card" key={item.expense_operation_id}>
+        <ItemCard key={item.expense_operation_id}>
           <strong>
             {item.expense_description} ↔ {item.item_name}
           </strong>
@@ -790,8 +791,8 @@ export function InventoryLinker({
             {formatExpenseMoney(item.amount_minor_units, business)} ·{" "}
             {item.quantity_base ?? "cantidad desconocida"}
           </p>
-        </article>
+        </ItemCard>
       ))}
-    </section>
+    </Card>
   );
 }

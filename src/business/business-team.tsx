@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Users } from "lucide-react";
@@ -275,21 +276,24 @@ export function BusinessTeam({
   }
 
   return (
-    <section id="business-team" className="business-card">
-      <div className="business-section-title">
+    <Card id="business-team">
+      <CardHeader>
         <div>
-          <p className="eyebrow">02 / EQUIPO</p>
+          <CardEyebrow>02 / EQUIPO</CardEyebrow>
           <h2>
             <Users aria-hidden="true" /> Personas y permisos
           </h2>
         </div>
         <Badge variant="outline">Sin permisos por defecto</Badge>
-      </div>
-      <p className="small-note">
+      </CardHeader>
+      <p>
         La persona debe tener una cuenta. Añadirla al negocio no habilita acciones; puedes aplicar
         una plantilla o elegir permisos uno a uno.
       </p>
-      <form className="inline-form" onSubmit={(event) => void addMember(event)}>
+      <form
+        className="my-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3.5 max-[541px]:grid-cols-1"
+        onSubmit={(event) => void addMember(event)}
+      >
         <Field>
           <FieldLabel htmlFor="team-email">Correo de una persona registrada</FieldLabel>
           <Input
@@ -304,7 +308,7 @@ export function BusinessTeam({
           Añadir al equipo
         </Button>
       </form>
-      <div className="member-list">
+      <div className="grid gap-3">
         {members.map((member) => (
           <MemberCard
             key={member.user_id}
@@ -325,6 +329,6 @@ export function BusinessTeam({
           />
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

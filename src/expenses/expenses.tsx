@@ -24,7 +24,6 @@ import {
   type RunExpenseAction,
 } from "./expenses-panel";
 import { expenseStorage, type ExpenseDraft } from "./storage";
-import "../business/business.css";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;

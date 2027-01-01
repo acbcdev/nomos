@@ -7,7 +7,6 @@ import { ReceiptCorrections, SalesReceipt } from "./sales-receipt";
 import { CashMovement, CashStatus, CashSummaryCard, CloseCash, OpenCash } from "./sales-cash";
 import { SalesManualChat } from "./sales-manual-assistant";
 import { TablePanel } from "./table-panel";
-import "./sales.css";
 
 export type SalesState = ReturnType<typeof useSales>;
 

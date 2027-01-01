@@ -6,7 +6,6 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import "./local.css";
 import { createLocalStore, type LocalRecord } from "./storage";
 
 const store = createLocalStore();
@@ -66,22 +65,24 @@ export function LocalViability() {
   }
 
   return (
-    <div className="nomos-shell">
-      <main className="local-viability">
-        <a className="local-home" href="/">
+    <div>
+      <main className="max-w-[800px] pt-7 pb-12">
+        <a className="text-[18px] font-[650] text-(--ivory)" href="/">
           Nomos / Inicio ↗
         </a>
-        <header className="workspace-heading">
+        <header>
           <div>
-            <p className="eyebrow">03 / PREPARACIÓN</p>
-            <h1>Persistencia local</h1>
+            <p>03 / PREPARACIÓN</p>
+            <h1 className="my-3 text-[clamp(34px,6vw,54px)] leading-[1.12] font-[650] tracking-[-1.5px]">
+              Persistencia local
+            </h1>
             <p>
               Prueba de viabilidad. Guarda un registro sintético y recupéralo al abrir sin conexión.
             </p>
           </div>
         </header>
-        <section className="controls-panel" aria-labelledby="local-test-heading">
-          <div className="section-heading">
+        <section className="flex flex-col gap-5" aria-labelledby="local-test-heading">
+          <div>
             <h2 id="local-test-heading">Registro de prueba</h2>
             <Badge variant="outline">Solo en este dispositivo</Badge>
           </div>
@@ -115,8 +116,8 @@ export function LocalViability() {
             </Alert>
           )}
           <Separator />
-          <div className="local-record-heading">
-            <h3>Registros guardados</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-[15px] font-[650]">Registros guardados</h3>
             <Badge variant="secondary">
               {!loaded
                 ? "Pendientes sin consultar"
@@ -125,13 +126,15 @@ export function LocalViability() {
                   : `${pending} operaciones pendientes`}
             </Badge>
           </div>
-          <ul className="local-records">
+          <ul className="flex flex-col gap-3 text-[14px] [overflow-wrap:anywhere]">
             {records.map((record) => (
-              <li key={record.id}>{record.label}</li>
+              <li key={record.id} className="border-l-[3px] border-l-primary px-3 py-2">
+                {record.label}
+              </li>
             ))}
           </ul>
         </section>
-        <aside className="controls-panel" aria-label="Estado de la aplicación">
+        <aside className="flex flex-col gap-5" aria-label="Estado de la aplicación">
           <Badge variant="outline">
             {offlineReady || !!navigator.serviceWorker?.controller
               ? "Disponible sin conexión"
@@ -152,7 +155,7 @@ export function LocalViability() {
               </Button>
             </>
           )}
-          <p className="small-note">
+          <p>
             Esta prueba conserva datos en este navegador. Borrar sus datos elimina la única copia de
             los pendientes.
           </p>

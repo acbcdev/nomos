@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Save } from "lucide-react";
@@ -109,7 +110,7 @@ function ModuleChoices({
   onChange: (modules: string[]) => void;
 }) {
   return (
-    <fieldset className="module-fieldset">
+    <fieldset className="m-0 mt-7 min-w-0 border-0 p-0 [&_legend]:mb-3 [&_legend]:p-0 [&_legend]:text-base [&_legend]:font-bold">
       <legend>Módulos del negocio</legend>
       <div className="divide-y divide-border border-y border-border">
         {modules.map((item) => {
@@ -161,7 +162,7 @@ function AccentChoice({
   onChange: (accent: string) => void;
 }) {
   return (
-    <fieldset className="accent-fieldset">
+    <fieldset className="m-0 mt-7 min-w-0 border-0 p-0 [&_legend]:mb-3 [&_legend]:p-0 [&_legend]:text-base [&_legend]:font-bold">
       <legend>Apariencia</legend>
       <p className="mb-3 text-[0.8125rem] text-muted-foreground">
         La paleta define el papel, la barra lateral y el acento del negocio. Claro u oscuro sigue al
@@ -542,15 +543,11 @@ export function BusinessSettings({
   }
 
   return (
-    <form
-      id="business-settings"
-      className="business-card"
-      onSubmit={(event) => void saveSettings(event)}
-    >
+    <Card id="business-settings" as="form" onSubmit={(event) => void saveSettings(event)}>
       <input type="hidden" name="accent" value={business.accent} />
-      <div className="business-section-title">
+      <CardHeader>
         <div>
-          <p className="eyebrow">01 / NEGOCIO</p>
+          <CardEyebrow>01 / NEGOCIO</CardEyebrow>
           <h2>Identidad y operación</h2>
         </div>
         <div>
@@ -559,7 +556,7 @@ export function BusinessSettings({
             Guardar cambios
           </Button>
         </div>
-      </div>
+      </CardHeader>
       {pendingDevices.length > 0 && (
         <Alert role="status">
           <AlertTitle>Celulares sin la configuración vigente</AlertTitle>
@@ -575,7 +572,7 @@ export function BusinessSettings({
           <p className="mb-3 text-[0.75rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             Identidad
           </p>
-          <div className="business-form-grid">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-[18px]">
             <IdentityFields business={business} />
           </div>
         </div>
@@ -583,7 +580,7 @@ export function BusinessSettings({
           <p className="mb-3 text-[0.75rem] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             Cobros y operación
           </p>
-          <div className="business-form-grid">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-[18px]">
             <OperationRules rules={rules} onChange={setRules} />
             <OfflineLimits business={business} />
           </div>
@@ -599,6 +596,6 @@ export function BusinessSettings({
       <div className="mt-7 border-t border-border pt-6">
         <AccentChoice accent={business.accent} onChange={onAccentChange} />
       </div>
-    </form>
+    </Card>
   );
 }

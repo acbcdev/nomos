@@ -22,8 +22,6 @@ import { InventoryHistory } from "./inventory-history";
 import { InventoryLedger, ItemFicha } from "./inventory-ledger";
 import { InventoryStock } from "./inventory-stock";
 import { client, useInventory } from "./use-inventory";
-import "../business/business.css";
-import "./inventory.css";
 
 type InventoryData = ReturnType<typeof useInventory>;
 
@@ -293,7 +291,7 @@ function InventoryDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="font-serif text-[1.375rem] font-normal">{title}</DialogTitle>
         </DialogHeader>
@@ -322,7 +320,10 @@ function FeedbackBanner({
 }) {
   if (!error && !notice) return null;
   return (
-    <div className="inventory-feedback" data-error={Boolean(error)}>
+    <div
+      className="fixed right-4 bottom-4 z-10 flex w-[min(calc(100%-32px),460px)] items-center justify-between gap-2 rounded-lg border border-[color-mix(in_oklab,var(--ok)_32%,var(--border))] bg-[color-mix(in_oklab,var(--ok)_14%,var(--card))] py-[9px] pr-[7px] pl-3 text-[0.8125rem] font-semibold text-foreground shadow-[0_4px_14px_rgb(0_0_0/0.1)] data-[error=true]:border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] data-[error=true]:bg-[color-mix(in_oklab,var(--destructive)_12%,var(--card))] data-[error=true]:text-destructive [&_button]:grid [&_button]:size-11 [&_button]:flex-none [&_button]:place-items-center [&_button]:rounded-lg [&_button:hover]:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+      data-error={Boolean(error)}
+    >
       {error ? <p role="alert">{error}</p> : <p role="status">{notice}</p>}
       <button type="button" aria-label="Cerrar aviso" onClick={onClose}>
         <X size={19} aria-hidden="true" />
@@ -379,7 +380,7 @@ export function Inventory() {
       <main
         id="business-content"
         tabIndex={-1}
-        className="inventory-page mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-20 outline-none min-[860px]:pt-8"
+        className="**:data-[slot=item-card]:my-2 **:data-[slot=item-card]:rounded-lg **:data-[slot=item-card]:px-[13px] **:data-[slot=item-card]:py-2.5 [&_[data-slot=card]_p]:text-[0.875rem] mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-20 outline-none min-[860px]:pt-8"
       >
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <PageHead eyebrow="Gestión" title="Inventario" className="mb-0!">

@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -25,7 +26,6 @@ import type {
   Member,
   Product,
 } from "./business-types";
-import "./business.css";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -61,7 +61,7 @@ function SignIn({ client, feedback }: { client: BackendClient; feedback: Feedbac
   }
 
   return (
-    <section className="business-card">
+    <Card>
       <h2>Inicia sesión</h2>
       <p>Esta configuración se guarda en el negocio y su equipo.</p>
       <form onSubmit={(event) => void authenticate(false, event)}>
@@ -89,7 +89,7 @@ function SignIn({ client, feedback }: { client: BackendClient; feedback: Feedbac
               required
             />
           </Field>
-          <div className="business-actions">
+          <div className="flex items-center gap-3">
             <Button type="submit" disabled={feedback.working}>
               Iniciar sesión
             </Button>
@@ -104,7 +104,7 @@ function SignIn({ client, feedback }: { client: BackendClient; feedback: Feedbac
           </div>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -141,7 +141,7 @@ function CreateBusiness({
   }
 
   return (
-    <section className="business-card">
+    <Card>
       <h2>Crea el negocio</h2>
       <p>
         La persona que lo crea recibe permisos iniciales de configuración, equipo, catálogo y
@@ -164,19 +164,19 @@ function CreateBusiness({
           </Button>
         </FieldGroup>
       </form>
-    </section>
+    </Card>
   );
 }
 
 function ConsultAccess() {
   return (
-    <section className="business-card">
+    <Card>
       <h2>Acceso de consulta</h2>
       <p>
         No tienes permisos de configuración, equipo ni catálogo. Una persona autorizada puede
         asignarlos desde esta pantalla.
       </p>
-    </section>
+    </Card>
   );
 }
 

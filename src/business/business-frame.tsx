@@ -205,7 +205,7 @@ export function BusinessFrame({
                 render={
                   <Button
                     variant="ghost"
-                    size="icon-sm"
+                    size="compact"
                     className="-ml-2.5 min-[860px]:hidden"
                     aria-label="Abrir navegación"
                   />
@@ -215,7 +215,7 @@ export function BusinessFrame({
               </DialogTrigger>
               <DialogContent
                 data-sidebar
-                className="top-0 left-0 flex h-dvh w-[min(290px,calc(100%-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-auto overscroll-contain rounded-none! border-r border-border bg-background px-8! pt-8! pb-6! text-[0.9375rem] ring-0 max-h-none! duration-200 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left sm:max-w-none"
+                className="top-0 left-0 flex h-dvh w-[min(290px,calc(100%-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-auto overscroll-contain rounded-none border-r border-border bg-background px-8 pt-8 pb-6 text-[0.9375rem] ring-0 max-h-none duration-200 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left sm:max-w-none"
               >
                 <DialogHeader className="sr-only">
                   <DialogTitle>Navegación</DialogTitle>

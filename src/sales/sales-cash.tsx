@@ -64,7 +64,7 @@ export function OpenCash({
               required
             />
           </Field>
-          <fieldset className="sales-participants">
+          <fieldset className="grid gap-2.5 rounded-xl border border-border p-3 [&_label]:grid [&_label]:grid-cols-[auto_1fr] [&_label]:items-center [&_label]:gap-x-2.5 [&_label]:gap-y-1 [&_label_small]:col-start-2 [&_label_small]:text-muted-foreground [&_legend]:px-1 [&_legend]:text-[0.9rem] [&_legend]:font-semibold">
             <legend>Celulares que participarán en esta caja</legend>
             {participantDevices.map((participant) => (
               <label key={participant.device_id}>

@@ -1,3 +1,4 @@
+import { Card, CardEyebrow, CardHeader } from "@/components/ui/card";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Check, CircleAlert, Send, Sparkles, X } from "lucide-react";
@@ -420,13 +421,16 @@ function ProposalCard({
   const [correction, setCorrection] = useState("");
   const invalid = validateManualSalesProposal(proposal, context);
   return (
-    <div className="assistant-proposal" aria-live="polite">
-      <div className="business-section-title">
+    <div
+      className="grid gap-3.5 rounded-2xl border border-border bg-card p-4 [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere] [&_dl]:m-0 [&_dl]:grid [&_dl]:gap-2 [&_dl_div]:grid [&_dl_div]:grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] [&_dl_div]:gap-3 [&_dl_div]:border-b [&_dl_div]:border-border [&_dl_div]:pb-2 [&_dt]:font-semibold [&_h3]:m-0"
+      aria-live="polite"
+    >
+      <CardHeader>
         <h3>{actionNames[proposal.action]}</h3>
         <Badge variant="outline">Pendiente de revisión</Badge>
-      </div>
+      </CardHeader>
       {latency !== null && (
-        <p className="small-note">
+        <p>
           Propuesta preparada en {Math.round(latency)} ms. También puedes usar los controles
           directos.
         </p>
@@ -452,7 +456,7 @@ function ProposalCard({
           placeholder="Responde la aclaración o corrige la propuesta"
         />
       </Field>
-      <div className="sales-actions">
+      <div className="flex flex-wrap gap-2.5">
         <Button type="button" disabled={working || Boolean(invalid)} onClick={onApprove}>
           Aprobar y continuar
           <Check data-icon="inline-end" aria-hidden="true" />
@@ -548,16 +552,16 @@ export function ManualAssistant({
     );
   }
   return (
-    <section className="business-card manual-assistant" aria-labelledby="manual-assistant-title">
-      <div className="business-section-title">
+    <Card aria-labelledby="manual-assistant-title">
+      <CardHeader>
         <div>
-          <p className="eyebrow">03 / ASISTENCIA</p>
+          <CardEyebrow>03 / ASISTENCIA</CardEyebrow>
           <h2 id="manual-assistant-title">
             <Sparkles aria-hidden="true" /> Chat de ventas
           </h2>
         </div>
         <Badge variant="outline">Manual</Badge>
-      </div>
+      </CardHeader>
       <p>
         Escribe una petición. Revisa destino, cantidades y efecto antes de aprobar. El chat nunca
         ejecuta una operación por sí solo.
@@ -577,9 +581,7 @@ export function ManualAssistant({
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
           />
-          <p className="small-note">
-            Solo se conserva en la memoria de esta pantalla; no se guarda ni sincroniza.
-          </p>
+          <p>Solo se conserva en la memoria de esta pantalla; no se guarda ni sincroniza.</p>
         </Field>
         <Field>
           <FieldLabel htmlFor="assistant-model">Modelo de OpenAI</FieldLabel>
@@ -608,7 +610,7 @@ export function ManualAssistant({
         )}
       </FieldGroup>
       {settings && (
-        <p className="small-note">
+        <p>
           Consumo estimado hoy: ${settings.daily_cost_usd.toFixed(6)} de $
           {settings.daily_limit_usd.toFixed(2)} USD. El costo usa las tarifas que configuraste;
           revísalas con tu proveedor.
@@ -655,6 +657,6 @@ export function ManualAssistant({
         </Alert>
       )}
       {notice && <p role="status">{notice}</p>}
-    </section>
+    </Card>
   );
 }

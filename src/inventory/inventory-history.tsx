@@ -57,7 +57,7 @@ export function InventoryHistory({
     : adjustments;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inventory-history-dialog sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl [&_h3]:text-[0.9375rem] [&_h3]:font-bold [&_li]:grid [&_li]:gap-0.5 [&_li]:rounded-lg [&_li]:border [&_li]:border-border [&_li]:px-[11px] [&_li]:py-2 [&_section>p]:text-[0.75rem] [&_section>p]:text-muted-foreground [&_time]:text-[0.75rem] [&_time]:text-muted-foreground [&_ul]:mt-1.5 [&_ul]:grid [&_ul]:gap-[5px]">
         <DialogHeader>
           <DialogTitle>{item?.name ?? "Movimientos de Inventario"}</DialogTitle>
           <DialogDescription>
@@ -67,7 +67,7 @@ export function InventoryHistory({
           </DialogDescription>
         </DialogHeader>
         {!online && (
-          <p className="inventory-history-note">
+          <p className="rounded-lg px-[11px] py-2 text-(--warn)">
             Estás sin conexión. El historial puede no estar disponible o no incluir los últimos
             movimientos.
           </p>
