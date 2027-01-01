@@ -1,3 +1,4 @@
+import type { BackendClient } from "@/business/business-types";
 import type { InventoryItemSnapshot } from "./storage";
 
 export const units = ["mg", "g", "kg", "ml", "l", "unit"] as const;
@@ -102,4 +103,12 @@ export type Feedback = {
   perform: (task: () => Promise<void>, options?: { keepNotice?: boolean }) => Promise<void>;
   fail: (message: string) => void;
   confirm: (message: string) => void;
+};
+
+/** What every block of Administración needs, including how to reload after a write. */
+export type AdministrationSection = {
+  client: BackendClient;
+  business: Business;
+  feedback: Feedback;
+  onSaved: () => Promise<void>;
 };

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { InventoryWorkspace, type InventoryWorkspaceProps } from "./inventory";
+import { InventoryWorkspace, type InventoryWorkspaceProps } from "./inventory-workspace";
 import type { BackendClient } from "@/business/business-types";
 import type { Feedback, InventoryItem } from "./inventory-model";
 

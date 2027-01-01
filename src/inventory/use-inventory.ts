@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBackendClient, getSession } from "@/backend/client";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
+import {
+  getLocalActiveUser,
+  readLocalAuthorizations,
+  localDeviceId,
+} from "@/devices/local-authorization";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { inventoryStorage, type InventoryDraft } from "./storage";
 import {
@@ -22,15 +26,6 @@ import {
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const client = url && key ? createBackendClient(url, key) : null;
-
-function deviceId() {
-  let id = localStorage.getItem("nomos-sync-device-id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("nomos-sync-device-id", id);
-  }
-  return id;
-}
 
 /** Loads Inventario for the signed-in person, online from the backend or offline from this device. */
 export function useInventory() {
@@ -112,7 +107,7 @@ export function useInventory() {
     setOfflineSnapshotMissing(false);
     const local =
       authorizations.find(
-        (entry) => entry.businessId === businessId && entry.deviceId === deviceId(),
+        (entry) => entry.businessId === businessId && entry.deviceId === localDeviceId(),
       ) ?? null;
     setAuthorization(local);
     setActor(getLocalActiveUser(businessId));
@@ -256,3 +251,5 @@ export function useInventory() {
     syncDraft,
   };
 }
+
+export type InventoryData = ReturnType<typeof useInventory>;
