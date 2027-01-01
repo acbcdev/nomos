@@ -194,3 +194,39 @@ function Tile({
     </button>
   );
 }
+
+/** On narrow screens the floor scrolls away, so tables can also be switched next to the panel. */
+export function TablePicker({
+  tables,
+  selectedId,
+  onSelect,
+}: {
+  tables: TableView[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <ul
+      aria-label="Cambiar de mesa"
+      className="sticky top-[var(--frame-bar,4.25rem)] z-2 grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1 border-b border-border bg-background py-2 min-[900px]:hidden"
+    >
+      {tables
+        .toSorted((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }))
+        .map((table) => (
+          <li key={table.id}>
+            <button
+              type="button"
+              className="min-h-11 w-full rounded-lg bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] font-serif tabular-nums [--c:var(--foreground)] data-[state=occupied]:bg-[color-mix(in_oklab,var(--c)_25%,var(--card))] data-[tone=info]:[--c:var(--info)] data-[tone=ok]:[--c:var(--ok)] data-[tone=warn]:[--c:var(--warn)] aria-pressed:bg-(--c)! aria-pressed:text-background"
+              data-state={table.status === "occupied" ? "occupied" : "free"}
+              data-tone={tableTones[table.attention]}
+              aria-pressed={table.id === selectedId}
+              aria-label={`Cambiar a ${table.name}, ${tableAttention[table.attention].label.toLocaleLowerCase("es")}`}
+              onClick={() => onSelect(table.id)}
+            >
+              {table.name.match(/\S+$/)?.[0].slice(0, 4)}
+            </button>
+          </li>
+        ))}
+    </ul>
+  );
+}

@@ -76,6 +76,15 @@ export function CashKeypadDialog({
   const [raw, setRaw] = useState(initialValue);
   const [method, setMethod] = useState<OtherMethod | "efectivo">("efectivo");
   const [reference, setReference] = useState("");
+  const [sending, setSending] = useState(false);
+
+  /** One confirmation is one charge, however many times the button is tapped. */
+  function send(confirmed: void | Promise<void>) {
+    setSending(true);
+    void Promise.resolve(confirmed)
+      .then(() => onOpenChange(false))
+      .finally(() => setSending(false));
+  }
   const offered =
     mode === "collect" && onConfirmMethod
       ? otherMethods.filter(([id]) => payment?.methods.includes(id))
@@ -151,11 +160,8 @@ export function CashKeypadDialog({
               </Button>
               <Button
                 type="button"
-                onClick={() =>
-                  void Promise.resolve(onConfirmMethod(method, reference.trim())).then(() =>
-                    onOpenChange(false),
-                  )
-                }
+                disabled={sending}
+                onClick={() => send(onConfirmMethod(method, reference.trim()))}
               >
                 Confirmé el pago por {methodLabel(method)}
               </Button>
@@ -249,14 +255,7 @@ export function CashKeypadDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Volver
               </Button>
-              <Button
-                type="button"
-                disabled={!ok}
-                onClick={() => {
-                  if (!ok) return;
-                  void Promise.resolve(onConfirm(raw)).then(() => onOpenChange(false));
-                }}
-              >
+              <Button type="button" disabled={!ok || sending} onClick={() => send(onConfirm(raw))}>
                 {actionText}
               </Button>
             </div>

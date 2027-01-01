@@ -20,7 +20,7 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 | Login | Sin ruta propia; formulario de acceso en `/configuracion` (`BusinessSetup`). | Existe como flujo de autenticación integrado en Configuración. | Decidir si necesita una vista de login dedicada y definir retorno al Home (`/`) después de iniciar sesión. Diseñar errores, sesión existente y recuperación de acceso. Dirección (2026-12-14): entrada por correo o teléfono invitados por quien administra (ver sección 8). |
 | Preparación de dispositivo | `/configuracion#dispositivos` (`DeviceSettings`); `/turno` solo redirige. | La preparación, renovación y gestión de pérdidas requieren permisos; el ingreso con PIN funciona en un celular ya preparado. | Mejorar la guía del flujo y los estados vencido, revocado, sin conexión y sin autorización. Dirección (2026-12-14): dejar de ser el primer paso; el celular se registra al primer ingreso de la persona (ver sección 8). |
 | Ventas | `/ventas` (`Sales`) | Existe: caja, venta/cuenta, pagos, servicio por mesa, preparación/entrega, traslados y revisiones/correcciones. | Reorganizar por tareas; muchas funciones viven en una sola vista. |
-| Mesas | `/ventas#mesas` | Existe como sección de Ventas, no como pantalla independiente. | Organizar el servicio del momento: comandas, cuentas, cobros y acceso a caja. Decidir si conviene una vista propia. |
+| Mesas | `/ventas#mesas` | Es la pantalla completa de `/ventas` (`SalesDesk`), con una sola entrada en el menú: «Mesas», o «Ventas» si el negocio no usa mesas. | — |
 | Pedidos programados (**Encargos**) | Sin vista propia en producción | No existe en el código: ni ruta, ni tabla, ni RPC. `pedidos` es hoy la llave de módulo de ventas y caja (`enabled_modules`), no encargos. El destino «Pedidos» abre `/ventas`. | Referencia: `prototypes/encargos/` (ver «Decisiones del prototipo de Encargos»). Reservar «Encargos» para entregas posteriores; ventas y caja siguen en Mesas. |
 | Caja | sección dentro de `/ventas` | Existe: abrir, movimientos y cierre. | Dar acceso desde Mesas para la operación del turno; queda por decidir si Caja será una sección o una vista propia. |
 | Revisión de operaciones | sección dentro de `/ventas` | Existe: operaciones no verificadas, horas, cierres incompletos y conflictos de cobro/reembolso. | No hay bandeja independiente; diseñar priorización, filtros, detalle y resolución sin perder contexto. |
@@ -152,7 +152,7 @@ Referencia viva: `prototypes/caja/` (variante **Panel**), sobre el marco de `pro
 Falta para implementar:
 
 - [ ] Confirmar si quien solo tiene `cash.collect` debe ver el efectivo esperado (en producción el resumen se muestra a quien opera ventas; arqueo a ciegas es una alternativa).
-- [ ] Mesas no tiene columna derecha: decidir cómo se llega a Caja desde ahí (hoy el panel solo existe en Inicio).
+- [x] Mesas no tiene columna derecha: decidir cómo se llega a Caja desde ahí (hoy el panel solo existe en Inicio).
 - [ ] La frase de Inicio «Caja abierta desde las 8:02…» está fija en el prototipo; debe salir del estado real de la caja (abierta, por abrir, cerrada).
 - [ ] `exact` en `cash_entry_mode` para el conteo del cierre, y las preguntas de medios de pago que afectan al cierre (ver «Cambios de dominio que exige el medio de pago»).
 
@@ -207,19 +207,31 @@ Falta para implementar:
 
 ## 3. Ventas y mesas (`/ventas`)
 
-- [ ] Separar por tarea: **Mesas** para comandas, cuentas, cobros y caja durante el servicio; **Pedidos** para encargos de entrega posterior. Definir enlaces directos y estado activo.
-- [ ] Decidir dónde quedan las ventas inmediatas sin mesa (mostrador o para llevar).
+- [x] Separar por tarea: **Mesas** para comandas, cuentas, cobros y caja durante el servicio; **Pedidos** para encargos de entrega posterior. Definir enlaces directos y estado activo.
+- [x] Decidir dónde quedan las ventas inmediatas sin mesa (mostrador o para llevar).
 - [x] Diseñar inicio de sesión, dispositivo sin preparar, falta de permiso y módulo desactivado.
 - [x] Simplificar el flujo de caja: abrir, consultar movimientos, registrar entrada/salida y cerrar turno.
-- [ ] Simplificar apertura de cuenta, modo de servicio y selección de mesa.
-- [ ] Rediseñar búsqueda/selección de productos, captura de cantidad o importe y agregado a la cuenta.
-- [ ] Hacer visible el resumen de cuenta y el siguiente paso: cobrar, seguir atendiendo o entregar.
+- [x] Simplificar apertura de cuenta, modo de servicio y selección de mesa.
+- [x] Rediseñar búsqueda/selección de productos, captura de cantidad o importe y agregado a la cuenta.
+- [x] Hacer visible el resumen de cuenta y el siguiente paso: cobrar, seguir atendiendo o entregar.
 - [x] Diseñar pago, cambio, recibo y confirmación para operación rápida en móvil.
-- [ ] Ordenar preparación, entrega, separación de productos y traslado entre cuentas.
+- [x] Ordenar preparación, entrega, separación de productos y traslado entre cuentas.
 - [ ] Agrupar correcciones, cancelaciones, devoluciones y sus motivos en un flujo entendible.
 - [x] Diseñar las revisiones de cobros, reembolsos, horarios y cierres incompletos como una bandeja priorizada.
 - [x] Hacer visible qué quedó guardado localmente y qué falta sincronizar.
 - [ ] Revisar estados vacíos, carga, error, cuenta cerrada, conflicto y acción bloqueada.
+
+### Decisiones de la pantalla Mesas (2027-01-01)
+
+En producción en `src/sales/sales-desk.tsx`.
+
+- **Una sola pantalla:** plano y «Cobrado» a la izquierda; a la derecha, una cosa a la vez: la cola «Por atender», la mesa tocada, la venta directa o el cambio del último cobro. En el celular esa columna queda debajo del plano y la pantalla baja sola hasta ella.
+- **«Por atender» reemplaza Ronda y Foco:** cada cuenta abierta, ordenada por urgencia, con su siguiente paso a un toque (Entregar, Lista, Cobrar).
+- **Mesa libre:** tocarla muestra el menú; la cuenta se abre al guardar los primeros productos, sin pedir nombre.
+- **«Entregar N y cobrar»:** el botón de cobro marca lo que falta entregar. Queda entregado aunque se cancele el cobro.
+- **Venta directa:** productos, cobro y cambio se guardan juntos. Las cuentas abiertas sin mesa están en «Para llevar».
+- **Caja:** botón con el efectivo esperado junto al título; abre movimientos y cierre. Con la caja cerrada, «Abre la caja» ocupa la columna derecha.
+- **Plano:** se edita solo en Configuración › Mesas.
 
 ## 4. Inventario (`/inventario`)
 

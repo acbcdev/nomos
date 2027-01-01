@@ -40,12 +40,23 @@ function Destination({
   );
 }
 
+/** Pedidos and Mesas are the same screen: one destination, named after what the business uses. */
+function destinations(links: BusinessLink[]) {
+  const tables = links.find((link) => link.key === "mesas");
+  return links.flatMap((link) => {
+    if (link.key === "mesas" && links.some(({ key }) => key === "pedidos")) return [];
+    if (link.key === "pedidos") return [{ ...link, label: tables ? "Mesas" : "Ventas" }];
+    return [link];
+  });
+}
+const sameScreen = (key: BusinessDestination) => (key === "mesas" ? "pedidos" : key);
+
 // Text sidebar: Inicio leads Servicio; groups without authorized destinations disappear.
 export function BusinessNavigation({ links, active, onNavigate }: Props) {
   return (
     <nav aria-label="Módulos disponibles">
       {groups.map((group, index) => {
-        const items = links.filter((link) => group.modules.includes(link.key));
+        const items = destinations(links).filter((link) => group.modules.includes(link.key));
         if (!items.length && index > 0) return null;
         return (
           <section key={group.label}>
@@ -64,7 +75,7 @@ export function BusinessNavigation({ links, active, onNavigate }: Props) {
                   key={link.key}
                   href={link.href}
                   label={link.label}
-                  current={active === link.key}
+                  current={sameScreen(active) === sameScreen(link.key)}
                   onNavigate={onNavigate}
                 />
               ))}

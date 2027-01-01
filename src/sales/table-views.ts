@@ -1,3 +1,4 @@
+import type { Line as SalesLine } from "./sales-model";
 import type { SaleAccount, SaleItem, SaleTable } from "./storage";
 
 type Account = Pick<
@@ -15,7 +16,14 @@ type Line = Pick<SaleItem, "quantity" | "service_status" | "ready_quantity" | "d
 
 type PaymentTiming = Record<Account["service_mode"], "before_service" | "after_service">;
 
-type Attention = "deliver" | "pay" | "prepare" | "capture" | "active" | "release" | "available";
+export type Attention =
+  | "deliver"
+  | "pay"
+  | "prepare"
+  | "capture"
+  | "active"
+  | "release"
+  | "available";
 
 export const tableAttention: Record<Attention, { label: string; priority: number }> = {
   deliver: { label: "Por entregar", priority: 0 },
@@ -37,7 +45,7 @@ export const tableTones = {
   available: "none",
 } as const satisfies Record<Attention, "ok" | "warn" | "info" | "none">;
 
-function accountAttention(
+export function accountAttention(
   account: Account,
   lines: Line[] | undefined,
   timings: PaymentTiming,
@@ -106,3 +114,23 @@ export function describeSalesTables(
 }
 
 export type TableView = ReturnType<typeof describeSalesTables>[number];
+
+/** The place of the accounts opened without a table. */
+export const noTable = "sin-mesa";
+
+/** Units of a line by where they are: still to make, ready to take out, or handed over. */
+export function served(line: SalesLine) {
+  const units = line.quantity ?? 1;
+  const delivered = line.delivered_quantity ?? (line.service_status === "delivered" ? units : 0);
+  const ready = line.ready_quantity ?? 0;
+  return { ready, waiting: Math.max(0, units - ready - delivered), delivered };
+}
+
+/** One movement per line that hands over everything that is left. */
+export const undelivered = (lines: SalesLine[]) =>
+  lines.flatMap((item) => {
+    const { ready, waiting } = served(item);
+    return ready + waiting
+      ? [{ item, movement: "delivered" as const, quantity: String(ready + waiting) }]
+      : [];
+  });

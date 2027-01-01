@@ -20,7 +20,13 @@ type Props = {
   contentId?: string;
   operator?: string | null;
   device?: string | null;
-  pending?: { count: number; scope: "negocio" | "ventas" };
+  pending?: {
+    count: number;
+    scope: "negocio" | "ventas";
+    syncing?: boolean;
+    /** Sends what is pending and brings what others did. */
+    onSync?: () => void;
+  };
   children: ReactNode;
 };
 
@@ -133,6 +139,16 @@ function Status({
       >
         <p className="mb-1 font-semibold wrap-anywhere">{heading}</p>
         <p role="status">{statusDetail(online, count, pending?.scope)}</p>
+        {pending?.onSync && (
+          <Button
+            variant="outline"
+            className="mt-3 w-full"
+            disabled={!online || pending.syncing}
+            onClick={pending.onSync}
+          >
+            {pending.syncing ? "Sincronizando…" : count ? "Sincronizar ahora" : "Actualizar"}
+          </Button>
+        )}
       </div>
     </div>
   );

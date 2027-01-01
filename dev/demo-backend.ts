@@ -78,7 +78,8 @@ export class DemoBackend {
   static async start() {
     // Money and quantities travel as JSON numbers, as PostgREST sends them.
     const db = await PGlite.create({
-      parsers: { [types.INT8]: Number, [types.NUMERIC]: Number },
+      // Like PostgREST: plain numbers, and calendar dates as text.
+      parsers: { [types.INT8]: Number, [types.NUMERIC]: Number, [types.DATE]: String },
     });
     await db.exec(platform);
     await db.exec(readFileSync(migration, "utf8"));

@@ -76,10 +76,7 @@ test("el marco real agrupa los destinos del negocio y mantiene los atajos móvil
     "href",
     "/inventario",
   );
-  await expect(sidebar.getByRole("link", { name: "Mesas" })).toHaveAttribute(
-    "href",
-    "/ventas#mesas",
-  );
+  await expect(sidebar.getByRole("link", { name: "Mesas" })).toHaveAttribute("href", "/ventas");
   await expect(sidebar.getByRole("link", { name: "Gastos" })).toHaveCount(0);
 
   if (isMobile) {

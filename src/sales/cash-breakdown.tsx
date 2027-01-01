@@ -50,10 +50,8 @@ export function CashOverview({
   online?: boolean;
   compact?: boolean;
 }) {
-  const { opening, expected, movedIn, movedOut, netSales, hasLost, partial } = summarizeCash(
-    summary,
-    pendingCount,
-  );
+  const { opening, expected, movedIn, movedOut, expenses, netSales, hasLost, partial } =
+    summarizeCash(summary, pendingCount);
   const statusText = hasLost
     ? "Cierre con revisión · celular perdido"
     : !online
@@ -102,6 +100,14 @@ export function CashOverview({
         <dd className="border-t border-border py-2 font-medium tabular-nums">
           {signedMoney(-movedOut, business)}
         </dd>
+        {expenses > ZERO && (
+          <>
+            <dt className="border-t border-border py-2 text-muted-foreground">Gastos</dt>
+            <dd className="border-t border-border py-2 font-medium tabular-nums">
+              {signedMoney(-expenses, business)}
+            </dd>
+          </>
+        )}
         {Object.entries(summary.collected_by_method ?? {}).map(([method, amount]) => (
           <Fragment key={method}>
             <dt className="border-t border-border py-2 text-muted-foreground">

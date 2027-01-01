@@ -300,6 +300,7 @@ export function salesView(source: BusinessCopy, pending: PendingOperation[]) {
           name: product.name,
           price_minor_units: String(product.price),
           sale_mode: product.sale_mode,
+          category: product.category,
         }) as Product,
     );
 
@@ -433,18 +434,20 @@ export function salesView(source: BusinessCopy, pending: PendingOperation[]) {
     const { efectivo = 0, ...others } = byMethod;
     const sum = (rows: { amount: number | null }[]) =>
       rows.reduce((total, entry) => total + entry.amount!, 0);
+    const expenses = sum(copy.expenses.filter((entry) => entry.cash_register_id === register.id));
     const expected =
       register.opening_amount! +
       efectivo -
       sum(refunded) +
       sum(movements.filter((entry) => entry.direction === "in")) -
       sum(movements.filter((entry) => entry.direction === "out")) -
-      sum(copy.expenses.filter((entry) => entry.cash_register_id === register.id));
+      expenses;
     cashSummary = {
       register: cash,
       expected_amount_minor_units: String(expected),
       time_review_pending: false,
       refund_review_pending: false,
+      expenses_minor_units: String(expenses),
       collected_by_method: Object.fromEntries(
         Object.entries(others).map(([method, amount]) => [method, String(amount)]),
       ),
