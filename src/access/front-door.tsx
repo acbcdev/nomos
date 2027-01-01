@@ -1,5 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessPage, hasEntered } from "./access-page";
+import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
+import { AccessPage } from "./access-page";
+
+/** Whether someone is already working on this device. */
+async function hasEntered() {
+  return (await readLocalAuthorizations()).some((saved) => getLocalActiveUser(saved.businessId));
+}
 
 /**
  * Shows the entry in place of any screen while nobody has entered on this device.

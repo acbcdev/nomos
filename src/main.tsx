@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./app.tsx";
@@ -14,15 +14,14 @@ import { FrontDoor } from "./access/front-door";
 
 const path = window.location.pathname;
 
-function Screen() {
-  if (path === "/ventas") return <Sales />;
-  if (path === "/encargos") return <ScheduledOrders />;
-  if (path === "/gastos") return <Expenses />;
-  if (path === "/inventario") return <Inventory />;
-  if (path === "/notas") return <Notes />;
-  if (path === "/configuracion") return <BusinessSetup />;
-  return <App />;
-}
+const screens: Record<string, ReactNode> = {
+  "/ventas": <Sales />,
+  "/encargos": <ScheduledOrders />,
+  "/gastos": <Expenses />,
+  "/inventario": <Inventory />,
+  "/notas": <Notes />,
+  "/configuracion": <BusinessSetup />,
+};
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -31,9 +30,7 @@ createRoot(document.getElementById("root")!).render(
     ) : path === "/viabilidad/local" ? (
       <LocalViability />
     ) : (
-      <FrontDoor>
-        <Screen />
-      </FrontDoor>
+      <FrontDoor>{screens[path] ?? <App />}</FrontDoor>
     )}
   </StrictMode>,
 );
