@@ -8,7 +8,7 @@ import { getHomeNotices } from "./home-notices";
 import { GestionPanel, MesasPlan, TurnoPanel } from "./home-panels";
 import { ReviewHoldBanner, ReviewSheet } from "./home-reviews";
 import { HomeUpcomingOrders } from "./home-upcoming-orders";
-import type { HomeBusiness, HomeView } from "./home-view";
+import { noTablesKey, type HomeBusiness, type HomeView } from "./home-view";
 
 /** Inicio of a business already operating: its tables, the shift and what needs attention. */
 export function HomeWorkspace({
@@ -35,6 +35,7 @@ export function HomeWorkspace({
   const sales = data.links.some(({ key }) => key === "pedidos");
   const canDirectSale = data.canSell && data.canCharge && data.cashStatus === "open";
   const mesas = data.links.find(({ key }) => key === "mesas");
+  const [declinedTables] = useState(() => localStorage.getItem(noTablesKey(business.id)) === "1");
   const { accounts, reviewCases } = data;
   const notices = getHomeNotices(data, online, error, onSync, onDiscard);
   const available = data.links.some(({ key }) => key !== "configuracion");
@@ -69,9 +70,9 @@ export function HomeWorkspace({
     <>
       {!available && <NoModules data={data} business={business} />}
       <div
-        className={`grid gap-x-12 ${side ? "min-[1024px]:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}
+        className={`grid gap-x-12 ${side ? "min-[1024px]:grid-cols-[minmax(0,1fr)_22rem] min-[1024px]:grid-rows-[auto_1fr]" : ""}`}
       >
-        {mesas && data.tables && (
+        {mesas && data.tables && (data.tables.length > 0 || !declinedTables) && (
           <div className="mb-12">
             <MesasPlan
               tables={data.tables}
@@ -159,7 +160,7 @@ export function HomeWorkspace({
           </aside>
         )}
         <div className="min-w-0">
-          {data.directSales.length ? (
+          {data.directSales.length || canDirectSale ? (
             <div className="mb-12">
               <HomeDirectSales tickets={data.directSales} business={business} />
             </div>

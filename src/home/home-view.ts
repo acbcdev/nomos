@@ -22,6 +22,9 @@ export type HomeProduct = {
 /** The account name that makes a sale direct: one ticket, charged and handed over at once. */
 export const directSaleName = "Venta directa";
 
+/** Remembers on this device that the business said it does not serve at tables. */
+export const noTablesKey = (businessId: string) => `nomos-no-tables:${businessId}`;
+
 const allDelivered = (items: { service_status: string }[]) =>
   items.length > 0 && items.every((item) => item.service_status === "delivered");
 

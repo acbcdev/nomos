@@ -1,5 +1,6 @@
-import { Section } from "@/business/page";
+import { Empty, Section } from "@/business/page";
 import { businessNow, away, code, when, type ScheduledOrder } from "@/scheduled-orders/order-model";
+import { HomeLink } from "./home-panels";
 import type { HomeBusiness } from "./home-view";
 
 /** The next deliveries; everything else about them lives in Encargos. */
@@ -39,7 +40,16 @@ export function HomeUpcomingOrders({
         ))}
       </ul>
       {!pending.length && (
-        <p className="text-[0.8125rem] text-muted-foreground">No hay encargos por entregar.</p>
+        <Empty
+          title="No hay encargos por entregar"
+          action={
+            <HomeLink className="-my-2" href="/encargos#nuevo">
+              Anotar un encargo
+            </HomeLink>
+          }
+        >
+          Los pedidos para otro día aparecen aquí con su fecha y su hora.
+        </Empty>
       )}
     </Section>
   );

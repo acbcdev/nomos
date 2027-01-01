@@ -177,23 +177,25 @@ export function CashMovementsList({
           <h3 className="text-[0.9375rem] font-semibold">Movimientos</h3>
           <span className="text-[0.8125rem] text-faint tabular-nums">{filtered.length}</span>
         </div>
-        <div
-          className="inline-flex rounded-lg border border-border p-0.5"
-          role="group"
-          aria-label="Filtrar movimientos"
-        >
-          {filters.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              className="min-h-8 rounded-md px-2.5 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {combined.length > 0 && (
+          <div
+            className="inline-flex rounded-lg border border-border p-0.5"
+            role="group"
+            aria-label="Filtrar movimientos"
+          >
+            {filters.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                className="min-h-8 rounded-md px-2.5 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {visible.length > 0 ? (
         <ul>
@@ -234,7 +236,9 @@ export function CashMovementsList({
         </ul>
       ) : (
         <p className="border-t border-border pt-2.5 text-[0.8125rem] text-muted-foreground">
-          {combined.length ? "Sin movimientos en este filtro." : "Aún no hay movimientos de caja."}
+          {combined.length
+            ? "Sin movimientos en este filtro."
+            : "Aún no hay movimientos. Aquí queda el efectivo que entra o sale sin ser una venta."}
         </p>
       )}
       {limit && filtered.length > limit && (

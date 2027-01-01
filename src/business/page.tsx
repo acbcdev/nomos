@@ -75,7 +75,7 @@ export function Section({
       <header className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
           id={id}
-          className="font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
+          className="scroll-mt-24 font-serif text-[1.375rem] leading-tight font-normal tracking-[-0.01em]"
         >
           {title}
         </h2>
@@ -84,6 +84,32 @@ export function Section({
       </header>
       {children}
     </section>
+  );
+}
+
+/** Holds the place of a list that has nothing yet: what will appear here and, if any, the first step. */
+export function Empty({
+  title,
+  art,
+  action,
+  children,
+}: {
+  title: string;
+  art?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid justify-items-start gap-1 rounded-lg border border-dashed border-faint/50 px-5 py-5">
+      {art && (
+        <div className="mb-3 flex flex-wrap gap-4 text-faint" aria-hidden="true">
+          {art}
+        </div>
+      )}
+      <p className="font-serif text-[1.125rem] leading-snug">{title}</p>
+      <p className="max-w-[48ch] text-[0.8125rem] text-pretty text-muted-foreground">{children}</p>
+      {action && <div className="mt-3">{action}</div>}
+    </div>
   );
 }
 

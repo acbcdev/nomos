@@ -38,7 +38,8 @@ export function OrderBoard({
   onDiscard: (id: string) => void;
 }) {
   const { business, products, orders, rejected } = view;
-  const [creating, setCreating] = useState(false);
+  // Inicio links straight to the form.
+  const [creating, setCreating] = useState(() => window.location.hash === "#nuevo");
   const [open, setOpen] = useState<string | null>(null);
   const [paying, setPaying] = useState<ScheduledOrder | null>(null);
   const [receipt, setReceipt] = useState<{
@@ -71,9 +72,15 @@ export function OrderBoard({
     return done.ok;
   }
 
+  function closeForm() {
+    setCreating(false);
+    if (window.location.hash === "#nuevo")
+      window.history.replaceState(null, "", window.location.pathname);
+  }
+
   async function create(draft: OrderDraft) {
     if (!(await run(() => actions.create(draft)))) return;
-    setCreating(false);
+    closeForm();
     // On a phone the form ends far below where the list starts.
     document.documentElement.scrollTop = 0;
   }
@@ -113,7 +120,7 @@ export function OrderBoard({
             methods={collects ? payment.methods : []}
             blocked={working}
             onSave={(draft) => void create(draft)}
-            onCancel={() => setCreating(false)}
+            onCancel={closeForm}
           />
         </div>
         {feedback}
