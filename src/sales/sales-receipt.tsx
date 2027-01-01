@@ -9,30 +9,21 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { currencyScale, formatMinorUnits, parseMinorUnits } from "@/business/money";
-import { salesStorage } from "./storage";
 import {
   ZERO,
-  cachedReceiptKey,
   itemFullyRefunded,
-  type AccountPaymentConflict,
   type CashRegister,
   type Receipt,
-  type RefundReview,
-  type RefundReviewHistory,
   type SalesContext,
 } from "./sales-model";
 
 export function SalesReceipt({
   ctx,
   receipt,
-  receiptAccountId,
-  loadReceipt,
   onLinkAccount,
 }: {
   ctx: SalesContext;
   receipt: Receipt;
-  receiptAccountId: string;
-  loadReceipt: (accountId: string) => Promise<void>;
   onLinkAccount: () => void;
 }) {
   const { business } = ctx;
@@ -51,7 +42,8 @@ export function SalesReceipt({
         </Badge>
       </CardHeader>
       <p>
-        {receipt.account.name} · Cobrado {new Date(receipt.paidAt).toLocaleString(business.locale)}
+        {receipt.account.name} · Cobrado{" "}
+        {receipt.paidAt && new Date(receipt.paidAt).toLocaleString(business.locale)}
       </p>
       <ul className="m-0 grid list-none gap-2.5 p-0 [&_li]:flex [&_li]:justify-between [&_li]:gap-4">
         {receipt.items.map((item) => (
@@ -104,11 +96,6 @@ export function SalesReceipt({
       )}
       <p>Responsable: {receipt.issuer} · Reemitir este recibo no crea otro cobro.</p>
       <div className="flex flex-wrap gap-2.5">
-        {receipt.syncStatus !== "pending" && (
-          <Button variant="outline" onClick={() => void loadReceipt(receiptAccountId)}>
-            Consultar de nuevo
-          </Button>
-        )}
         <Button variant="outline" onClick={onLinkAccount}>
           Nueva cuenta vinculada
         </Button>
@@ -120,248 +107,93 @@ export function SalesReceipt({
 export function ReceiptCorrections({
   ctx,
   receipt,
-  receiptAccountId,
   cash,
-  refundReviews,
-  receiptRefundReview,
-  accountPaymentConflicts,
-  loadReceipt,
 }: {
   ctx: SalesContext;
   receipt: Receipt;
-  receiptAccountId: string;
   cash: CashRegister | null;
-  refundReviews: RefundReview[];
-  receiptRefundReview: RefundReviewHistory | undefined;
-  accountPaymentConflicts: AccountPaymentConflict[];
-  loadReceipt: (accountId: string) => Promise<void>;
 }) {
-  const receiptProps = { ctx, receipt, receiptAccountId, loadReceipt };
   return (
     <Card>
       <h2>Correcciones y devoluciones</h2>
-      <ReceiptHistory
-        ctx={ctx}
-        receipt={receipt}
-        refundReviews={refundReviews}
-        receiptRefundReview={receiptRefundReview}
-      />
+      <RefundHistory ctx={ctx} receipt={receipt} />
       {cash && ctx.business.refund_mode !== "disabled" && (
-        <RefundForm {...receiptProps} accountPaymentConflicts={accountPaymentConflicts} />
+        <RefundForm key={`refund-${receipt.payment.id}`} ctx={ctx} receipt={receipt} cash={cash} />
       )}
-      <CorrectionForm {...receiptProps} />
-      <ItemCancellationForm {...receiptProps} />
+      {(receipt.payment.method ?? "efectivo") === "efectivo" && (
+        <CorrectionForm key={`correction-${receipt.payment.id}`} ctx={ctx} receipt={receipt} />
+      )}
+      <ItemCancellationForm key={`cancel-${receipt.payment.id}`} ctx={ctx} receipt={receipt} />
     </Card>
   );
 }
 
-export function ReceiptHistory({
-  ctx,
-  receipt,
-  refundReviews,
-  receiptRefundReview,
-}: {
-  ctx: SalesContext;
-  receipt: Receipt;
-  refundReviews: RefundReview[];
-  receiptRefundReview: RefundReviewHistory | undefined;
-}) {
+function RefundHistory({ ctx, receipt }: { ctx: SalesContext; receipt: Receipt }) {
   const { business } = ctx;
-
+  if (!receipt.refunds?.length) return null;
   return (
-    <>
-      {(receipt.refunds?.length ?? 0) > 0 && (
-        <div className="grid gap-2.5">
-          <p>REEMBOLSOS REGISTRADOS</p>
-          {refundReviews.some((review) => review.payment_id === receipt.payment.id) && (
-            <p role="status">Reembolsos de más de un celular: requieren revisión humana.</p>
-          )}
-          {receipt.refunds?.map((refund) => (
-            <p key={refund.id}>
-              {formatMinorUnits(
-                BigInt(refund.amount_minor_units),
-                business.currency,
-                business.locale,
-              )}{" "}
-              · {refund.reason} · {refund.actor} ({refund.permission}) · Celular {refund.device_id}{" "}
-              · Operado {new Date(refund.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(refund.created_at).toLocaleString(business.locale)}
-              {receiptRefundReview?.outcome === "duplicate" &&
-              receiptRefundReview.duplicate_refund_id === refund.id
-                ? " · Duplicado conciliado, excluido del saldo de caja"
-                : ""}
-            </p>
-          ))}
-        </div>
-      )}
-      {(receipt.corrections?.length ?? 0) > 0 && (
-        <div className="grid gap-2.5">
-          <p>CORRECCIONES DEL REGISTRO</p>
-          {receipt.corrections?.map((correction) => (
-            <p key={`${correction.created_at}-${correction.received_minor_units}`}>
-              Recibido corregido:{" "}
-              {formatMinorUnits(
-                BigInt(correction.received_minor_units),
-                business.currency,
-                business.locale,
-              )}{" "}
-              · {correction.reason} · {correction.actor} ({correction.permission}) · Celular{" "}
-              {correction.device_id} · Operado{" "}
-              {new Date(correction.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(correction.created_at).toLocaleString(business.locale)}
-            </p>
-          ))}
-        </div>
-      )}
-      {(receipt.cancellations?.length ?? 0) > 0 && (
-        <div className="grid gap-2.5">
-          <p>PRODUCTOS CANCELADOS</p>
-          {receipt.cancellations?.map((cancellation) => (
-            <p key={cancellation.id ?? cancellation.item_id}>
-              {receipt.items.find((item) => item.id === cancellation.item_id)?.product_name} ·{" "}
-              {cancellation.reason} · {cancellation.actor} ({cancellation.permission}) · Celular{" "}
-              {cancellation.device_id} · Operado{" "}
-              {new Date(cancellation.recorded_at).toLocaleString(business.locale)} · Recibido{" "}
-              {new Date(cancellation.created_at).toLocaleString(business.locale)}
-            </p>
-          ))}
-        </div>
-      )}
-    </>
+    <div className="grid gap-2.5">
+      <p>REEMBOLSOS REGISTRADOS</p>
+      {receipt.refunds.map((refund) => (
+        <p key={refund.id}>
+          {formatMinorUnits(BigInt(refund.amount_minor_units), business.currency, business.locale)}{" "}
+          · {refund.reason} · {refund.actor} ·{" "}
+          {refund.recorded_at && new Date(refund.recorded_at).toLocaleString(business.locale)}
+          {refund.needs_review ? " · por revisar" : ""}
+        </p>
+      ))}
+    </div>
   );
 }
 
-export function RefundForm({
+function RefundForm({
   ctx,
   receipt,
-  receiptAccountId,
-  loadReceipt,
-  accountPaymentConflicts,
+  cash,
 }: {
   ctx: SalesContext;
   receipt: Receipt;
-  receiptAccountId: string;
-  loadReceipt: (accountId: string) => Promise<void>;
-  accountPaymentConflicts: AccountPaymentConflict[];
+  cash: CashRegister;
 }) {
-  const {
-    client,
-    business,
-    device,
-    actorId,
-    authorization,
-    isOnline,
-    localPerson,
-    working,
-    perform,
-    fail,
-    confirm,
-    requirePedidosEnabled,
-    offlineAllowed,
-    countQueuedOperation,
-  } = ctx;
+  const { business, isOnline, working, perform, record, fail, confirm } = ctx;
   const [refundItemId, setRefundItemId] = useState("");
   const [refundQuantity, setRefundQuantity] = useState("1");
   const [refundReason, setRefundReason] = useState("");
 
-  async function submitRefund(event: FormEvent) {
+  function submitRefund(event: FormEvent) {
     event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (business.refund_mode === "disabled") return;
-    if (
-      accountPaymentConflicts.some(
-        (conflict) => conflict.payment_id === receipt.payment.id && conflict.status === "pending",
-      )
-    ) {
-      fail("Resuelve primero el conflicto de cobro de esta cuenta.");
-      return;
-    }
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      fail("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    const refundItem = refundItemId ? receipt.items.find((item) => item.id === refundItemId) : null;
-    const quantity = refundItem?.sale_mode === "quantity" ? Number(refundQuantity) : null;
-    if (
-      refundItem?.sale_mode === "quantity" &&
-      (!Number.isSafeInteger(quantity) || quantity! < 1)
-    ) {
-      fail("Indica una cantidad válida.");
-      return;
-    }
-    await perform(async () => {
-      fail("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          fail("Este celular no tiene permiso vigente para reembolsar.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "refund",
-          payload: {
-            localAccountId: cacheKey,
-            serverAccountId: receipt.account.id,
-            paymentId: receipt.payment.id,
-            localItemId: refundItem?.id ?? null,
-            serverItemId: refundItem?.id ?? null,
-            quantity,
-            reason: refundReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        countQueuedOperation();
-        confirm(
-          "Reembolso guardado localmente. Puede que otro celular ya haya reembolsado el cobro; se comprobará al sincronizar.",
-        );
-        setRefundReason("");
-        setRefundItemId("");
-        return;
-      }
-      const paymentId =
-        snapshot.paymentIds?.[cacheKey] ??
-        (receipt.payment.id === cacheKey ? undefined : receipt.payment.id);
-      if (!paymentId) {
-        fail("El cobro original aún no está sincronizado; sincroniza antes de reembolsar.");
-        return;
-      }
-      const serverItemId = refundItem
-        ? (Object.values(snapshot.items)
-            .flat()
-            .find((item) => item.id === refundItem.id || item.serverId === refundItem.id)
-            ?.serverId ?? refundItem.id)
-        : null;
-      const { error } = await client.rpc("create_business_refund", {
-        p_operation_id: operationId,
-        p_business_id: business.id,
-        p_device_id: device,
-        p_actor_id: actorId,
-        p_payment_id: paymentId,
-        p_item_id: serverItemId,
-        p_quantity: quantity,
-        p_reason: refundReason.trim(),
-        p_recorded_at: recordedAt,
+    if (!ctx.requirePedidosEnabled()) return;
+    const item = receipt.items.find((line) => line.id === refundItemId);
+    const quantity = item?.sale_mode === "quantity" ? Number(refundQuantity) : undefined;
+    if (quantity !== undefined && !(Number.isSafeInteger(quantity) && quantity >= 1))
+      return fail("Indica una cantidad válida.");
+    const refunded = (receipt.refunds ?? []).reduce(
+      (sum, refund) => sum + BigInt(refund.amount_minor_units),
+      ZERO,
+    );
+    const amount = !item
+      ? BigInt(receipt.payment.total_minor_units) - refunded
+      : quantity === undefined
+        ? BigInt(item.line_total_minor_units)
+        : BigInt(item.unit_price_minor_units!) * BigInt(quantity);
+    if (amount <= ZERO) return fail("Este cobro ya se reembolsó por completo.");
+    void perform(async () => {
+      const done = await record("refund.create", {
+        payment_id: receipt.payment.id,
+        cash_register_id: cash.id,
+        account_item_id: item?.id,
+        quantity,
+        amount: Number(amount),
+        reason: refundReason.trim(),
       });
-      if (error) fail(error.message);
-      else {
-        confirm("Reembolso registrado en la caja abierta y vinculado al cobro original.");
-        setRefundReason("");
-        setRefundItemId("");
-        await loadReceipt(receiptAccountId);
-      }
+      if (!done) return;
+      confirm("Reembolso registrado.");
+      setRefundReason("");
+      setRefundItemId("");
     });
   }
   return (
-    <form onSubmit={(event) => void submitRefund(event)}>
+    <form onSubmit={(event) => submitRefund(event)}>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="refund-item">Qué se devuelve</FieldLabel>
@@ -409,22 +241,9 @@ export function RefundForm({
           />
         </Field>
         {!isOnline && (
-          <p>
-            El cobro está guardado en este celular; otro celular podría haberlo reembolsado. Se
-            comprobará al sincronizar.
-          </p>
+          <p>Otro celular podría haber reembolsado este cobro. Se comprobará al sincronizar.</p>
         )}
-        <Button
-          type="submit"
-          disabled={
-            working ||
-            (receipt.syncStatus === "pending" && isOnline) ||
-            accountPaymentConflicts.some(
-              (conflict) =>
-                conflict.payment_id === receipt.payment.id && conflict.status === "pending",
-            )
-          }
-        >
+        <Button type="submit" disabled={working}>
           Reembolsar en efectivo
         </Button>
       </FieldGroup>
@@ -432,112 +251,39 @@ export function RefundForm({
   );
 }
 
-export function CorrectionForm({
-  ctx,
-  receipt,
-  receiptAccountId,
-  loadReceipt,
-}: {
-  ctx: SalesContext;
-  receipt: Receipt;
-  receiptAccountId: string;
-  loadReceipt: (accountId: string) => Promise<void>;
-}) {
-  const {
-    client,
-    business,
-    device,
-    actorId,
-    authorization,
-    isOnline,
-    localPerson,
-    decimalSeparator,
-    working,
-    perform,
-    fail,
-    confirm,
-    requirePedidosEnabled,
-    offlineAllowed,
-    countQueuedOperation,
-  } = ctx;
+function CorrectionForm({ ctx, receipt }: { ctx: SalesContext; receipt: Receipt }) {
+  const { business, decimalSeparator, working, perform, record, fail, confirm } = ctx;
   const [correctionReceived, setCorrectionReceived] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
 
-  async function submitCorrection(event: FormEvent) {
+  function submitCorrection(event: FormEvent) {
     event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!receipt) return;
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      fail("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const receivedMinor = parseMinorUnits(
+    if (!ctx.requirePedidosEnabled()) return;
+    const received = parseMinorUnits(
       correctionReceived,
       currencyScale(business.currency, business.locale),
       decimalSeparator,
     );
     if (
-      receivedMinor === null ||
-      receivedMinor < BigInt(receipt.payment.total_minor_units) ||
+      received === null ||
+      received < BigInt(receipt.payment.total_minor_units) ||
       !correctionReason.trim()
-    ) {
-      fail("El efectivo corregido debe cubrir el total e incluir un motivo.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    await perform(async () => {
-      fail("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          fail("Este celular no tiene permiso vigente para corregir cobros.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "correction",
-          payload: {
-            localAccountId: cacheKey,
-            received: receivedMinor.toString(),
-            reason: correctionReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        countQueuedOperation();
-        confirm(
-          "Corrección guardada localmente sin registrar salida de efectivo. Se comprobará al sincronizar.",
-        );
-      } else {
-        const paymentId = snapshot.paymentIds?.[cacheKey] ?? receipt.payment.id;
-        const { error } = await client.rpc("correct_business_payment", {
-          p_operation_id: operationId,
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_payment_id: paymentId,
-          p_received: receivedMinor.toString(),
-          p_reason: correctionReason.trim(),
-          p_recorded_at: recordedAt,
-        });
-        if (error) fail(error.message);
-        else {
-          confirm("Corrección registrada sin cambiar el efectivo de caja.");
-          await loadReceipt(receiptAccountId);
-        }
-      }
+    )
+      return fail("El efectivo corregido debe cubrir el total e incluir un motivo.");
+    void perform(async () => {
+      const done = await record("payment.correct", {
+        payment_id: receipt.payment.id,
+        received: Number(received),
+        reason: correctionReason.trim(),
+      });
+      if (!done) return;
+      confirm("Corrección registrada sin cambiar el efectivo de caja.");
       setCorrectionReceived("");
       setCorrectionReason("");
     });
   }
   return (
-    <form onSubmit={(event) => void submitCorrection(event)}>
+    <form onSubmit={(event) => submitCorrection(event)}>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="correction-received">
@@ -562,11 +308,7 @@ export function CorrectionForm({
           />
         </Field>
         <p>La corrección conserva el cobro original y no registra una salida de caja.</p>
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={working || (receipt.syncStatus === "pending" && isOnline)}
-        >
+        <Button type="submit" variant="outline" disabled={working}>
           Corregir el registro
         </Button>
       </FieldGroup>
@@ -574,119 +316,29 @@ export function CorrectionForm({
   );
 }
 
-export function ItemCancellationForm({
-  ctx,
-  receipt,
-  receiptAccountId,
-  loadReceipt,
-}: {
-  ctx: SalesContext;
-  receipt: Receipt;
-  receiptAccountId: string;
-  loadReceipt: (accountId: string) => Promise<void>;
-}) {
-  const {
-    client,
-    business,
-    device,
-    actorId,
-    authorization,
-    isOnline,
-    localPerson,
-    working,
-    perform,
-    fail,
-    confirm,
-    requirePedidosEnabled,
-    offlineAllowed,
-    countQueuedOperation,
-  } = ctx;
+function ItemCancellationForm({ ctx, receipt }: { ctx: SalesContext; receipt: Receipt }) {
+  const { business, working, perform, record, fail, confirm } = ctx;
   const [cancelItemId, setCancelItemId] = useState("");
   const [cancelItemReason, setCancelItemReason] = useState("");
 
-  async function submitItemCancellation(event: FormEvent) {
+  function submitItemCancellation(event: FormEvent) {
     event.preventDefault();
-    if (!requirePedidosEnabled()) return;
-    if (!receipt || !cancelItemId) return;
-    const item = receipt.items.find((line) => line.id === cancelItemId);
-    if (!item) {
-      fail("Selecciona el producto pagado que se va a cancelar.");
-      return;
-    }
-    const refunded = (receipt.refundItems ?? [])
-      .filter((refund) => refund.item_id === item.id)
-      .reduce((sum, refund) => sum + BigInt(refund.amount_minor_units), ZERO);
-    if (business.refund_mode === "disabled") {
-      fail(
-        "Los reembolsos están deshabilitados. Pide a una persona autorizada que habilite la opción antes de cancelar el producto.",
-      );
-      return;
-    }
-    if (refunded < BigInt(item.line_total_minor_units)) {
-      fail("Reembolsa el producto completo según la configuración antes de cancelarlo.");
-      return;
-    }
-    const snapshot = await salesStorage.readSnapshot(business.id);
-    const cacheKey = snapshot && cachedReceiptKey(snapshot, receiptAccountId);
-    if (!cacheKey || !snapshot) {
-      fail("Este celular no tiene una copia local del cobro original.");
-      return;
-    }
-    const operationId = crypto.randomUUID();
-    const recordedAt = new Date().toISOString();
-    await perform(async () => {
-      fail("");
-      if (!isOnline) {
-        if (!offlineAllowed() || !localPerson?.permissions["cash.collect"]) {
-          fail("Este celular no tiene permiso vigente para cancelar productos cobrados.");
-          return;
-        }
-        await salesStorage.enqueue({
-          operationId,
-          businessId: business.id,
-          deviceId: device,
-          authorizationId: authorization?.authorizationId,
-          actorId,
-          kind: "cancel_item",
-          payload: {
-            localAccountId: cacheKey,
-            localItemId: item.id,
-            reason: cancelItemReason.trim(),
-          },
-          createdAt: recordedAt,
-          status: "pending",
-        });
-        countQueuedOperation();
-        confirm(
-          "Cancelación guardada localmente y vinculada al reembolso. Se comprobará al sincronizar.",
-        );
-      } else {
-        const serverItemId =
-          Object.values(snapshot.items)
-            .flat()
-            .find((candidate) => candidate.id === item.id || candidate.serverId === item.id)
-            ?.serverId ?? item.id;
-        const { error } = await client.rpc("cancel_paid_business_item", {
-          p_operation_id: operationId,
-          p_business_id: business.id,
-          p_device_id: device,
-          p_actor_id: actorId,
-          p_item_id: serverItemId,
-          p_reason: cancelItemReason.trim(),
-          p_recorded_at: recordedAt,
-        });
-        if (error) fail(error.message);
-        else {
-          confirm("Producto cancelado con vínculo al reembolso.");
-          await loadReceipt(receiptAccountId);
-        }
-      }
+    if (!ctx.requirePedidosEnabled() || !cancelItemId) return;
+    if (!itemFullyRefunded(receipt, cancelItemId))
+      return fail("Reembolsa el producto completo antes de cancelarlo.");
+    void perform(async () => {
+      const done = await record("item.cancel", {
+        account_item_id: cancelItemId,
+        reason: cancelItemReason.trim(),
+      });
+      if (!done) return;
+      confirm("Producto cancelado.");
       setCancelItemId("");
       setCancelItemReason("");
     });
   }
   return (
-    <form onSubmit={(event) => void submitItemCancellation(event)}>
+    <form onSubmit={(event) => submitItemCancellation(event)}>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="cancel-paid-item">Cancelar un producto cobrado</FieldLabel>
@@ -731,7 +383,6 @@ export function ItemCancellationForm({
           disabled={
             working ||
             business.refund_mode === "disabled" ||
-            receipt.syncStatus === "pending" ||
             !cancelItemId ||
             !receipt.refundItems?.some((refund) => refund.item_id === cancelItemId)
           }

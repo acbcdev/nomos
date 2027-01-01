@@ -1,65 +1,18 @@
 import { type useSales } from "./use-sales";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { type Receipt, type SalesContext } from "./sales-model";
-import { PaymentConflicts, SalesReviews } from "./sales-reviews";
-import { OpenSale, SalesTablesSection, SalesTransfers, SelectedAccount } from "./sales-account";
+import { OpenSale, SalesTablesSection, SelectedAccount } from "./sales-account";
 import { ReceiptCorrections, SalesReceipt } from "./sales-receipt";
 import { CashMovement, CashStatus, CashSummaryCard, CloseCash, OpenCash } from "./sales-cash";
-import { SalesManualChat } from "./sales-manual-assistant";
+import { SalesPending } from "./sales-pending";
 import { TablePanel } from "./table-panel";
 
 export type SalesState = ReturnType<typeof useSales>;
 
-/** Everything a local person can operate once this device has an authorized session. */
+/** Everything a member can operate with the copy this device holds. */
 export function SalesSections({ sales }: { sales: SalesState }) {
-  const {
-    accountHasOtherDeviceControlledSales,
-    accountId,
-    accountNameRequest,
-    accountPaymentConflicts,
-    accounts,
-    actorId,
-    addItem,
-    attendTableAccount,
-    cancelEmptyAccount,
-    cash,
-    cashEntryMode,
-    cashSummary,
-    chooseTable,
-    createAccount,
-    createTable,
-    ctx,
-    device,
-    exactPaymentInput,
-    isOnline,
-    items,
-    loadReceipt,
-    localPerson,
-    markServiceMovement,
-    moveItem,
-    paidAccounts,
-    participantDevices,
-    participatingDeviceIds,
-    pay,
-    payment,
-    paymentTiming,
-    pedidosEnabled,
-    products,
-    receipt,
-    receiptAccountId,
-    releaseTable,
-    reload,
-    reviewQueues,
-    salesCache,
-    selectSalesAccount,
-    selectedAccount,
-    selectedTableId,
-    showRefundReviews,
-    showTimeReviews,
-    startTableAccount,
-    tables,
-    totalLabel,
-  } = sales;
+  const { accounts, accountId, cash, ctx, pedidosEnabled, receipt, selectedAccount, tables } =
+    sales;
   if (!ctx) return null;
   return (
     <>
@@ -77,15 +30,14 @@ export function SalesSections({ sales }: { sales: SalesState }) {
           ctx={ctx}
           tables={tables}
           accounts={accounts}
-          salesCache={salesCache}
+          itemsByAccount={sales.itemsByAccount}
           accountId={accountId}
-          preferredTableId={selectedAccount?.table_id ?? selectedTableId}
+          preferredTableId={selectedAccount?.table_id ?? sales.selectedTableId}
           canOpenAccount={Boolean(cash && pedidosEnabled)}
           pedidosEnabled={pedidosEnabled}
-          onOpenAccount={startTableAccount}
-          onSelectAccount={attendTableAccount}
-          onReleaseTable={releaseTable}
-          onCreateTable={createTable}
+          onOpenAccount={sales.startTableAccount}
+          onSelectAccount={sales.attendTableAccount}
+          onCreateTable={sales.createTable}
           onPickTable={sales.selectSalesAccount}
           renderPanel={
             cash && pedidosEnabled
@@ -94,90 +46,44 @@ export function SalesSections({ sales }: { sales: SalesState }) {
           }
         />
       )}
-      <SalesManualChat
-        client={ctx.client}
-        business={ctx.business}
-        authorization={ctx.authorization}
-        actorId={actorId}
-        pedidosEnabled={pedidosEnabled}
-        products={products}
-        accounts={accounts}
-        paidAccounts={paidAccounts}
-        tables={tables}
-        salesCache={salesCache}
-        items={items}
-        accountId={accountId}
-        receipt={receipt}
-        receiptAccountId={receiptAccountId}
-        participantDevices={participantDevices}
-        participatingDeviceIds={participatingDeviceIds}
-        device={device}
-        cash={cash}
-        cashSummary={cashSummary}
-        isOnline={isOnline}
-        localPerson={localPerson}
-        onError={ctx.fail}
-        loadReceipt={loadReceipt}
-        reload={reload}
-      />
       <CashSections ctx={ctx} sales={sales} />
-      {(salesCache?.transfers?.length ?? 0) > 0 && (
-        <SalesTransfers ctx={ctx} salesCache={salesCache} />
-      )}
+      <SalesPending ctx={ctx} sales={sales} />
       {cash && (
         <OpenSale
           ctx={ctx}
           accounts={accounts}
-          paidAccounts={paidAccounts}
+          paidAccounts={sales.paidAccounts}
           tables={tables}
-          salesCache={salesCache}
+          itemsByAccount={sales.itemsByAccount}
           accountId={accountId}
-          selectedTableId={selectedTableId}
-          accountNameRequest={accountNameRequest}
-          onChooseTable={chooseTable}
-          onSelectAccount={selectSalesAccount}
-          onOpenReceipt={loadReceipt}
-          onOpenAccount={createAccount}
+          selectedTableId={sales.selectedTableId}
+          accountNameRequest={sales.accountNameRequest}
+          onChooseTable={sales.chooseTable}
+          onSelectAccount={sales.selectSalesAccount}
+          onOpenReceipt={sales.loadReceipt}
+          onOpenAccount={sales.createAccount}
         />
       )}
       {cash && accountId && (
         <SelectedAccount
           ctx={ctx}
-          products={products}
-          items={items}
+          products={sales.products}
+          items={sales.items}
           accounts={accounts}
           accountId={accountId}
           selectedAccount={selectedAccount}
-          salesCache={salesCache}
-          accountHasOtherDeviceControlledSales={accountHasOtherDeviceControlledSales}
-          paymentTiming={paymentTiming}
-          cashEntryMode={cashEntryMode}
-          totalLabel={totalLabel}
-          exactPaymentInput={exactPaymentInput}
-          onAddItem={addItem}
-          onMarkService={markServiceMovement}
-          onMoveItem={moveItem}
-          payment={payment}
-          onPay={pay}
-          onCancel={cancelEmptyAccount}
+          paymentTiming={sales.paymentTiming}
+          cashEntryMode={sales.cashEntryMode}
+          totalLabel={sales.totalLabel}
+          exactPaymentInput={sales.exactPaymentInput}
+          onAddItem={sales.addItem}
+          onMarkService={sales.markServiceMovement}
+          onMoveItem={sales.moveItem}
+          payment={sales.payment}
+          onPay={sales.pay}
+          onCancel={sales.cancelEmptyAccount}
         />
       )}
-      <SalesReviews
-        ctx={ctx}
-        queues={reviewQueues}
-        hasCash={Boolean(cash)}
-        onTimeReviewed={showTimeReviews}
-        onRefundReviewed={showRefundReviews}
-      />
-      {isOnline &&
-        localPerson?.permissions["operations.review"] &&
-        accountPaymentConflicts.length > 0 && (
-          <PaymentConflicts
-            ctx={ctx}
-            accountPaymentConflicts={accountPaymentConflicts}
-            tables={tables}
-          />
-        )}
       {receipt && <ReceiptSections ctx={ctx} sales={sales} receipt={receipt} />}
     </>
   );
@@ -185,48 +91,19 @@ export function SalesSections({ sales }: { sales: SalesState }) {
 
 /** Opening, status, summary, movements and closing of the shared cash register. */
 function CashSections({ ctx, sales }: { ctx: SalesContext; sales: SalesState }) {
-  const { localPerson } = ctx;
-  const {
-    cash,
-    cashSummary,
-    session,
-    pendingSalesCount,
-    participantDevices,
-    participatingDeviceIds,
-    toggleParticipant,
-    openCash,
-    syncSales,
-  } = sales;
+  const { cash, cashSummary, pendingSalesCount } = sales;
+  if (!cash || !cashSummary) return ctx.can("cash_registers.write") ? <OpenCash ctx={ctx} /> : null;
   return (
     <>
-      {!cash && (
-        <OpenCash
-          ctx={ctx}
-          participantDevices={participantDevices}
-          participatingDeviceIds={participatingDeviceIds}
-          onParticipantChange={toggleParticipant}
-          onOpen={openCash}
-        />
-      )}
-      {cash && (
-        <CashStatus
-          ctx={ctx}
-          cash={cash}
-          pendingSalesCount={pendingSalesCount}
-          signedIn={Boolean(session)}
-          onSync={() => void syncSales()}
-        />
-      )}
-      {cash && cashSummary && (
-        <CashSummaryCard
-          ctx={ctx}
-          cash={cash}
-          cashSummary={cashSummary}
-          pendingSalesCount={pendingSalesCount}
-        />
-      )}
-      {cash && cashSummary && <CashMovement ctx={ctx} cash={cash} cashSummary={cashSummary} />}
-      {cash && cashSummary && localPerson?.permissions["cash.open"] && (
+      <CashStatus
+        ctx={ctx}
+        cash={cash}
+        pendingSalesCount={pendingSalesCount}
+        onSync={() => void sales.syncSales()}
+      />
+      <CashSummaryCard ctx={ctx} cashSummary={cashSummary} pendingSalesCount={pendingSalesCount} />
+      {ctx.can("payments.write") && <CashMovement ctx={ctx} cash={cash} />}
+      {ctx.can("cash_registers.write") && (
         <CloseCash
           ctx={ctx}
           cash={cash}
@@ -248,34 +125,12 @@ function ReceiptSections({
   sales: SalesState;
   receipt: Receipt;
 }) {
-  const {
-    cash,
-    receiptAccountId,
-    loadReceipt,
-    refundReviews,
-    receiptRefundReview,
-    accountPaymentConflicts,
-    continueFromReceipt,
-  } = sales;
   return (
     <>
-      <SalesReceipt
-        ctx={ctx}
-        receipt={receipt}
-        receiptAccountId={receiptAccountId}
-        loadReceipt={loadReceipt}
-        onLinkAccount={continueFromReceipt}
-      />
-      <ReceiptCorrections
-        ctx={ctx}
-        receipt={receipt}
-        receiptAccountId={receiptAccountId}
-        cash={cash}
-        refundReviews={refundReviews}
-        receiptRefundReview={receiptRefundReview}
-        accountPaymentConflicts={accountPaymentConflicts}
-        loadReceipt={loadReceipt}
-      />
+      <SalesReceipt ctx={ctx} receipt={receipt} onLinkAccount={sales.continueFromReceipt} />
+      {ctx.can("payments.write") && (
+        <ReceiptCorrections ctx={ctx} receipt={receipt} cash={sales.cash} />
+      )}
     </>
   );
 }

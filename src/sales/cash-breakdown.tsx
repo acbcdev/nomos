@@ -227,11 +227,13 @@ export function CashMovementsList({
                   </span>
                   {movement.pending ? (
                     <State tone="warn" className="mt-0.5 text-[0.75rem]">
-                      Sin sincronizar · {timeFormat.format(new Date(movement.at))}
+                      Sin sincronizar ·{" "}
+                      {movement.at ? timeFormat.format(new Date(movement.at)) : ""}
                     </State>
                   ) : (
                     <small className="block text-[0.75rem] text-muted-foreground">
-                      {timeFormat.format(new Date(movement.at))} · {movement.actor}
+                      {movement.at ? timeFormat.format(new Date(movement.at)) : ""} ·{" "}
+                      {movement.actor}
                       {!compact && movement.device_id ? ` · ${movement.device_id}` : ""}
                       {!compact && movement.permission
                         ? ` · Permiso: ${movement.permission === "cash.collect" ? "Cobrar caja" : movement.permission}`

@@ -1,12 +1,9 @@
-import type { evaluateManualSalesChat } from "./manual-assistant";
-import type { BackendClient } from "@/business/business-types";
-import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
+import type { Permission } from "@/business/permissions";
+import type { Operations } from "@/sync/outbox";
 import type { FloorArea } from "@/business/business-types";
 import type { SaleReceipt, SaleTable, SalesSnapshot } from "./storage";
 // React Compiler cannot lower BigInt literals inside components.
 export const ZERO = 0n;
-
-export type ManualChatEvaluation = Awaited<ReturnType<typeof evaluateManualSalesChat>>;
 
 export type CashEntryMode = "exact" | "received";
 export type Business = {
@@ -321,28 +318,22 @@ export function cachedReceiptKey(snapshot: SalesSnapshot, id: string) {
   )?.[0];
 }
 
-export type LocalPerson = LocalDeviceAuthorization["authorizedUsers"][number];
-
-/** Who is selling on this device, plus the feedback and sync actions every section shares. */
+/** The business being sold for, plus the feedback and actions every section shares. */
 export type SalesContext = {
-  client: BackendClient;
   business: Business;
-  device: string;
-  actorId: string;
-  authorization: LocalDeviceAuthorization;
   isOnline: boolean;
-  localPerson: LocalPerson | undefined;
   decimalSeparator: string;
   working: boolean;
-  perform: (task: () => Promise<void>) => Promise<void>;
+  can: (permission: Permission) => boolean;
+  /** Saves an operation and sends it if it can; null when the server rejected it. */
+  record: <Type extends keyof Operations>(
+    type: Type,
+    data: Operations[Type],
+  ) => Promise<string | null>;
+  perform: (task: () => Promise<unknown>) => Promise<void>;
   fail: (message: string) => void;
   confirm: (message: string) => void;
-  refresh: () => Promise<void>;
   requirePedidosEnabled: () => boolean;
-  offlineAllowed: () => boolean;
-  countQueuedOperation: () => void;
-  recountPendingSales: () => Promise<void>;
-  markReviewQueueChanged: () => void;
 };
 
 /** Review queues and histories shown under "Por revisar". */

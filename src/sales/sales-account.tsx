@@ -28,7 +28,6 @@ import {
   type Product,
   type SalesContext,
 } from "./sales-model";
-import type { SalesSnapshot } from "./storage";
 import { SalesTables } from "./sales-tables";
 import { describeSalesTables, type TableView } from "./table-views";
 
@@ -36,43 +35,13 @@ type ServiceMode = "counter" | "takeout";
 type LineServiceStatus = "delivered" | "pending";
 type Movement = "prepared" | "delivered";
 
-/** Transfers between accounts, newest first. */
-export function SalesTransfers({
-  ctx,
-  salesCache,
-}: {
-  ctx: SalesContext;
-  salesCache: SalesSnapshot | null;
-}) {
-  const { business } = ctx;
-  return (
-    <Card>
-      <h2>Traslados entre cuentas</h2>
-      <p>El registro conserva el origen, el destino y el importe trasladado.</p>
-      <div className="grid gap-2.5">
-        {(salesCache?.transfers ?? []).slice(0, 10).map((transfer) => (
-          <p key={transfer.operation_id}>
-            {transfer.source_account_name} → {transfer.destination_account_name} ·{" "}
-            {formatMinorUnits(
-              BigInt(transfer.amount_minor_units),
-              business.currency,
-              business.locale,
-            )}{" "}
-            · {transfer.status === "pending" ? "Pendiente de sincronizar" : "Registrado"}
-          </p>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
 /** Opens a counter, takeout or table account and lists open and paid accounts. */
 export function OpenSale({
   ctx,
   accounts,
   paidAccounts,
   tables,
-  salesCache,
+  itemsByAccount,
   accountId,
   selectedTableId,
   accountNameRequest,
@@ -85,13 +54,13 @@ export function OpenSale({
   accounts: Account[];
   paidAccounts: PaidAccount[];
   tables: BusinessTable[];
-  salesCache: SalesSnapshot | null;
+  itemsByAccount: Record<string, Line[]>;
   accountId: string;
   selectedTableId: string;
   accountNameRequest: { name: string } | null;
   onChooseTable: (tableId: string) => void;
   onSelectAccount: (accountId: string) => void;
-  onOpenReceipt: (accountId: string) => Promise<void>;
+  onOpenReceipt: (accountId: string) => void;
   onOpenAccount: (draft: { name: string; serviceMode: ServiceMode }) => Promise<unknown>;
 }) {
   const { business, working } = ctx;
@@ -164,7 +133,7 @@ export function OpenSale({
       </form>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
         {accounts.map((account) => {
-          const accountItems = salesCache?.items[account.id] ?? [];
+          const accountItems = itemsByAccount[account.id] ?? [];
           const accountTotal = accountItems.reduce(
             (sum, item) => sum + BigInt(item.line_total_minor_units),
             ZERO,
@@ -200,16 +169,12 @@ export function OpenSale({
         <div className="grid gap-2.5">
           <p>RECIBOS ANTERIORES</p>
           {paidAccounts.map((account) => (
-            <Button
-              key={account.id}
-              variant="outline"
-              onClick={() => void onOpenReceipt(account.id)}
-            >
+            <Button key={account.id} variant="outline" onClick={() => onOpenReceipt(account.id)}>
               {account.name}
               {tables.find((table) => table.id === account.table_id)
                 ? ` · ${tables.find((table) => table.id === account.table_id)?.name}`
                 : ""}{" "}
-              · {new Date(account.paid_at).toLocaleString(business.locale)}
+              {account.paid_at && `· ${new Date(account.paid_at).toLocaleString(business.locale)}`}
             </Button>
           ))}
         </div>
@@ -226,8 +191,6 @@ export function SelectedAccount({
   accounts,
   accountId,
   selectedAccount,
-  salesCache,
-  accountHasOtherDeviceControlledSales,
   paymentTiming,
   cashEntryMode,
   totalLabel,
@@ -245,8 +208,6 @@ export function SelectedAccount({
   accounts: Account[];
   accountId: string;
   selectedAccount: Account | undefined;
-  salesCache: SalesSnapshot | null;
-  accountHasOtherDeviceControlledSales: boolean;
   paymentTiming: PaymentTiming;
   cashEntryMode: string;
   totalLabel: string;
@@ -269,9 +230,6 @@ export function SelectedAccount({
   const [transferItemId, setTransferItemId] = useState("");
   const [transferQuantity, setTransferQuantity] = useState("1");
   const selected = products.find((product) => product.id === selectedProduct);
-  const selectedCapacity = salesCache?.capacities?.find(
-    (capacity) => capacity.product_id === selectedProduct,
-  );
   const awaitingPayment = paymentTiming === "before_service" && selectedAccount?.status !== "paid";
   const totalMinor = items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   return (
@@ -312,24 +270,11 @@ export function SelectedAccount({
           </button>
         ))}
       </div>
-      {selectedCapacity && (
-        <p>
-          Cupo de este celular para {selected?.name}: {selectedCapacity.available_quantity}{" "}
-          disponibles · {selectedCapacity.reserved_quantity} reservadas.
-        </p>
-      )}
-      {accountHasOtherDeviceControlledSales && (
-        <p role="status">
-          La copia puede estar incompleta. Este celular solo puede continuar usando sus propios
-          cupos.
-        </p>
-      )}
       {selected && selectedAccount?.status !== "paid" && (
         <AddItemForm
           key={`add-${accountId}`}
           ctx={ctx}
           product={selected}
-          available={selectedCapacity?.available_quantity}
           paymentTiming={paymentTiming}
           initialStatus={
             selectedAccount?.payment_timing_at_open === "before_service" ? "pending" : "delivered"
@@ -427,14 +372,12 @@ export function SelectedAccount({
 function AddItemForm({
   ctx,
   product,
-  available,
   paymentTiming,
   initialStatus,
   onAddItem,
 }: {
   ctx: SalesContext;
   product: Product;
-  available: number | undefined;
   paymentTiming: PaymentTiming;
   initialStatus: LineServiceStatus;
   onAddItem: (line: {
@@ -502,11 +445,7 @@ function AddItemForm({
               : "Entrega todos los productos antes de cobrar."}
           </p>
         </Field>
-        <Button
-          type="button"
-          disabled={working || (available !== undefined && available < Number(quantity))}
-          onClick={(event) => void add(event)}
-        >
+        <Button type="button" disabled={working} onClick={(event) => void add(event)}>
           Añadir producto
         </Button>
       </FieldGroup>
@@ -845,14 +784,13 @@ export function SalesTablesSection({
   ctx,
   tables,
   accounts,
-  salesCache,
+  itemsByAccount,
   accountId,
   preferredTableId,
   canOpenAccount,
   pedidosEnabled,
   onOpenAccount,
   onSelectAccount,
-  onReleaseTable,
   onCreateTable,
   renderPanel,
   onPickTable,
@@ -862,17 +800,17 @@ export function SalesTablesSection({
   ctx: SalesContext;
   tables: BusinessTable[];
   accounts: Account[];
-  salesCache: SalesSnapshot | null;
+  itemsByAccount: Record<string, Line[]>;
   accountId: string;
   preferredTableId: string;
   canOpenAccount: boolean;
   pedidosEnabled: boolean;
   onOpenAccount: (tableId: string) => void;
   onSelectAccount: (accountId: string) => void;
-  onReleaseTable: (table: BusinessTable) => Promise<void>;
   onCreateTable: (name: string) => Promise<boolean | undefined>;
 }) {
   const { business, isOnline, working } = ctx;
+  const canCreate = ctx.can("tables.write");
   const [tableName, setTableName] = useState("");
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -882,7 +820,7 @@ export function SalesTablesSection({
     <SalesTables
       key={business.id}
       shapes={business.floor_areas}
-      tables={describeSalesTables(tables, accounts, salesCache?.items ?? {}, {
+      tables={describeSalesTables(tables, accounts, itemsByAccount, {
         counter: business.counter_payment_timing,
         takeout: business.takeout_payment_timing,
       })}
@@ -898,7 +836,6 @@ export function SalesTablesSection({
       }
       onOpenAccount={onOpenAccount}
       onSelectAccount={onSelectAccount}
-      onReleaseTable={(table) => void onReleaseTable(table)}
       renderPanel={renderPanel}
       onPickTable={(table) => {
         const first = table.accounts[0];
@@ -906,25 +843,27 @@ export function SalesTablesSection({
           onPickTable(first.id);
       }}
       createTableForm={
-        <form
-          className="my-5 flex flex-wrap items-end gap-2 **:data-[slot=field]:flex-[1_1_170px]"
-          onSubmit={(event) => void create(event)}
-        >
-          <Field>
-            <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
-            <Input
-              id="new-table-name"
-              value={tableName}
-              onChange={(event) => setTableName(event.target.value)}
-              placeholder="Ej. Mesa 1"
-              maxLength={80}
-              required
-            />
-          </Field>
-          <Button type="submit" variant="outline" disabled={working || !isOnline}>
-            Crear mesa
-          </Button>
-        </form>
+        canCreate && (
+          <form
+            className="my-5 flex flex-wrap items-end gap-2 **:data-[slot=field]:flex-[1_1_170px]"
+            onSubmit={(event) => void create(event)}
+          >
+            <Field>
+              <FieldLabel htmlFor="new-table-name">Nueva mesa</FieldLabel>
+              <Input
+                id="new-table-name"
+                value={tableName}
+                onChange={(event) => setTableName(event.target.value)}
+                placeholder="Ej. Mesa 1"
+                maxLength={80}
+                required
+              />
+            </Field>
+            <Button type="submit" variant="outline" disabled={working}>
+              Crear mesa
+            </Button>
+          </form>
+        )
       }
     />
   );

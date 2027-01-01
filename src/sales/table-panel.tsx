@@ -9,7 +9,7 @@ import { ZERO, type Account, type Line, type Product, type SalesContext } from "
 import { tableAttention, tableTones, type TableView } from "./table-views";
 import type { SalesState } from "./sales-sections";
 
-type Draft = { productId: string; quantity: number; amount: string; operationId: string };
+type Draft = { productId: string; quantity: number; amount: string };
 
 const amountOf = (line: Line) => BigInt(line.line_total_minor_units);
 const unitsOf = (line: Line) => line.quantity ?? 1;
@@ -41,12 +41,12 @@ export function TablePanel({
   ctx: SalesContext;
   table: TableView;
 }) {
-  const { accounts, accountId, items, salesCache } = sales;
+  const { accounts, accountId, items, itemsByAccount } = sales;
   const [drafts, setDrafts] = useState<Record<string, Draft[]>>({});
   const account = table.accounts.some((entry) => entry.id === accountId)
     ? accounts.find((entry) => entry.id === accountId)
     : undefined;
-  const linesOf = (id: string) => (id === accountId ? items : (salesCache?.items[id] ?? []));
+  const linesOf = (id: string) => (id === accountId ? items : (itemsByAccount[id] ?? []));
   const money = (value: bigint) =>
     formatMinorUnits(value, ctx.business.currency, ctx.business.locale);
 
@@ -119,17 +119,9 @@ export function TablePanel({
           openAccount={openAccount}
           money={money}
         />
-      ) : table.accounts.length ? (
-        <p className="text-[0.8125rem] text-muted-foreground">Elige una cuenta.</p>
       ) : (
-        table.status === "occupied" && (
-          <Button
-            variant="outline"
-            disabled={ctx.working || !ctx.isOnline}
-            onClick={() => void sales.releaseTable(table)}
-          >
-            Liberar mesa
-          </Button>
+        table.accounts.length > 0 && (
+          <p className="text-[0.8125rem] text-muted-foreground">Elige una cuenta.</p>
         )
       )}
     </div>
@@ -361,8 +353,6 @@ function Menu({
     productId,
     quantity,
     amount: value,
-    // A changed line is a new operation; an unchanged one is retried under the same identifier.
-    operationId: crypto.randomUUID(),
   });
   function step(productId: string, by: number) {
     const found = draft.find((line) => line.productId === productId);
@@ -516,7 +506,6 @@ function Commit({ sales, ctx, account, draft, onDraft, money }: BodyProps) {
         quantity: String(line.quantity),
         amount: line.amount,
         lineServiceStatus,
-        operationId: line.operationId,
       })),
     );
     onDraft(draft.slice(saved));

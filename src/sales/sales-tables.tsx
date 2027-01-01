@@ -30,7 +30,6 @@ type Props = {
   createTableForm: ReactNode;
   onOpenAccount: (tableId: string) => void;
   onSelectAccount: (accountId: string) => void;
-  onReleaseTable: (table: TableView) => void;
   /** Takes the place of the table details beside the floor, while accounts can be attended. */
   renderPanel?: (table: TableView) => ReactNode;
   onPickTable?: (table: TableView) => void;
@@ -249,22 +248,18 @@ function TableDetails({
   table,
   accountId,
   working,
-  isOnline,
   canOpenAccount,
   accountBlockReason,
   onOpenAccount,
   onSelectAccount,
-  onReleaseTable,
 }: { table: TableView } & Pick<
   Props,
   | "accountId"
   | "working"
-  | "isOnline"
   | "canOpenAccount"
   | "accountBlockReason"
   | "onOpenAccount"
   | "onSelectAccount"
-  | "onReleaseTable"
 >) {
   return (
     <div className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-5">
@@ -308,15 +303,6 @@ function TableDetails({
         {canOpenAccount && (
           <Button variant="outline" disabled={working} onClick={() => onOpenAccount(table.id)}>
             <Plus data-icon="inline-start" /> Nueva cuenta en mesa
-          </Button>
-        )}
-        {table.status === "occupied" && (
-          <Button
-            variant="outline"
-            disabled={working || !isOnline || table.accounts.length > 0}
-            onClick={() => onReleaseTable(table)}
-          >
-            Liberar mesa
           </Button>
         )}
       </div>

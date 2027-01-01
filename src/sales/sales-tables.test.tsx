@@ -27,7 +27,6 @@ function renderTables(overrides: Partial<Parameters<typeof SalesTables>[0]> = {}
     createTableForm: <button>Crear mesa</button>,
     onOpenAccount: vi.fn(),
     onSelectAccount: vi.fn(),
-    onReleaseTable: vi.fn(),
     ...overrides,
   };
   return { ...render(<SalesTables {...props} />), ...props };
@@ -91,15 +90,5 @@ describe("SalesTables", () => {
     });
     const rest = within(panel().getByRole("region", { name: "Sin ubicar" }));
     expect(rest.getByRole("button", { name: /^Mesa 9/ })).toBeVisible();
-  });
-
-  it("does not offer release offline or when a table still has service pending", () => {
-    const view = renderTables({ isOnline: false, canOpenAccount: false, preferredTableId: "m9" });
-    expect(panel().getByRole("button", { name: "Liberar mesa" })).toBeDisabled();
-    expect(panel().queryByRole("button", { name: "Nueva cuenta en mesa" })).not.toBeInTheDocument();
-    expect(screen.getByText(/copia offline/)).toBeVisible();
-    fireEvent.click(panel().getByRole("button", { name: /^Mesa 2/ }));
-    expect(panel().getByRole("button", { name: "Liberar mesa" })).toBeDisabled();
-    expect(view.onReleaseTable).not.toHaveBeenCalled();
   });
 });

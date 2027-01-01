@@ -12,17 +12,8 @@ const salesSurface =
 
 export function Sales() {
   const sales = useSales();
-  const {
-    activeSalesLink,
-    actorId,
-    authorization,
-    business,
-    error,
-    localPerson,
-    notice,
-    pendingSalesCount,
-    session,
-  } = sales;
+  const { activeSalesLink, business, ctx, error, loading, member, notice, pendingSalesCount } =
+    sales;
   if (!client)
     return (
       <main className={salesSurface}>
@@ -45,12 +36,15 @@ export function Sales() {
         )}
       >
         <SalesHeading tables={activeSalesLink === "mesas"} />
-        <SessionPrompt
-          signedIn={Boolean(session)}
-          hasBusiness={Boolean(business)}
-          ready={Boolean(authorization && actorId)}
-        />
-        {business && authorization && actorId && <SalesSections sales={sales} />}
+        {!ctx && !loading && (
+          <ModuleAccessNotice
+            cause={{
+              kind: "no-session",
+              detail: "Entra con tu correo o tu PIN para abrir caja y registrar ventas.",
+            }}
+          />
+        )}
+        <SalesSections sales={sales} />
         {notice && (
           <Alert role="status" data-tone="success">
             <AlertDescription>{notice}</AlertDescription>
@@ -65,17 +59,13 @@ export function Sales() {
       </main>
     </>
   );
-  const accent =
-    business?.accent ??
-    (authorization?.snapshot.business as { accent?: string } | undefined)?.accent;
   return (
     <BusinessFrame
-      business={business ? { ...business, accent } : null}
-      permissions={localPerson?.permissions}
+      business={business}
+      permissions={Object.fromEntries(member?.permissions.map((id) => [id, true]) ?? [])}
       active={activeSalesLink}
-      operator={localPerson?.email}
-      device={authorization?.name}
-      pending={business && actorId ? { count: pendingSalesCount, scope: "ventas" } : undefined}
+      operator={member?.email}
+      pending={ctx ? { count: pendingSalesCount, scope: "ventas" } : undefined}
     >
       {content}
     </BusinessFrame>
@@ -92,42 +82,4 @@ function SalesHeading({ tables }: { tables: boolean }) {
       </Lede>
     </PageHead>
   );
-}
-
-function SessionPrompt({
-  signedIn,
-  hasBusiness,
-  ready,
-}: {
-  signedIn: boolean;
-  hasBusiness: boolean;
-  ready: boolean;
-}) {
-  if (!hasBusiness) {
-    return (
-      <ModuleAccessNotice
-        cause={
-          signedIn
-            ? { kind: "no-business" }
-            : {
-                kind: "no-session",
-                detail:
-                  "Inicia sesión o entra con tu PIN local para abrir caja y registrar ventas.",
-              }
-        }
-      />
-    );
-  }
-  if (!ready) {
-    return (
-      <ModuleAccessNotice
-        cause={{
-          kind: "no-device",
-          detail:
-            "Prepara el turno e inicia sesión con PIN en Configuración → Dispositivos antes de vender.",
-        }}
-      />
-    );
-  }
-  return null;
 }
