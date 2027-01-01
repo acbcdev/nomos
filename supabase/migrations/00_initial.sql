@@ -358,6 +358,7 @@ begin
 end $$;
 
 -- Each operation type has one function private.op_<type>; this is the only way to reach them.
+-- Rejections keep a code PostgREST answers with 4xx: the phone takes a 5xx (P0002, 55000) as a failure and stops sending.
 create function public.apply_operation(p_id uuid, p_business_id uuid, p_type text, p_data jsonb, p_recorded_at timestamptz)
 returns void language plpgsql security definer set search_path = '' as $$
 declare actor public.members; business public.businesses; op public.operations; permission text; module text;
@@ -413,7 +414,7 @@ begin
   if not found then raise exception 'Tipo de operación desconocido'; end if;
   if not permission = any (actor.permissions) then raise exception 'Permiso requerido: %', permission using errcode = '42501'; end if;
   if module is not null and not module = any (business.modules) then
-    raise exception 'El módulo % está desactivado', module using errcode = '55000';
+    raise exception 'El módulo % está desactivado', module;
   end if;
 
   insert into public.operations (id, business_id, member_id, type, data, recorded_at, operational_day)
@@ -436,7 +437,7 @@ end $$;
 
 create function private.found_or_fail(ok boolean, what text) returns void language plpgsql immutable as $$
 begin
-  if not ok then raise exception '% no encontrado', what using errcode = 'P0002'; end if;
+  if not ok then raise exception '% no encontrado', what; end if;
 end $$;
 
 -- For operations that touch a second area besides the one their type belongs to.
@@ -447,7 +448,7 @@ begin
     raise exception 'Permiso requerido: %', p_permission using errcode = '42501';
   end if;
   if p_module is not null and not exists (select 1 from public.businesses where id = o.business_id and p_module = any (modules)) then
-    raise exception 'El módulo % está desactivado', p_module using errcode = '55000';
+    raise exception 'El módulo % está desactivado', p_module;
   end if;
 end $$;
 
@@ -1138,8 +1139,13 @@ begin
   for r in select * from (values
     ('businesses', 'private.can_read(id)'),
     ('members', 'user_id = (select auth.uid()) or private.can_read(business_id, ''members.write'')'),
-    ('operations', 'member_id = private.member_id(business_id) or (private.can_read(business_id, ''businesses.write'', ''payments.review'')
-      and (type <> ''inventory.entry'' or private.can_read(business_id, ''costs.read'', ''inventory.write'')))'),
+    -- A sale's operation carries its date and author: whoever reads the row it wrote may read it.
+    ('operations', 'member_id = private.member_id(business_id)
+      or (type ~ ''^(account|item)[.]'' and private.can_read(business_id))
+      or (type ~ ''^payment[.]'' and private.can_read(business_id, ''payments.write'', ''payments.review'', ''cash_registers.write'', ''orders.write''))
+      or (type ~ ''^(refund|cash)[.]'' and private.can_read(business_id, ''payments.write'', ''payments.review'', ''cash_registers.write''))
+      or (private.can_read(business_id, ''businesses.write'', ''payments.review'')
+        and (type <> ''inventory.entry'' or private.can_read(business_id, ''costs.read'', ''inventory.write'')))'),
     ('products', 'private.can_read(business_id)'),
     ('tables', 'private.can_read(business_id)'),
     ('accounts', 'private.can_read(business_id)'),
@@ -1169,6 +1175,13 @@ grant execute on function private.can_read(uuid, text[]), private.member_id(uuid
 revoke all on all functions in schema public from public, anon;
 grant execute on function public.create_business(text, text), public.enter_business(text),
   public.apply_operation(uuid, uuid, text, jsonb, timestamptz) to authenticated;
+
+-- Who did each thing: runs as the owner to pass the members policy, and shows nothing but the name.
+create view public.member_names with (security_barrier = true) as
+select id, business_id, name from public.members where private.can_read(business_id);
+-- A simple view accepts writes, and these would skip row security: only reading is granted.
+revoke all on public.member_names from anon, authenticated;
+grant select on public.member_names to authenticated;
 
 -- Files: private, one path per business and operation.
 insert into storage.buckets (id, name, public, file_size_limit)

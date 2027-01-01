@@ -240,7 +240,7 @@ No se hablaron de forma explícita. Son el valor por defecto de este spec:
 1. **Reembolsos repetidos:** si dos miembros reembolsan el mismo cobro sin conexión y se supera lo cobrado, el exceso se guarda por revisar, igual que un segundo cobro.
 2. **Presentaciones de compra:** no tienen tabla. El contenido del paquete queda en cada compra y la interfaz puede sugerir el último usado.
 3. **Reactivar Inventario:** no exige un conteo previo. Se cuenta después, como cualquier ajuste.
-4. **Leer `operations`:** cada miembro ve las suyas; quien tiene `businesses.write` o `payments.review` ve todas.
+4. **Leer `operations`:** cada miembro ve las suyas; las de venta (cuentas, cobros, reembolsos y caja) las ve quien puede leer la fila que crearon; quien tiene `businesses.write` o `payments.review` ve todas. La vista `member_names` muestra a cualquier miembro solo el id y el nombre de los demás.
 
 ### Estado al publicar
 
