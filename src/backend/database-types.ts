@@ -116,8 +116,34 @@ export type Database = {
           },
         ];
       };
+      business_scheduled_orders: {
+        Row: {
+          id: string;
+          business_id: string;
+          number: number;
+          customer_name: string;
+          customer_phone: string;
+          due_date: string;
+          due_time: string;
+          note: string;
+          items: Json;
+          total_minor_units: string;
+          advance_minor_units: string;
+          status: "pending" | "delivered";
+          created_by: string;
+          device_id: string;
+          created_at: string;
+          delivery_operation_id: string | null;
+          delivered_by: string | null;
+          delivered_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       business_products: {
         Row: {
+          category: string | null;
           active: boolean;
           business_id: string;
           created_at: string;
@@ -1978,6 +2004,42 @@ export type Database = {
       create_business_table: {
         Args: { p_business_id: string; p_name: string };
         Returns: Database["public"]["Tables"]["business_tables"]["Row"];
+      };
+      set_business_product_category: {
+        Args: { p_business_id: string; p_product_id: string; p_category: string };
+        Returns: undefined;
+      };
+      create_business_scheduled_order: {
+        Args: {
+          p_operation_id: string;
+          p_business_id: string;
+          p_device_id: string;
+          p_actor_id: string;
+          p_customer_name: string;
+          p_customer_phone: string;
+          p_due_date: string;
+          p_due_time: string;
+          p_items: Json;
+          p_advance: string;
+          p_cash_operation_id: string;
+          p_note: string;
+        };
+        Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"];
+      };
+      deliver_business_scheduled_order: {
+        Args: {
+          p_operation_id: string;
+          p_business_id: string;
+          p_order_id: string;
+          p_device_id: string;
+          p_actor_id: string;
+          p_cash_operation_id: string;
+        };
+        Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"];
+      };
+      list_business_scheduled_orders: {
+        Args: { p_business_id: string };
+        Returns: Database["public"]["Tables"]["business_scheduled_orders"]["Row"][];
       };
       list_business_tables: {
         Args: { p_business_id: string };

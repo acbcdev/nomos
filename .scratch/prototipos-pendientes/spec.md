@@ -10,8 +10,8 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 
 ## Rebanadas, en orden
 
-- [ ] 1. Primer uso: «Para empezar» en Inicio (`prototypes/primer-uso/`).
-- [ ] 2. Encargos (`prototypes/encargos/`, UI-REDESIGN «Decisiones del prototipo de Encargos»).
+- [x] 1. Primer uso: «Para empezar» en Inicio (`prototypes/primer-uso/`).
+- [x] 2. Encargos (`prototypes/encargos/`, UI-REDESIGN «Decisiones del prototipo de Encargos»).
 - [ ] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/Cobro.tsx`).
 - [ ] 4. Configuración › Mesas: plano de casillas (`prototypes/equipo/`, variante Barra).
 - [ ] 5. Acceso e invitaciones (`prototypes/acceso/`, `.scratch/acceso/spec.md` con sus recomendaciones).
@@ -20,3 +20,6 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 
 - Primer uso: «negocio nuevo» = sin ningún cobro (`list_business_paid_accounts`) y con permisos de catálogo y caja. «Cuando quieras» solo se muestra ahí. La venta directa ahora también vende por importe.
 - Primer uso: abrir la caja exige un dispositivo preparado hasta que llegue Acceso.
+- Encargos: módulo `encargos` (requiere Pedidos), permiso `scheduled_orders.write`. Anticipo y saldo son movimientos de caja; no cuentan como ventas.
+- Encargos: sin cola sin conexión (el prototipo solo mostraba el aviso), sin editar ni cancelar (no se prototiparon). «Frecuentes» sale de los encargos listados (por entregar y entregados hoy).
+- Encargos: el catálogo gana categoría opcional para los filtros.

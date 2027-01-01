@@ -29,6 +29,7 @@ const modules = [
     detail: "Ventas, cobros y recibos internos.",
   },
   { id: "mesas", label: "Mesas", detail: "Requiere Pedidos." },
+  { id: "encargos", label: "Encargos", detail: "Entregas para otro día. Requiere Pedidos." },
   {
     id: "inventario",
     label: "Inventario",
@@ -483,6 +484,10 @@ export function BusinessSettings({
     const modules = rules.enabled_modules;
     if (modules.includes("mesas") && !modules.includes("pedidos")) {
       feedback.fail("Mesas requiere Pedidos. Activa Pedidos antes de guardar.");
+      return;
+    }
+    if (modules.includes("encargos") && !modules.includes("pedidos")) {
+      feedback.fail("Encargos requiere Pedidos. Activa Pedidos antes de guardar.");
       return;
     }
     if (business.enabled_modules.includes("inventario") && !modules.includes("inventario")) {

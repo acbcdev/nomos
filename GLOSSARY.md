@@ -56,9 +56,13 @@ _Avoid_: Confundirlo con un gasto efectivamente registrado o un reparto automát
 Suma del costo estimado de ingredientes y los costos adicionales estimados incluidos para las cantidades de una receta.
 _Avoid_: Presentarlo como costo real de lo vendido, ganancia o costo completo si faltan conceptos.
 
-**Pedido programado**:
-Encargo de un cliente para preparar y entregar productos en un momento posterior, como tres tortas para el sábado.
-_Avoid_: Usar el término para una comanda de mesa o una venta de entrega inmediata.
+**Encargo**:
+Pedido de un cliente para preparar y entregar productos en un momento posterior, como tres tortas para el sábado. Puede recibir un anticipo; el saldo se cobra al entregar.
+_Avoid_: Usar «pedido programado», o el término para una comanda de mesa o una venta de entrega inmediata.
+
+**Anticipo**:
+Dinero recibido al tomar un encargo, antes de entregarlo. En efectivo entra a la caja abierta en ese momento.
+_Avoid_: Confundirlo con un pago parcial de una cuenta.
 
 **Cuenta**:
 Conjunto de productos registrados cuyo importe y cobro se llevan por separado. Una mesa puede tener varias cuentas, identificadas por nombres como «Luis», y una venta sin mesa también tiene su propia cuenta.

@@ -13,6 +13,7 @@ import {
 import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./home-panels";
 import { HomeDirectSale } from "./home-direct-sale";
 import { HomeFirstUse } from "./home-first-use";
+import { HomeUpcomingOrders } from "./home-upcoming-orders";
 import { ReviewHoldBanner, ReviewSheet } from "./home-reviews";
 import { reviewKindLabel, type HomeReviewCase } from "./home-review-cases";
 import { useOnline } from "@/lib/use-online";
@@ -358,7 +359,8 @@ function Workspace({
     setDirectSaleOpen(false);
     setOpenReviewId(target.id);
   };
-  const side = sales || notices.length > 0 || reviewCases.length > 0;
+  const [now] = useState(() => new Date());
+  const side = sales || data.orders || notices.length > 0 || reviewCases.length > 0;
   return (
     <>
       {!available && <NoModules data={data} business={business} />}
@@ -449,6 +451,9 @@ function Workspace({
               >
                 {panelToast}
               </p>
+            )}
+            {data.orders && (
+              <HomeUpcomingOrders orders={data.orders} business={business} now={now} />
             )}
             {(notices.length > 0 || reviewCases.length > 0) && (
               <Attention

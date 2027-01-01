@@ -1,6 +1,7 @@
 export type BusinessNavigationKey =
   | "pedidos"
   | "mesas"
+  | "encargos"
   | "inventario"
   | "gastos"
   | "notas"
@@ -26,6 +27,13 @@ const links: {
     href: "/ventas#mesas",
     module: "mesas",
     permissions: ["tables.write"],
+  },
+  {
+    key: "encargos",
+    label: "Encargos",
+    href: "/encargos",
+    module: "encargos",
+    permissions: ["scheduled_orders.write"],
   },
   {
     key: "inventario",

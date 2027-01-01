@@ -29,6 +29,7 @@ const permissionEffect: Record<Permission, string> = {
   "cash.collect": "Cobra en efectivo y registra movimientos de caja.",
   "orders.write": "Abre cuentas, toma pedidos y los entrega.",
   "tables.write": "Atiende cuentas de mesa y las traslada.",
+  "scheduled_orders.write": "Toma encargos y los entrega.",
   "inventory.write": "Registra entradas y conteos de existencias.",
   "inventory.adjust": "Registra mermas, sobrantes y devoluciones físicas.",
   "expenses.write": "Registra gastos y sus comprobantes.",
@@ -49,7 +50,7 @@ const permissionGroups: readonly [string, readonly Permission[]][] = [
     ],
   ],
   ["Caja", ["cash.open", "cash.collect"]],
-  ["Servicio", ["orders.write", "tables.write"]],
+  ["Servicio", ["orders.write", "tables.write", "scheduled_orders.write"]],
   [
     "Gestión",
     ["inventory.write", "inventory.adjust", "expenses.write", "notes.write", "costs.read"],

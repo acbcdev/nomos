@@ -209,7 +209,7 @@ export function HomeDirectSale({
                   <button
                     type="button"
                     aria-label={`Quitar ${product.name}`}
-                    onClick={() => setAmounts(({ [product.id]: _, ...rest }) => rest)}
+                    onClick={() => setAmounts((current) => ({ ...current, [product.id]: 0n }))}
                     className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
                   >
                     <X size={13} aria-hidden="true" />

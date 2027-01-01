@@ -9,6 +9,7 @@ import { Sales } from "./sales/sales";
 import { Expenses } from "./expenses/expenses";
 import { Inventory } from "./inventory/inventory";
 import { Notes } from "./notes/notes";
+import { ScheduledOrders } from "./scheduled-orders/scheduled-orders";
 
 const path = window.location.pathname;
 if (path === "/turno") {
@@ -18,6 +19,8 @@ if (path === "/turno") {
     <StrictMode>
       {path === "/ventas" ? (
         <Sales />
+      ) : path === "/encargos" ? (
+        <ScheduledOrders />
       ) : path === "/gastos" ? (
         <Expenses />
       ) : path === "/inventario" ? (

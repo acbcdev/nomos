@@ -11,6 +11,7 @@ export const permissions = [
   ["cash.collect", "Cobrar en efectivo"],
   ["orders.write", "Operar Pedidos"],
   ["tables.write", "Operar Mesas"],
+  ["scheduled_orders.write", "Operar Encargos"],
   ["inventory.write", "Operar Inventario"],
   ["inventory.adjust", "Registrar mermas y devoluciones físicas"],
   ["expenses.write", "Operar Gastos"],
@@ -51,6 +52,7 @@ export type Product = {
   price_minor_units: number | string;
   sale_mode: string;
   active: boolean;
+  category?: string | null;
 };
 export type TableKind = "redonda" | "cuadrada" | "rectangular" | "rectangular4" | "sofa" | "alta";
 export type BusinessTable = {

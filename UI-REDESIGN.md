@@ -115,7 +115,7 @@ Referencia viva: `prototypes/inicio/` (variante **Estado**), servida sobre el ma
 
 ### Decisiones del prototipo de Encargos (2026-12-12)
 
-Referencia viva: `prototypes/encargos/` (variante **Panel**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Las rondas descartadas están en `ronda-1/` y `ronda-2/`. No está en producción; el repo actual no tiene ninguna parte de este módulo.
+Referencia viva: `prototypes/encargos/` (variante **Panel**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Las rondas descartadas están en `ronda-1/` y `ronda-2/`. **En producción** (`src/scheduled-orders/`, migración `20261231000100_scheduled_orders.sql` sin aplicar); sin cola sin conexión, edición ni cancelación.
 
 - **Un solo marco, sin salto:** la página Encargos conserva título, ancho y columnas en la lista y al crear. Lista a la izquierda; a la derecha, el resumen o el panel del encargo nuevo. Crear cambia el contenido en el sitio. Descartadas: página aparte con otro título y ancho (el salto molestaba) y **Hoja** (diálogo sobre la lista).
 - **Columna derecha en la lista = Resumen**, no un vacío: próxima entrega («en 2 días · cliente»), saldo por cobrar (total menos anticipos) con anticipos recibidos, y por preparar (productos sumados por día de entrega, próximos dos días).

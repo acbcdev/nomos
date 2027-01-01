@@ -6,6 +6,7 @@ import type { Product } from "@/business/business-types";
 import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
 import { expenseStorage } from "@/expenses/storage";
 import { inventoryStorage } from "@/inventory/storage";
+import type { ScheduledOrder } from "@/scheduled-orders/order-model";
 import type { PendingCashMovement } from "@/sales/cash-breakdown";
 import type {
   AccountPaymentConflict,
@@ -143,6 +144,10 @@ export async function readHome(deviceId: string, online: boolean, client = backe
   const paid =
     connected && canStart ? await rows(connected.rpc("list_business_paid_accounts", args)) : null;
   const firstUse = paid?.length === 0;
+  const orders =
+    connected && has("encargos")
+      ? await rows(connected.rpc("list_business_scheduled_orders", args))
+      : undefined;
   const [
     cash,
     accounts,
@@ -289,6 +294,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     failed:
       failed ||
       [
+        orders,
         cash,
         accounts,
         tables,
@@ -469,6 +475,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
               : { ok: true, message: "Venta directa cobrada." };
           }
         : null,
+    orders: (orders as unknown as ScheduledOrder[] | null | undefined) ?? null,
     products: (products as HomeProduct[] | null | undefined) ?? [],
     cachedItems: salesCache?.items,
     tables: tables ?? (tablesAllowed ? salesCache?.tables : undefined) ?? null,

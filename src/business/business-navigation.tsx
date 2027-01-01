@@ -5,7 +5,7 @@ export type BusinessDestination = BusinessNavigationKey | "inicio";
 export type BusinessLink = ReturnType<typeof availableBusinessLinks>[number];
 
 const groups = [
-  { label: "Servicio", modules: ["pedidos", "mesas"] },
+  { label: "Servicio", modules: ["pedidos", "mesas", "encargos"] },
   { label: "Gestión", modules: ["inventario", "gastos", "notas", "configuracion"] },
 ];
 

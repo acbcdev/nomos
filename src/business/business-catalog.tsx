@@ -102,6 +102,7 @@ export function BusinessCatalog({
   const [productId, setProductId] = useState<string | null>(null);
   const [saleMode, setSaleMode] = useState("quantity");
   const [productActive, setProductActive] = useState(true);
+  const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
 
   function edit(product: Product | null) {
@@ -114,6 +115,7 @@ export function BusinessCatalog({
     );
     setSaleMode(product?.sale_mode ?? "quantity");
     setProductActive(product ? product.active : true);
+    setCategory(product?.category ?? "");
   }
 
   async function saveProduct(event: FormEvent) {
@@ -126,7 +128,8 @@ export function BusinessCatalog({
     }
     await feedback.perform(async () => {
       feedback.fail("");
-      const { error: saveError } = await client.rpc("save_business_product", {
+      const previous = products.find(({ id }) => id === productId)?.category ?? "";
+      const { data: savedId, error: saveError } = await client.rpc("save_business_product", {
         p_business_id: business.id,
         p_product_id: productId,
         p_name: productName.trim(),
@@ -134,7 +137,19 @@ export function BusinessCatalog({
         p_sale_mode: saleMode,
         p_active: productActive,
       });
+      // Only when it changes, so saving a product does not depend on categories.
+      const categoryError =
+        !saveError && category.trim() !== previous
+          ? (
+              await client.rpc("set_business_product_category", {
+                p_business_id: business.id,
+                p_product_id: productId ?? (savedId as string),
+                p_category: category.trim(),
+              })
+            ).error
+          : null;
       if (saveError) feedback.fail(saveError.message);
+      else if (categoryError) feedback.fail(categoryError.message);
       else {
         edit(null);
         feedback.confirm(
@@ -263,6 +278,23 @@ export function BusinessCatalog({
               <option value="quantity">Por cantidad</option>
               <option value="amount">Por importe</option>
             </select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="product-category">Categoría (opcional)</FieldLabel>
+            <Input
+              id="product-category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              maxLength={40}
+              list="product-categories"
+            />
+            <datalist id="product-categories">
+              {[...new Set(products.flatMap((item) => (item.category ? [item.category] : [])))].map(
+                (name) => (
+                  <option key={name} value={name} />
+                ),
+              )}
+            </datalist>
           </Field>
           <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[0.875rem]">
             <input

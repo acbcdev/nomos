@@ -344,7 +344,7 @@ export function BusinessSetup() {
       }
       const { data: productRows, error: productError } = await client
         .from("business_products")
-        .select("id,name,price_minor_units,sale_mode,active")
+        .select("*")
         .eq("business_id", row.business_id)
         .order("created_at");
       if (productError) throw productError;
