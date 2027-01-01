@@ -23,6 +23,7 @@ test("muestra las tres próximas entregas y cuántas faltan en total", () => {
       business={{
         id: "biz-1",
         name: "Café",
+        currency: "COP",
         locale: "es-CO",
         time_zone: "America/Bogota",
         enabled_modules: ["pedidos", "encargos"],

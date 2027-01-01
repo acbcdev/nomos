@@ -1,6 +1,6 @@
 import { Section } from "@/business/page";
 import { businessNow, away, code, when, type ScheduledOrder } from "@/scheduled-orders/order-model";
-import type { HomeBusiness } from "./read-home";
+import type { HomeBusiness } from "./home-view";
 
 /** The next deliveries; everything else about them lives in Encargos. */
 export function HomeUpcomingOrders({
