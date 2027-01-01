@@ -26,7 +26,7 @@ export function Sales() {
       business={business}
       permissions={Object.fromEntries(member?.permissions.map((id) => [id, true]) ?? [])}
       active="pedidos"
-      operator={member?.email}
+      operator={member?.name}
       pending={
         ctx
           ? {

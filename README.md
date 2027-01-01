@@ -25,10 +25,10 @@ En Linux, instalar también las dependencias del sistema que requiera Playwright
 | `pnpm test:watch` | Ejecuta Vitest en modo continuo. |
 | `pnpm build` | Comprueba tipos y genera `dist/`. |
 | `pnpm preview` | Sirve la compilación de `dist/` para revisión local. |
-| `pnpm test:e2e` | Compila y abre la pantalla pública con Playwright/Chromium en tamaños de escritorio y celular. |
+| `pnpm test:e2e` | Compila la app y la recorre con Playwright contra la base temporal de la demo. Sin WebKit instalado, añadir `--project=chromium --project=chromium-mobile`, como en CI. |
 | `pnpm check` | Ejecuta lint, tipos, Vitest, compilación y navegador. |
 
-Las pruebas de navegador inician su propio servidor de la compilación en `127.0.0.1:4173`; ese puerto debe estar libre. Las capturas y trazas de fallo quedan en `test-results/` (no versionado).
+Las pruebas de navegador inician su propio servidor de la compilación en `localhost:4173` (`PLAYWRIGHT_PORT` lo cambia); ese puerto debe estar libre. Cada prueba crea su propio negocio con `e2e/fixtures/business.ts`. Las capturas y trazas de fallo quedan en `test-results/` (no versionado).
 
 ## Pruebas y alcance
 

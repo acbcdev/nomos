@@ -14,6 +14,7 @@ export default mergeConfig(
   defineConfig({
     root: fileURLToPath(new URL("..", import.meta.url)),
     server: { port, strictPort: true },
+    preview: { port, strictPort: true },
     plugins: [demoBackend()],
   }),
 );

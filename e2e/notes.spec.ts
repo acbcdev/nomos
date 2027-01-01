@@ -1,47 +1,77 @@
-import { expect, test } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { expect, goOffline, reconnect, test } from "./fixtures/business";
 
-test("creates notes and versioned recipes without Pedidos, Gastos, or Inventory", async ({
+test("guarda un apunte sin conexión y estima una receta con la última compra", async ({
   page,
-}, testInfo) => {
-  const email = `nomos-notes-${randomUUID()}@example.test`,
-    password = `Local-${randomUUID()}!`;
-  await page.goto("/configuracion");
-  await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await page.getByLabel("Nombre del negocio").fill("Notas independientes");
-  await page.getByRole("button", { name: "Crear negocio" }).click();
-  await page.getByLabel("Nombre", { exact: true }).fill("Notas independientes");
-  await page.getByLabel("Moneda de operación").selectOption("USD");
-  await page.getByLabel("Formato regional").selectOption("en-US");
-  await page.getByRole("checkbox", { name: /^Pedidos/ }).uncheck();
-  await page.getByRole("checkbox", { name: /^Notas/ }).check();
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
-  await expect(page.getByText(/Configuración del negocio guardada/)).toBeVisible();
+  business,
+}) => {
+  const coffee = await business.apply("inventory.item", {
+    name: "Café",
+    kind: "ingredient",
+    unit: "g",
+  });
+  await business.apply("inventory.entry", {
+    inventory_item_id: coffee,
+    type: "purchase",
+    quantity: 500,
+    cost: 30_000,
+  });
+  await business.enter(page);
   await page.goto("/notas");
-  await expect(page.getByRole("heading", { name: "Apunte general" })).toBeVisible();
-  await page.getByLabel("Título").fill("Masa del día");
-  await page.getByLabel("Contenido").fill("Dejar reposar 20 minutos");
+  await goOffline(page);
+
+  await page.getByRole("button", { name: "Nuevo apunte" }).click();
+  await page.getByLabel("Título").fill("Cierre");
+  await page.getByLabel("Contenido").fill("Apagar la máquina");
   await page.getByRole("button", { name: "Guardar apunte" }).click();
-  await expect(page.getByText("Apunte guardado.")).toBeVisible();
-  await expect(page.getByText("Masa del día")).toBeVisible();
-  await page.getByLabel("Nombre de la receta").fill("Masa base");
-  await page.getByLabel("Descripción (opcional)").fill("Referencia sin producir");
-  await page.getByLabel("Nombre, sin coincidencias automáticas").fill("Harina");
-  await page.getByLabel("Cantidad", { exact: true }).fill("100");
-  await page.getByLabel("Unidad", { exact: true }).fill("g");
+  await expect(page.getByRole("button", { name: /^Cierre/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Nueva receta" }).click();
+  await page.getByLabel("Nombre de la receta").fill("Espresso");
+  await page.getByLabel("Del inventario").selectOption({ label: "Café" });
+  await page.getByLabel("Cantidad").fill("18");
   await page.getByRole("button", { name: "Guardar receta" }).click();
-  await expect(page.getByText(/Receta guardada como referencia/)).toBeVisible();
-  await expect(page.getByText("Masa base · v1")).toBeVisible();
-  await expect(page.getByText(/Rendimiento no indicado/)).toBeVisible();
+  await expect(page.getByText(/Elaboración estimada/)).toContainText("$ 1.080");
+
+  await reconnect(page);
   await page.getByRole("button", { name: "Editar nueva versión" }).click();
-  await page.getByLabel("Cantidad", { exact: true }).fill("120");
+  await page.getByLabel("Cantidad").fill("20");
   await page.getByRole("button", { name: "Guardar receta" }).click();
-  await expect(page.getByText("Masa base · v2")).toBeVisible();
-  if (testInfo.project.name === "chromium")
-    await page.screenshot({
-      path: ".scratch/mvp-implementacion/evidence/20/notas-y-receta-versionada.png",
-      fullPage: true,
-    });
+  await expect(page.getByRole("button", { name: /^Espresso · v2.*\$ 1.200/ })).toBeVisible();
+  await reconnect(page);
+  await expect.poll(() => business.rows("notes")).toMatchObject([{ name: "Cierre" }]);
+  await expect.poll(() => business.rows("recipes")).toHaveLength(2);
+});
+
+test("un producto con receta descuenta sus ingredientes al venderse", async ({
+  page,
+  business,
+}) => {
+  const { apply } = business;
+  const coffee = await apply("inventory.item", { name: "Café", kind: "ingredient", unit: "g" });
+  await apply("inventory.entry", { inventory_item_id: coffee, type: "entry", quantity: 100 });
+  const recipe = await apply("recipe.save", {
+    name: "Espresso",
+    yield_quantity: 1,
+    yield_unit: "unit",
+    ingredients: [{ name: "Café", quantity: 18, unit: "g", inventory_item_id: coffee }],
+  });
+  const product = await apply("product.save", {
+    name: "Espresso",
+    price: 4000,
+    sale_mode: "quantity",
+  });
+  await apply("product.recipe", { product_id: product, recipe_id: recipe });
+  await apply("cash.open", { opening_amount: 0 });
+  await business.enter(page);
+  await page.goto("/ventas");
+  await page.getByRole("button", { name: "Venta directa" }).click();
+  await page.getByRole("button", { name: "Agregar Espresso" }).click();
+  await page.getByRole("button", { name: /^Cobrar 1/ }).click();
+  const charge = page.getByRole("dialog");
+  await charge.getByRole("button", { name: "Exacto" }).click();
+  await charge.getByRole("button", { name: /^Cobrar/ }).click();
+  await expect(page.getByRole("button", { name: "Caja · $ 4.000" })).toBeVisible();
+  await reconnect(page);
+  await page.goto("/inventario");
+  await expect(page.getByRole("button", { name: "Café 82 g" })).toBeVisible();
 });
