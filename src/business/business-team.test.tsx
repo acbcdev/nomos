@@ -1,12 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { BusinessTeam } from "./business-team";
-import type { BackendClient, Business, Feedback, Member } from "./business-types";
-
-const business = {
-  id: "biz-1",
-  name: "Café Laurel",
-} as Business;
+import type { Feedback } from "./business-types";
+import type { Row } from "@/backend/schema";
+import type { ReadClient } from "@/sync/read-business";
 
 const feedback: Feedback = {
   working: false,
@@ -19,33 +16,28 @@ const feedback: Feedback = {
 
 test("BusinessTeam agrupa permisos, aplica plantillas y protege a la única persona que gestiona el equipo", async () => {
   const rpc = vi.fn().mockResolvedValue({ error: null });
-  const client = { rpc } as unknown as BackendClient;
-  const onMemberChange = vi.fn();
-  const members: Member[] = [
+  const client = { rpc } as unknown as ReadClient;
+  const members = [
     {
+      id: "m1",
       user_id: "u1",
       email: "camila@cafelaurel.co",
-      permissions: { "team.manage": true, "orders.write": true },
+      permissions: ["members.write", "orders.write"],
     },
-    {
-      user_id: "u2",
-      email: "mateo@cafelaurel.co",
-      permissions: {},
-    },
-  ];
+    { id: "m2", user_id: "u2", email: "mateo@cafelaurel.co", permissions: [] },
+  ] as unknown as Row<"members">[];
 
   render(
     <BusinessTeam
       client={client}
-      business={business}
+      businessId="biz-1"
       members={members}
       userId="u2"
       feedback={feedback}
-      onMemberChange={onMemberChange}
     />,
   );
 
-  // Even though userId is u2, u1 is the only team.manage holder and must be locked.
+  // Even though userId is u2, u1 is the only members.write holder and must be locked.
   expect(
     screen.getByText("Debe quedar al menos una persona que gestione el equipo."),
   ).toBeVisible();
@@ -58,15 +50,16 @@ test("BusinessTeam agrupa permisos, aplica plantillas y protege a la única pers
   fireEvent.click(servicioButtons[1]!);
 
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("set_business_member_permissions", {
-      p_business_id: "biz-1",
-      p_user_id: "u2",
-      p_permissions: {
-        "orders.write": true,
-        "tables.write": true,
-        "cash.collect": true,
-      },
-    }),
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_operation",
+      expect.objectContaining({
+        p_business_id: "biz-1",
+        p_type: "member.permissions",
+        p_data: {
+          member_id: "m2",
+          permissions: ["accounts.write", "tables.write", "payments.write"],
+        },
+      }),
+    ),
   );
-  expect(onMemberChange).toHaveBeenCalled();
 });

@@ -23,14 +23,9 @@ import {
   tableKinds,
   type Floor,
 } from "./floor-model";
-import type {
-  BackendClient,
-  BusinessTable,
-  Feedback,
-  FloorArea,
-  FloorCell,
-  TableKind,
-} from "./business-types";
+import type { ReadClient } from "@/sync/read-business";
+import { applyNow } from "@/sync/outbox";
+import type { BusinessTable, Feedback, FloorArea, FloorCell, TableKind } from "./business-types";
 
 type Selection = { table: string } | { area: string } | null;
 /** `handle` is the area grabbed by its name, which moves whole whatever sits on that cell. */
@@ -51,7 +46,7 @@ export function BusinessTables({
   onTablesChange,
   onAreasChange,
 }: {
-  client: BackendClient;
+  client: ReadClient;
   businessId: string;
   tables: BusinessTable[];
   areas: FloorArea[];
@@ -104,23 +99,23 @@ export function BusinessTables({
     setPending(next);
     await feedback.perform(async () => {
       feedback.fail("");
-      const { error: failure } = await client.rpc("save_business_floor", {
-        p_business_id: businessId,
-        p_areas: next.areas,
-        p_tables: next.tables.map(({ id, name, kind, area, grid_col, grid_row }) => ({
+      const failure = await applyNow(client, businessId, "floor.save", {
+        areas: next.areas,
+        tables: next.tables.map(({ id, name, kind, area, grid_col, grid_row }) => ({
           id,
           name,
-          kind,
-          area,
-          col: grid_col,
-          row: grid_row,
+          shape: kind,
+          // A table off the plan has no cell; the server keeps these columns empty.
+          area: area as string,
+          col: grid_col as number,
+          row: grid_row as number,
         })),
-        p_removed: previous.tables
+        removed: previous.tables
           .filter((old) => !next.tables.some((item) => item.id === old.id))
           .map((old) => old.id),
       });
       if (failure) {
-        feedback.fail(failure.message);
+        feedback.fail(failure);
         return;
       }
       saved = true;

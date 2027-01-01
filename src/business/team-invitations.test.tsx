@@ -1,14 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { BackendClient, Feedback } from "./business-types";
+import type { ReadClient } from "@/sync/read-business";
+import type { Feedback } from "./business-types";
 import { TeamInvitations } from "./team-invitations";
 
 test("invita con nombre, correo y plantilla, y cancela una invitación", async () => {
-  let pending = [{ id: "i-1", name: "Sofía León", email: "sofia@correo.co" }];
-  const rpc = vi.fn(async (name: string) => {
-    if (name === "cancel_business_invitation") pending = [];
-    return { data: name === "list_business_invitations" ? pending : null, error: null };
-  });
+  const rpc = vi.fn(async () => ({ data: null, error: null }));
   const feedback: Feedback = {
     working: false,
     perform: async (task) => {
@@ -19,9 +16,10 @@ test("invita con nombre, correo y plantilla, y cancela una invitación", async (
   };
   render(
     <TeamInvitations
-      client={{ rpc } as unknown as BackendClient}
+      client={{ rpc } as unknown as ReadClient}
       businessId="biz-1"
-      presets={[{ id: "servicio", name: "Servicio", perms: { "orders.write": true } }]}
+      pending={[{ id: "m-1", name: "Sofía León", email: "sofia@correo.co" }]}
+      presets={[{ id: "servicio", name: "Servicio", perms: ["orders.write"] }]}
       feedback={feedback}
     />,
   );
@@ -32,14 +30,25 @@ test("invita con nombre, correo y plantilla, y cancela una invitación", async (
   fireEvent.click(screen.getByRole("button", { name: "Invitar" }));
 
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("create_business_invitation", {
-      p_business_id: "biz-1",
-      p_name: "Mateo Silva",
-      p_email: "mateo@correo.co",
-      p_permissions: { "orders.write": true },
-    }),
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_operation",
+      expect.objectContaining({
+        p_business_id: "biz-1",
+        p_type: "member.invite",
+        p_data: { name: "Mateo Silva", email: "mateo@correo.co", permissions: ["orders.write"] },
+      }),
+    ),
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Cancelar invitación de Sofía León" }));
-  await waitFor(() => expect(screen.queryByText("sofia@correo.co")).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar invitación de Sofía León" }));
+  await waitFor(() =>
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_operation",
+      expect.objectContaining({
+        p_business_id: "biz-1",
+        p_type: "member.cancel",
+        p_data: { member_id: "m-1" },
+      }),
+    ),
+  );
 });

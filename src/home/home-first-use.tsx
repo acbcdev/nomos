@@ -205,7 +205,7 @@ export function HomeFirstUse({
                   </p>
                   <a
                     className="mt-3 inline-flex min-h-11 items-center text-[0.8125rem] font-semibold underline underline-offset-[3px]"
-                    href="/configuracion#dispositivos"
+                    href="/entrar"
                   >
                     Preparar este dispositivo
                   </a>

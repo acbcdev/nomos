@@ -139,7 +139,7 @@ export function InventoryWorkspace({
         <p className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-[0.8125rem] text-muted-foreground">
           Para registrar una entrada, necesitas una autorización vigente y una sesión local en{" "}
           <a
-            href="/configuracion#dispositivos"
+            href="/entrar"
             className="font-semibold text-foreground underline decoration-border underline-offset-[3px]"
           >
             Preparar dispositivo

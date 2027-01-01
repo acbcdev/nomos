@@ -8,7 +8,13 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { currencyScale, decimalSeparator, formatMinorUnits, parseMinorUnits } from "./money";
 import { State } from "./page";
-import type { BackendClient, Business, Feedback, Product } from "./business-types";
+import type { Row } from "@/backend/schema";
+import type { ReadClient } from "@/sync/read-business";
+import { applyNow } from "@/sync/outbox";
+import type { Feedback } from "./business-types";
+
+type Business = Row<"businesses">;
+type Product = Row<"products">;
 
 function priceInput(amount: bigint, currency: string, locale: string) {
   const scale = currencyScale(currency, locale);
@@ -69,11 +75,7 @@ function ProductGroup({
                 </small>
               </div>
               <strong className="shrink-0 text-[0.9375rem] font-semibold tabular-nums">
-                {formatMinorUnits(
-                  BigInt(product.price_minor_units),
-                  business.currency,
-                  business.locale,
-                )}
+                {formatMinorUnits(BigInt(product.price!), business.currency!, business.locale!)}
               </strong>
               <Button variant="outline" size="sm" onClick={() => onSelect(product)}>
                 Editar
@@ -92,7 +94,7 @@ export function BusinessCatalog({
   products,
   feedback,
 }: {
-  client: BackendClient;
+  client: ReadClient;
   business: Business;
   products: Product[];
   feedback: Feedback;
@@ -109,9 +111,7 @@ export function BusinessCatalog({
     setProductId(product?.id ?? null);
     setProductName(product?.name ?? "");
     setProductPrice(
-      product
-        ? priceInput(BigInt(product.price_minor_units), business.currency, business.locale)
-        : "",
+      product ? priceInput(BigInt(product.price!), business.currency!, business.locale!) : "",
     );
     setSaleMode(product?.sale_mode ?? "quantity");
     setProductActive(product ? product.active : true);
@@ -120,36 +120,23 @@ export function BusinessCatalog({
 
   async function saveProduct(event: FormEvent) {
     event.preventDefault();
-    const scale = currencyScale(business.currency, business.locale);
-    const minor = parseMinorUnits(productPrice, scale, decimalSeparator(business.locale));
+    const scale = currencyScale(business.currency!, business.locale!);
+    const minor = parseMinorUnits(productPrice, scale, decimalSeparator(business.locale!));
     if (minor === null) {
       feedback.fail(`Escribe un importe válido con máximo ${scale} decimales.`);
       return;
     }
     await feedback.perform(async () => {
       feedback.fail("");
-      const previous = products.find(({ id }) => id === productId)?.category ?? "";
-      const { data: savedId, error: saveError } = await client.rpc("save_business_product", {
-        p_business_id: business.id,
-        p_product_id: productId,
-        p_name: productName.trim(),
-        p_price_minor_units: minor.toString(),
-        p_sale_mode: saleMode,
-        p_active: productActive,
+      const failure = await applyNow(client, business.id!, "product.save", {
+        product_id: productId ?? undefined,
+        name: productName.trim(),
+        price: Number(minor),
+        sale_mode: saleMode as "quantity" | "amount",
+        category: category.trim(),
+        active: productActive,
       });
-      // Only when it changes, so saving a product does not depend on categories.
-      const categoryError =
-        !saveError && category.trim() !== previous
-          ? (
-              await client.rpc("set_business_product_category", {
-                p_business_id: business.id,
-                p_product_id: productId ?? (savedId as string),
-                p_category: category.trim(),
-              })
-            ).error
-          : null;
-      if (saveError) feedback.fail(saveError.message);
-      else if (categoryError) feedback.fail(categoryError.message);
+      if (failure) feedback.fail(failure);
       else {
         edit(null);
         feedback.confirm(
@@ -264,7 +251,7 @@ export function BusinessCatalog({
               required
             />
             <small>
-              Máximo {currencyScale(business.currency, business.locale)} decimales; el importe se
+              Máximo {currencyScale(business.currency!, business.locale!)} decimales; el importe se
               guarda en unidades menores.
             </small>
           </Field>

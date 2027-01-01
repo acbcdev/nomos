@@ -258,7 +258,7 @@ function NoModules({ data, business }: { data: HomeData; business: HomeBusiness 
         </HomeLink>
       )}
       {!data.operatorReady && !canConfigure && (
-        <HomeLink href="/configuracion#dispositivos">Preparar este celular</HomeLink>
+        <HomeLink href="/entrar">Preparar este celular</HomeLink>
       )}
     </AccessPanel>
   );
@@ -268,7 +268,7 @@ function PrepareDevice() {
   return (
     <AccessPanel title="Prepara este celular">
       <p className={muted}>Selecciona quién va a operar antes de abrir el turno de ventas.</p>
-      <HomeLink primary href="/configuracion#dispositivos">
+      <HomeLink primary href="/entrar">
         Preparar el celular o entrar con PIN
       </HomeLink>
     </AccessPanel>

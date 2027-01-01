@@ -64,10 +64,8 @@ export function ModuleAccessNotice({
       break;
     case "no-device":
       title = "Prepara este celular";
-      message =
-        cause.detail ??
-        "Prepara este celular y entra con tu PIN en Configuración → Dispositivos para operar este módulo.";
-      primary = { href: "/configuracion#dispositivos", label: "Configuración → Dispositivos" };
+      message = cause.detail ?? "Entra con tu PIN para operar este módulo.";
+      primary = { href: "/entrar", label: "Entrar con PIN" };
       break;
     case "no-permission": {
       title = `Sin permiso en ${cause.moduleName}`;
@@ -75,7 +73,7 @@ export function ModuleAccessNotice({
       const parts = [cause.operator, cause.device].filter(Boolean);
       if (parts.length) meta = `Sesión activa: ${parts.join(" · ")}`;
       if (cause.canSwitchPerson) {
-        primary = { href: "/configuracion#dispositivos", label: "Cambiar de persona" };
+        primary = { href: "/entrar", label: "Cambiar de persona" };
       }
       break;
     }

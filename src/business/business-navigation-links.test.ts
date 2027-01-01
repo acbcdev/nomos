@@ -8,14 +8,14 @@ test("shows only enabled modules the current person can access", () => {
 
 test("keeps configuration available to authorized setup roles and not to operators", () => {
   expect(
-    availableBusinessLinks(["pedidos"], { "team.manage": true }).map((link) => link.key),
+    availableBusinessLinks(["pedidos"], { "members.write": true }).map((link) => link.key),
   ).toEqual(["configuracion"]);
-  for (const permission of ["devices.authorize", "devices.revoke"]) {
+  for (const permission of ["businesses.write", "products.write"]) {
     expect(availableBusinessLinks([], { [permission]: true }).map((link) => link.key)).toEqual([
       "configuracion",
     ]);
   }
   expect(
-    availableBusinessLinks(["pedidos"], { "orders.write": true }).map((link) => link.key),
+    availableBusinessLinks(["pedidos"], { "accounts.write": true }).map((link) => link.key),
   ).toEqual(["pedidos"]);
 });

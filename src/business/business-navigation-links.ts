@@ -19,7 +19,17 @@ const links: {
     label: "Pedidos",
     href: "/ventas",
     module: "pedidos",
-    permissions: ["orders.write", "cash.open", "cash.collect", "operations.review"],
+    permissions: [
+      "accounts.write",
+      "cash_registers.write",
+      "payments.write",
+      "payments.review",
+      // ponytail: previous names, removed with the last unmigrated screen.
+      "orders.write",
+      "cash.open",
+      "cash.collect",
+      "operations.review",
+    ],
   },
   {
     key: "mesas",
@@ -33,7 +43,7 @@ const links: {
     label: "Encargos",
     href: "/encargos",
     module: "encargos",
-    permissions: ["scheduled_orders.write"],
+    permissions: ["orders.write", "scheduled_orders.write"],
   },
   {
     key: "inventario",
@@ -61,13 +71,7 @@ const links: {
     label: "Configuración",
     href: "/configuracion",
     module: null,
-    permissions: [
-      "business.configure",
-      "team.manage",
-      "catalog.manage",
-      "devices.authorize",
-      "devices.revoke",
-    ],
+    permissions: ["businesses.write", "members.write", "products.write"],
   },
 ];
 

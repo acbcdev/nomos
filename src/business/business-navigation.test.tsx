@@ -4,7 +4,7 @@ import { BusinessNavigation } from "./business-navigation";
 import { availableBusinessLinks } from "./business-navigation-links";
 
 const links = availableBusinessLinks(["pedidos", "mesas", "inventario", "gastos"], {
-  "orders.write": true,
+  "accounts.write": true,
   "tables.write": true,
   "inventory.write": true,
 });

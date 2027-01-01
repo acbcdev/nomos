@@ -34,7 +34,7 @@ test("explica el permiso requerido, la persona activa y oculta Cambiar de person
   );
   expect(screen.getByRole("link", { name: "Cambiar de persona" })).toHaveAttribute(
     "href",
-    "/configuracion#dispositivos",
+    "/entrar",
   );
   expect(screen.getByRole("link", { name: "Ir a Inicio" })).toBeVisible();
 });
@@ -49,8 +49,5 @@ test("explica módulo desactivado y celular sin preparar con sus enlaces corresp
   expect(screen.getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
 
   rerender(<ModuleAccessNotice cause={{ kind: "no-device" }} />);
-  expect(screen.getByRole("link", { name: "Configuración → Dispositivos" })).toHaveAttribute(
-    "href",
-    "/configuracion#dispositivos",
-  );
+  expect(screen.getByRole("link", { name: "Entrar con PIN" })).toHaveAttribute("href", "/entrar");
 });

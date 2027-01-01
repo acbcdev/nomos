@@ -241,8 +241,7 @@ function access(loaded: Loaded) {
         <ModuleAccessNotice
           cause={{
             kind: "no-device",
-            detail:
-              "Prepara este celular y entra con tu PIN en Configuración → Dispositivos para registrar gastos.",
+            detail: "Entra con tu PIN para registrar gastos.",
           }}
         />
       ),

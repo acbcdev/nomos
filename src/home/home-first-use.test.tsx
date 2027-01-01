@@ -125,7 +125,7 @@ test("sin persona activa en el dispositivo, la caja lleva a prepararlo", () => {
 
   expect(screen.getByRole("link", { name: /Preparar este dispositivo/ })).toHaveAttribute(
     "href",
-    "/configuracion#dispositivos",
+    "/entrar",
   );
   expect(screen.queryByRole("button", { name: /Abrir caja/ })).not.toBeInTheDocument();
 });

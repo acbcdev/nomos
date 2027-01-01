@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { BusinessTables } from "./business-tables";
-import type { BackendClient, BusinessTable, Feedback, FloorArea } from "./business-types";
+import type { BusinessTable, Feedback, FloorArea } from "./business-types";
+import type { ReadClient } from "@/sync/read-business";
 
 const table = (id: string, name: string, col?: number, row?: number): BusinessTable => ({
   id,
@@ -41,7 +42,7 @@ function renderFloor({
     const [areas, setAreas] = useState(initialAreas);
     return (
       <BusinessTables
-        client={{ rpc } as unknown as BackendClient}
+        client={{ rpc } as unknown as ReadClient}
         businessId="biz-1"
         tables={list}
         areas={areas}
@@ -54,7 +55,13 @@ function renderFloor({
   }
   render(<Harness />);
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-  const saved = () => (rpc.mock.lastCall as unknown as [string, Record<string, unknown>])[1];
+  const saved = () =>
+    (
+      rpc.mock.lastCall as unknown as [
+        string,
+        { p_data: { tables: unknown[]; areas: unknown[]; removed: string[] } },
+      ]
+    )[1].p_data;
   return { rpc, click, saved };
 }
 
@@ -68,11 +75,14 @@ test("coloca una mesa sin ubicar y deshace el cambio", async () => {
 
   click("Mesa 2");
   click("Casilla 2-1 de Salón");
-  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", "Salón", 2, 1)));
-  expect(rpc).toHaveBeenLastCalledWith("save_business_floor", expect.anything());
+  await waitFor(() => expect(saved().tables).toContainEqual(at("t-2", "Salón", 2, 1)));
+  expect(rpc).toHaveBeenLastCalledWith(
+    "apply_operation",
+    expect.objectContaining({ p_type: "floor.save" }),
+  );
 
   click("Deshacer");
-  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", null, null, null)));
+  await waitFor(() => expect(saved().tables).toContainEqual(at("t-2", null, null, null)));
 });
 
 test("amplía un área, agrega una mesa en ella y le cambia el tipo", async () => {
@@ -81,22 +91,20 @@ test("amplía un área, agrega una mesa en ella y le cambia el tipo", async () =
   click("Salón");
   click("Casilla libre 1-2");
   await waitFor(() =>
-    expect(saved().p_areas).toEqual([
-      { name: "Salón", cells: [...salon.cells, { col: 1, row: 2 }] },
-    ]),
+    expect(saved().areas).toEqual([{ name: "Salón", cells: [...salon.cells, { col: 1, row: 2 }] }]),
   );
 
   click("Casilla 1-2 de Salón");
   await waitFor(() =>
-    expect(saved().p_tables).toContainEqual(
+    expect(saved().tables).toContainEqual(
       expect.objectContaining({ name: "Mesa 02", area: "Salón", col: 1, row: 2 }),
     ),
   );
 
   fireEvent.click(await screen.findByRole("radio", { name: "Sofá, 4 sillas" }));
   await waitFor(() =>
-    expect(saved().p_tables).toContainEqual(
-      expect.objectContaining({ name: "Mesa 02", kind: "sofa" }),
+    expect(saved().tables).toContainEqual(
+      expect.objectContaining({ name: "Mesa 02", shape: "sofa" }),
     ),
   );
 });
@@ -110,7 +118,7 @@ test("Recortar suelta una casilla vacía", async () => {
   click("Casilla 2-1 de Salón");
 
   await waitFor(() =>
-    expect(saved().p_areas).toEqual([{ name: "Salón", cells: [{ col: 1, row: 1 }] }]),
+    expect(saved().areas).toEqual([{ name: "Salón", cells: [{ col: 1, row: 1 }] }]),
   );
 });
 
@@ -120,7 +128,7 @@ test("quita una mesa del plano sin borrar su historial", async () => {
   click("Mesa 1, Cuadrada");
   click("Quitar mesa");
 
-  await waitFor(() => expect(saved().p_removed).toEqual(["t-1"]));
+  await waitFor(() => expect(saved().removed).toEqual(["t-1"]));
   expect(screen.queryByRole("button", { name: "Mesa 1, Cuadrada" })).not.toBeInTheDocument();
 });
 
@@ -138,8 +146,8 @@ test("arrastrar un área mueve también sus mesas", async () => {
   fireEvent.pointerMove(window);
   fireEvent.pointerUp(window);
 
-  await waitFor(() => expect(saved().p_tables).toContainEqual(at("t-2", "Terraza", 3, 2)));
-  expect(saved().p_areas).toEqual([salon, { name: "Terraza", cells: [{ col: 3, row: 2 }] }]);
+  await waitFor(() => expect(saved().tables).toContainEqual(at("t-2", "Terraza", 3, 2)));
+  expect(saved().areas).toEqual([salon, { name: "Terraza", cells: [{ col: 3, row: 2 }] }]);
 });
 
 test("sin conexión solo se puede consultar", () => {

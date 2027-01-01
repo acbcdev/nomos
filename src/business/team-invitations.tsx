@@ -1,53 +1,44 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import type { BackendClient, Feedback } from "./business-types";
+import type { ReadClient } from "@/sync/read-business";
+import { applyNow } from "@/sync/outbox";
+import type { Feedback } from "./business-types";
 
-type Invitation = { id: string; name: string; email: string };
-type Preset = { id: string; name: string; perms: Record<string, boolean> };
+type Invitation = { id: string; name: string | null; email: string };
+type Preset = { id: string; name: string; perms: readonly string[] };
 
 /** Invites people who may not have an account yet. No email is sent: they enter with theirs. */
 export function TeamInvitations({
   client,
   businessId,
+  pending,
   presets,
   feedback,
 }: {
-  client: BackendClient;
+  client: ReadClient;
   businessId: string;
+  pending: Invitation[];
   presets: readonly Preset[];
   feedback: Feedback;
 }) {
-  const [pending, setPending] = useState<Invitation[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [presetId, setPresetId] = useState("");
-
-  const read = useCallback(async () => {
-    const { data } = await client.rpc("list_business_invitations", { p_business_id: businessId });
-    return data ?? [];
-  }, [client, businessId]);
-  const reload = async () => setPending(await read());
-
-  useEffect(() => {
-    void read().then(setPending);
-  }, [read]);
 
   function invite(event: FormEvent) {
     event.preventDefault();
     void feedback.perform(async () => {
       feedback.fail("");
-      const { error } = await client.rpc("create_business_invitation", {
-        p_business_id: businessId,
-        p_name: name.trim(),
-        p_email: email.trim(),
-        p_permissions: presets.find((preset) => preset.id === presetId)?.perms ?? {},
+      const failure = await applyNow(client, businessId, "member.invite", {
+        name: name.trim(),
+        email: email.trim(),
+        permissions: [...(presets.find((preset) => preset.id === presetId)?.perms ?? [])],
       });
-      if (error) return feedback.fail(error.message);
+      if (failure) return feedback.fail(failure);
       setName("");
       setEmail("");
-      await reload();
       feedback.confirm("Invitación pendiente. Avisa a la persona que entre con su correo.");
     });
   }
@@ -55,12 +46,10 @@ export function TeamInvitations({
   function cancel(invitation: Invitation) {
     void feedback.perform(async () => {
       feedback.fail("");
-      const { error } = await client.rpc("cancel_business_invitation", {
-        p_business_id: businessId,
-        p_invitation_id: invitation.id,
+      const failure = await applyNow(client, businessId, "member.cancel", {
+        member_id: invitation.id,
       });
-      if (error) return feedback.fail(error.message);
-      await reload();
+      if (failure) return feedback.fail(failure);
       feedback.confirm("Invitación cancelada.");
     });
   }
