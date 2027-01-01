@@ -1,5 +1,5 @@
 import { Card, ItemCard } from "@/components/ui/card";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -247,6 +247,9 @@ export function InventoryEntry({
     setPresentations(result.data as Presentation[]);
   }
 
+  // The parent builds a new `feedback` on every render, so it cannot be an effect dependency.
+  const failLoad = useEffectEvent((message: string) => feedback.fail(message));
+
   useEffect(() => {
     if (!initialItemId || !online) return;
     let alive = true;
@@ -257,7 +260,7 @@ export function InventoryEntry({
       })
       .then((result) => {
         if (!alive) return;
-        if (result.error) feedback.fail(errorText(result.error));
+        if (result.error) failLoad(errorText(result.error));
         else setPresentations(result.data as Presentation[]);
       });
     return () => {
