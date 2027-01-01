@@ -146,12 +146,15 @@ export function BusinessSetup() {
   const userId = session?.user.id;
   const saved = useRef(false);
 
-  const reload = useCallback(async () => {
-    if (!client || !userId) return;
-    setCopy(await loadBusiness(client, userId));
+  const show = useCallback((next: BusinessCopy | null) => {
+    setCopy(next);
     setAccent(undefined);
     setLoads((count) => count + 1);
-  }, [userId]);
+  }, []);
+
+  async function reload() {
+    if (client && userId) show(await loadBusiness(client, userId));
+  }
 
   useEffect(() => {
     if (!client) return;
@@ -178,8 +181,11 @@ export function BusinessSetup() {
   }, []);
 
   useEffect(() => {
-    void reload().catch((cause: unknown) => setError(messageOf(cause)));
-  }, [reload]);
+    if (!client || !userId) return;
+    void loadBusiness(client, userId)
+      .then(show)
+      .catch((cause: unknown) => setError(messageOf(cause)));
+  }, [userId, show]);
 
   async function perform(task: () => Promise<void>) {
     setWorking(true);
