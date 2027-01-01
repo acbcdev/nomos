@@ -4,14 +4,16 @@ import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/mon
 import type { OtherMethod } from "@/sales/payment-methods";
 import type { OrderBusiness } from "./order-model";
 
+export type OrderMethod = OtherMethod | "efectivo";
 export type OrderDraft = {
   customerName: string;
   customerPhone: string;
   dueDate: string;
   dueTime: string;
-  items: { product_id: string; quantity: number }[];
+  /** With the price and name the customer saw, even if the catalog changes before syncing. */
+  items: { product_id: string; quantity: number; price: number; name: string }[];
   advanceMinor: string;
-  method: string;
+  method: OrderMethod;
   note: string;
 };
 
@@ -22,7 +24,6 @@ export function useOrderDraft({
   today,
   time,
   methods,
-  cashOpen,
   onSave,
 }: {
   business: OrderBusiness;
@@ -30,7 +31,6 @@ export function useOrderDraft({
   today: string;
   time: string;
   methods: OtherMethod[];
-  cashOpen: boolean;
   onSave: (draft: OrderDraft) => void;
 }) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -40,7 +40,9 @@ export function useOrderDraft({
   const [dueTime, setDueTime] = useState("");
   const [advance, setAdvance] = useState("");
   const [note, setNote] = useState("");
-  const [method, setMethod] = useState<string>(cashOpen ? "efectivo" : (methods[0] ?? "efectivo"));
+  const [chosen, setMethod] = useState<OrderMethod>("efectivo");
+  // The connection may drop after choosing: without it only cash can be charged.
+  const method = methods.some((id) => id === chosen) ? chosen : "efectivo";
 
   const catalog = products.filter(
     (product) =>
@@ -82,7 +84,12 @@ export function useOrderDraft({
       customerPhone: customerPhone.trim(),
       dueDate,
       dueTime,
-      items: lines.map(({ product, quantity }) => ({ product_id: product.id, quantity })),
+      items: lines.map(({ product, quantity }) => ({
+        product_id: product.id,
+        quantity,
+        price: Number(product.price_minor_units),
+        name: product.name,
+      })),
       advanceMinor: advanceMinor.toString(),
       method,
       note: note.trim(),

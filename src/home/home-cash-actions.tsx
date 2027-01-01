@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
 import type { CashSummary } from "@/sales/sales-model";
-import type { ActionResult } from "./home-actions";
+import type { ActionResult } from "@/sync/keep";
 import type { HomeBusiness } from "./home-view";
 
 const ZERO = 0n;

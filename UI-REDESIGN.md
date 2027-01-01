@@ -25,7 +25,7 @@ Inventario basado en las rutas de `src/main.tsx`, la navegación y los component
 | Caja | sección dentro de `/ventas` | Existe: abrir, movimientos y cierre. | Dar acceso desde Mesas para la operación del turno; queda por decidir si Caja será una sección o una vista propia. |
 | Revisión de operaciones | sección dentro de `/ventas` | Existe: operaciones no verificadas, horas, cierres incompletos y conflictos de cobro/reembolso. | No hay bandeja independiente; diseñar priorización, filtros, detalle y resolución sin perder contexto. |
 | Inventario | `/inventario` (`Inventory`) | Existe: existencias, artículos, entradas, conteos, cupos, ajustes y vínculos con gastos. | Reorganizar acciones frecuentes y administración; valorar vistas separadas para detalle de artículo e historial de movimientos. |
-| Gastos | `/gastos` (`Expenses`) | Existe: registro, pendientes, historial y vínculo con compra de inventario. | Clarificar el historial y el detalle de gasto/comprobante; valorar vista de detalle dedicada. |
+| Gastos | `/gastos` (`Expenses`) | Existe: registro, pendientes, historial y vínculo con compra de inventario. | — |
 | Notas y recetas | `/notas` (`Notes`) | Existe: apuntes y edición/listado de recetas en una página. | La navegación entre apuntes y recetas no tiene rutas propias; definir vistas/secciones y estados de detalle/edición. |
 | Costos de receta | dentro de `/notas` (`RecipeCosts`) | Existe como sección/componente. | No tiene ruta propia; mejorar lectura, selección de receta y explicación de datos faltantes. |
 | Configuración | `/configuracion` (`BusinessSetup`) | Existe: acceso/creación, identidad y operación, equipo, catálogo y acceso de consulta. | Diseñar recorrido de alta y separar secciones para localizar ajustes y permisos. |
@@ -275,6 +275,13 @@ Falta para implementar:
 - [x] Rediseñar historial y apertura de comprobantes.
 - [x] Simplificar el vínculo entre una compra de inventario y un gasto existente.
 - [x] Cubrir sin gastos, archivo inválido, error de sincronización, falta de caja y falta de permiso.
+
+### Decisiones de Gastos (2027-01-01)
+
+- **Registrar varios seguidos:** al guardar, el formulario queda vacío con el cursor en el importe; el concepto sugiere los anteriores y el botón repite el importe con formato.
+- **El comprobante viaja aparte:** el gasto se envía primero y el archivo después. Mientras falte, dice «Por subir» y se puede abrir desde el celular que lo tiene.
+- **Un solo lugar para vincular:** el detalle del gasto, con las entradas del mismo valor primero. También funciona sin conexión.
+- **Por resolver:** lo que el servidor no acepta queda arriba del historial con su motivo, para reintentar o descartar.
 
 ## 6. Notas, recetas y costos (`/notas`)
 

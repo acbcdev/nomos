@@ -4,8 +4,9 @@ import {
   formatMinorUnits,
   parseMinorUnits,
 } from "@/business/money";
-import { attempt } from "@/lib/utils";
-import type { ExpenseDraft } from "./storage";
+import { unitLabel } from "@/notes/notes-model";
+import type { Operations, PendingOperation } from "@/sync/outbox";
+import type { BusinessCopy } from "@/sync/read-business";
 
 const ZERO = 0n;
 
@@ -19,33 +20,12 @@ export type ExpenseBusiness = {
   enabled_modules: string[];
 };
 
-export type SyncedExpense = {
-  operation_id: string;
-  amount_minor_units: string;
-  description: string;
-  receipt_path: string | null;
-  cash_register_id?: string | null;
-  recorded_at: string;
-  operational_day: string;
-  created_by: string;
-};
-
-export type InventoryMovementOption = {
-  operation_id: string;
-  item_name: string;
-  quantity_base: number | null;
-  purchase_amount_minor_units?: string | null;
-  operational_day: string;
-};
-
-export type ExpenseInventoryLink = {
-  expense_operation_id: string;
-  expense_description: string;
-  amount_minor_units: string;
-  inventory_operation_id: string;
-  item_name: string;
-  quantity_base: number | null;
-  linked_at: string;
+/** An Inventario entry with no expense yet. */
+export type InventoryEntryOption = {
+  id: string;
+  item: string;
+  cost: string | null;
+  day: string;
 };
 
 export type ExpenseEntry = {
@@ -54,14 +34,18 @@ export type ExpenseEntry = {
   concept: string;
   recordedAt: string;
   operationalDay: string;
+  /** Only on this device. */
   pending: boolean;
   hasReceipt: boolean;
-  receiptLabel: string | null;
-  receiptPath: string | null;
+  /** Name of the file while it is still on this device. */
+  waitingReceipt: string | null;
   cash: boolean;
-  linkedPurchase: ExpenseInventoryLink | null;
-  draft?: ExpenseDraft;
+  /** What was bought with it, as Inventario has it. */
+  linkedPurchase: string | null;
 };
+
+/** What the server did not accept, and why. */
+export type RejectedExpense = { id: string; concept: string; reason: string };
 
 export const EXPENSE_FILTERS = [
   ["all", "Todos"],
@@ -147,61 +131,100 @@ export function timeLabelFor(iso: string, locale: string, timeZone?: string) {
   }).format(date);
 }
 
-export function buildExpenseEntries({
-  rows,
-  drafts,
-  links,
-  business,
-}: {
-  rows: SyncedExpense[];
-  drafts: ExpenseDraft[];
-  links: ExpenseInventoryLink[];
-  business: Pick<ExpenseBusiness, "locale" | "time_zone">;
-}): ExpenseEntry[] {
-  const pendingDrafts = drafts.filter((draft) => draft.status === "pending");
-  const syncedIds = new Set(rows.map((row) => row.operation_id));
-  const pendingEntries: ExpenseEntry[] = pendingDrafts
-    .filter((draft) => !syncedIds.has(draft.operationId))
-    .map((draft) => {
-      const receiptName =
-        draft.receipt && "name" in draft.receipt && typeof draft.receipt.name === "string"
-          ? draft.receipt.name
-          : draft.receipt
-            ? "Comprobante"
-            : null;
+/** Everything Gastos shows, from the copy on this device plus what this member has not synced. */
+export function expensesView(
+  copy: BusinessCopy,
+  pending: PendingOperation[],
+  waiting: ReadonlyMap<string, string> = new Map(),
+) {
+  const { locale, time_zone: timeZone } = copy.business;
+  const operations = new Map(copy.operations.map((entry) => [entry.id, entry]));
+  const items = new Map(copy.inventory_items.map((item) => [item.id, item]));
+  const accepted = pending.filter((operation) => !operation.error);
+  const recorded = <Type extends keyof Operations>(type: Type) =>
+    accepted.flatMap((operation) =>
+      operation.type === type
+        ? [{ ...operation, data: operation.data as unknown as Operations[Type] }]
+        : [],
+    );
+
+  const links = new Map(
+    recorded("expense.link").map(({ data }) => [data.inventory_movement_id, data.expense_id]),
+  );
+  const entries = copy.inventory_movements
+    .filter(({ type }) => type === "purchase" || type === "entry")
+    .map((movement) => {
+      const item = items.get(movement.inventory_item_id);
+      const quantity = Number(movement.quantity).toLocaleString(locale);
+      const operation = operations.get(movement.operation_id);
       return {
-        id: draft.operationId,
-        amountMinor: draft.amount,
-        concept: draft.description,
-        recordedAt: draft.recordedAt,
-        operationalDay: dayLabelFor(draft.recordedAt, business.locale, business.time_zone),
-        pending: true,
-        hasReceipt: Boolean(draft.receipt),
-        receiptLabel: receiptName,
-        receiptPath: null,
-        cash: Boolean(draft.cashRegisterId),
-        linkedPurchase: null,
-        draft,
+        id: movement.id,
+        item: `${item?.name ?? "Artículo"} · ${quantity} ${item ? unitLabel(item.unit) : ""}`.trim(),
+        cost: movement.cost === null ? null : String(movement.cost),
+        day: operation ? dayLabelFor(operation.operational_day, locale, timeZone, true) : "",
+        recordedAt: operation?.recorded_at ?? "",
+        expense: movement.expense_id ?? links.get(movement.id) ?? null,
       };
     });
+  const purchaseOf = (id: string) => entries.find(({ expense }) => expense === id)?.item ?? null;
 
-  const syncedEntries: ExpenseEntry[] = rows.map((row) => ({
-    id: row.operation_id,
-    amountMinor: row.amount_minor_units,
-    concept: row.description,
-    recordedAt: row.recorded_at,
-    operationalDay: dayLabelFor(row.operational_day, business.locale, business.time_zone, true),
-    pending: false,
-    hasReceipt: Boolean(row.receipt_path),
-    receiptLabel: row.receipt_path ? "Comprobante adjunto" : null,
-    receiptPath: row.receipt_path,
-    cash: Boolean(row.cash_register_id),
-    linkedPurchase: links.find((link) => link.expense_operation_id === row.operation_id) ?? null,
-  }));
+  const known = new Set(copy.expenses.map(({ id }) => id));
+  const expenses: ExpenseEntry[] = [
+    ...copy.expenses.map((row) => {
+      const operation = operations.get(row.operation_id);
+      return {
+        id: row.id,
+        amountMinor: String(row.amount),
+        concept: row.description,
+        recordedAt: operation?.recorded_at ?? "",
+        operationalDay: operation
+          ? dayLabelFor(operation.operational_day, locale, timeZone, true)
+          : "Sin fecha",
+        pending: false,
+        hasReceipt: Boolean(row.receipt_path),
+        waitingReceipt: waiting.get(row.id) ?? null,
+        cash: Boolean(row.cash_register_id),
+        linkedPurchase: purchaseOf(row.id),
+      };
+    }),
+    ...recorded("expense.create")
+      .filter(({ id }) => !known.has(id))
+      .map(({ id, data, recordedAt }) => ({
+        id,
+        amountMinor: String(data.amount),
+        concept: data.description,
+        recordedAt,
+        operationalDay: dayLabelFor(recordedAt, locale, timeZone),
+        pending: true,
+        hasReceipt: Boolean(data.receipt_path),
+        waitingReceipt: waiting.get(id) ?? null,
+        cash: Boolean(data.cash_register_id),
+        linkedPurchase: purchaseOf(id),
+      })),
+  ].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 
-  return [...pendingEntries, ...syncedEntries].sort(
-    (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime(),
-  );
+  const rejected: RejectedExpense[] = pending.flatMap(({ id, type, data, error }) => {
+    if (!error) return [];
+    if (type === "expense.create")
+      return [{ id, concept: (data as Operations["expense.create"]).description, reason: error }];
+    if (type !== "expense.link") return [];
+    const { expense_id: expenseId } = data as Operations["expense.link"];
+    const concept = expenses.find((entry) => entry.id === expenseId)?.concept ?? "Gasto";
+    return [{ id, concept: `Vínculo de ${concept}`, reason: error }];
+  });
+
+  const options: InventoryEntryOption[] = entries
+    .filter(({ expense }) => !expense)
+    .toSorted((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+    .map(({ id, item, cost, day }) => ({ id, item, cost, day }));
+
+  return {
+    expenses,
+    rejected,
+    unlinkedEntries: options,
+    /** What was written before, latest first: most expenses repeat. */
+    concepts: [...new Set(expenses.map(({ concept }) => concept))].slice(0, 30),
+  };
 }
 
 function normalizeSearch(text: string) {
@@ -231,10 +254,13 @@ export function groupExpensesByDay(entries: ExpenseEntry[]) {
   return groups;
 }
 
+/** How many expenses each day has and what they add up to. */
 export function dayTotalsFor(entries: ExpenseEntry[]) {
-  const totals: Record<string, number> = {};
-  for (const entry of entries)
-    totals[entry.operationalDay] = (totals[entry.operationalDay] ?? 0) + 1;
+  const totals: Record<string, { count: number; amount: bigint }> = {};
+  for (const { operationalDay, amountMinor } of entries) {
+    const { count, amount } = totals[operationalDay] ?? { count: 0, amount: ZERO };
+    totals[operationalDay] = { count: count + 1, amount: amount + BigInt(amountMinor) };
+  }
   return totals;
 }
 
@@ -246,29 +272,4 @@ export function pageNumbersFor(current: number, pages: number): Array<number | "
     .filter((n) => n >= 0 && n < pages)
     .sort((a, b) => a - b);
   return keep.flatMap((n, index) => (index > 0 && n - keep[index - 1]! > 1 ? ["…", n] : [n]));
-}
-
-export function errorText(error: unknown) {
-  return error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
-    ? error.message
-    : "No se pudo completar la operación.";
-}
-
-/** Tries every draft, so one rejected expense does not block the ones recorded after it. */
-export async function syncDrafts(
-  drafts: ExpenseDraft[],
-  sync: (draft: ExpenseDraft) => Promise<void>,
-) {
-  const failures: unknown[] = [];
-  for (const draft of drafts) {
-    const failure = await attempt(() => sync(draft));
-    if (failure) failures.push(failure.cause);
-  }
-  if (failures.length)
-    throw new Error(
-      `Sin sincronizar: ${failures.length} de ${drafts.length}. ${errorText(failures[0])}`,
-    );
 }

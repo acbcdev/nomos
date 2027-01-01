@@ -1,22 +1,21 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
+import type { PendingOperation } from "@/sync/outbox";
+import { copyWith } from "@/test/business-copy";
+import { ExpenseForm } from "./expense-form";
 import {
-  buildExpenseEntries,
+  dayTotalsFor,
+  expensesView,
   narrowExpenses,
   pageNumbersFor,
-  syncDrafts,
   type ExpenseBusiness,
   type ExpenseEntry,
-  type SyncedExpense,
 } from "./expense-views";
-import { ExpenseDetail } from "./expense-detail";
-import { ExpenseForm } from "./expense-form";
 import { ExpensesHistory } from "./expenses-history";
-import type { ExpenseDraft } from "./storage";
+import type { NewExpense } from "./use-expenses";
 
 const business: ExpenseBusiness = {
-  id: "biz-1",
+  id: "biz",
   name: "Café Laurel",
   currency: "COP",
   locale: "es-CO",
@@ -24,139 +23,119 @@ const business: ExpenseBusiness = {
   enabled_modules: ["gastos", "inventario"],
 };
 
-const authorization: LocalDeviceAuthorization = {
-  businessId: "biz-1",
-  deviceId: "dev-1",
-  authorizationId: "auth-1",
-  name: "Mostrador",
-  expiresAt: Date.now() + 3_600_000,
-  status: "authorized",
-  authorizedUsers: [
+const copy = copyWith({
+  operations: [
+    { id: "o1", recorded_at: "2026-12-09T14:00:00Z", operational_day: "2026-12-09" },
+    { id: "o2", recorded_at: "2026-12-09T15:00:00Z", operational_day: "2026-12-09" },
+  ],
+  expenses: [
+    { id: "e1", operation_id: "o1", amount: 48000, description: "Café", receipt_path: "biz/e1" },
+  ],
+  inventory_items: [{ id: "i1", name: "Café en grano", unit: "g", active: true }],
+  inventory_movements: [
     {
-      id: "actor-1",
-      email: "camila@laurel.co",
-      permissions: { "expenses.write": true, "cash.collect": true, "inventory.write": true },
+      id: "m1",
+      operation_id: "o2",
+      inventory_item_id: "i1",
+      type: "purchase",
+      quantity: 5000,
+      cost: 48000,
+      expense_id: null,
     },
   ],
-  snapshot: {},
-};
+});
+const operation = (id: string, type: string, data: object, error?: string) =>
+  ({
+    id,
+    type,
+    data,
+    error,
+    businessId: "biz",
+    userId: "u1",
+    recordedAt: "2026-12-09T16:00:00Z",
+  }) as unknown as PendingOperation;
 
-test("buildExpenseEntries combina borradores y sincronizados y pageNumbersFor resume páginas", () => {
-  const now = new Date().toISOString();
-  const drafts: ExpenseDraft[] = [
-    {
-      operationId: "d1",
-      businessId: "biz-1",
-      deviceId: "dev-1",
-      actorId: "actor-1",
-      amount: "21000",
-      description: "Azúcar",
-      recordedAt: now,
-      receipt: null,
-      cashRegisterId: null,
-      cashOperationId: null,
-      status: "pending",
-    },
-  ];
-  const rows: SyncedExpense[] = [
-    {
-      operation_id: "s1",
-      amount_minor_units: "48000",
-      description: "Panadería Norte",
-      receipt_path: "biz-1/s1",
-      recorded_at: "2026-12-09T14:00:00Z",
-      operational_day: "2026-12-09",
-      created_by: "actor-1",
-    },
-  ];
-  const entries = buildExpenseEntries({ rows, drafts, links: [], business });
-  expect(entries).toHaveLength(2);
-  expect(entries[0]?.pending).toBe(true);
-  expect(narrowExpenses(entries, "azucar", "pending")).toHaveLength(1);
-  expect(narrowExpenses(entries, "", "noreceipt")).toHaveLength(1);
+test("junta lo guardado y lo pendiente, y separa lo que el servidor no aceptó", () => {
+  const view = expensesView(
+    copy,
+    [
+      operation("e2", "expense.create", {
+        amount: 21000,
+        description: "Azúcar",
+        receipt_path: "biz/e2",
+      }),
+      operation("e3", "expense.create", { amount: 1, description: "Hielo" }, "Permiso requerido"),
+    ],
+    new Map([["e2", "recibo.pdf"]]),
+  );
+  expect(view.expenses.map(({ id, pending }) => [id, pending])).toEqual([
+    ["e2", true],
+    ["e1", false],
+  ]);
+  expect(view.expenses[0]!.waitingReceipt).toBe("recibo.pdf");
+  expect(view.rejected).toEqual([{ id: "e3", concept: "Hielo", reason: "Permiso requerido" }]);
+  expect(Object.values(dayTotalsFor(view.expenses))).toEqual([{ count: 2, amount: BigInt(69000) }]);
+  expect(narrowExpenses(view.expenses, "azucar", "pending")).toHaveLength(1);
   expect(pageNumbersFor(5, 12)).toEqual([0, "…", 4, 5, 6, "…", 11]);
 });
 
-test("ExpenseForm muestra vista previa de caja al marcar pago desde caja y valida importe", () => {
-  const storeDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
-  const syncDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
-  const run = vi.fn<(action: () => Promise<string>) => Promise<void>>(async (fn) => {
-    await fn();
-  });
-
-  render(
-    <ExpenseForm
-      business={business}
-      authorization={authorization}
-      actorId="actor-1"
-      permissions={{ "expenses.write": true, "cash.collect": true }}
-      cashRegisterId="reg-1"
-      cashExpectedMinor={262500n}
-      online
-      working={false}
-      run={run}
-      storeDraft={storeDraft}
-      syncDraft={syncDraft}
-    />,
-  );
-
-  fireEvent.change(screen.getByLabelText("Importe (COP)"), { target: { value: "48000" } });
-  fireEvent.click(screen.getByLabelText("Pagado desde la caja abierta"));
-  expect(screen.getByText(/262\.500/)).toBeVisible();
-  expect(screen.getByText(/214\.500/)).toBeVisible();
+test("un vínculo recién registrado ya se ve y la entrada deja de ofrecerse", () => {
+  expect(expensesView(copy, []).unlinkedEntries).toMatchObject([{ id: "m1", cost: "48000" }]);
+  const view = expensesView(copy, [
+    operation("l1", "expense.link", { expense_id: "e1", inventory_movement_id: "m1" }),
+  ]);
+  expect(view.expenses[0]!.linkedPurchase).toMatch(/^Café en grano · 5[.]?000 g$/);
+  expect(view.unlinkedEntries).toEqual([]);
 });
 
-test("ExpenseForm avisa que el gasto quedó guardado y por qué no sincronizó", async () => {
-  const storeDraft = vi.fn<() => Promise<void>>().mockResolvedValue();
-  const syncDraft = vi
-    .fn<() => Promise<void>>()
-    .mockRejectedValue({ message: "La caja no está abierta" });
-  let failure: unknown;
-  const run = vi.fn<(action: () => Promise<string>) => Promise<void>>(async (fn) => {
-    await fn().catch((cause: unknown) => (failure = cause));
-  });
-
+test("el formulario anticipa el efectivo, guarda y queda listo para el siguiente gasto", async () => {
+  const save = vi.fn<(expense: NewExpense) => Promise<void>>().mockResolvedValue();
   render(
     <ExpenseForm
       business={business}
-      authorization={authorization}
-      actorId="actor-1"
-      permissions={{ "expenses.write": true }}
-      cashRegisterId={null}
-      cashExpectedMinor={null}
-      online
-      working={false}
-      run={run}
-      storeDraft={storeDraft}
-      syncDraft={syncDraft}
+      concepts={["Café"]}
+      cash={{ expected: BigInt(262500) }}
+      canPayFromCash
+      save={save}
     />,
   );
+  const amount = screen.getByLabelText("Importe (COP)");
+  fireEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("importe mayor que cero");
 
+  fireEvent.change(amount, { target: { value: "48000" } });
+  fireEvent.change(screen.getByLabelText("Concepto"), { target: { value: " Azúcar " } });
+  fireEvent.click(screen.getByLabelText("Pagado desde la caja abierta"));
+  expect(screen.getByText(/262\.500.*214\.500/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Guardar gasto · .*48\.000/ }));
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Guardado: Azúcar."));
+  expect(save).toHaveBeenCalledExactlyOnceWith({
+    amount: BigInt(48000),
+    description: "Azúcar",
+    cash: true,
+    file: null,
+  });
+  expect(amount).toHaveValue("");
+  expect(amount).toHaveFocus();
+});
+
+test("si no se pudo guardar conserva lo escrito", async () => {
+  const save = vi.fn<(expense: NewExpense) => Promise<void>>().mockRejectedValue(new Error("x"));
+  render(
+    <ExpenseForm
+      business={business}
+      concepts={[]}
+      cash={null}
+      canPayFromCash={false}
+      save={save}
+    />,
+  );
   fireEvent.change(screen.getByLabelText("Importe (COP)"), { target: { value: "48000" } });
   fireEvent.change(screen.getByLabelText("Concepto"), { target: { value: "Azúcar" } });
-  fireEvent.click(screen.getByRole("button", { name: "Guardar gasto" }));
-
-  await vi.waitFor(() =>
-    expect(failure).toHaveProperty(
-      "message",
-      "Gasto guardado en este celular, no lo registres de nuevo. Falló la sincronización: La caja no está abierta",
-    ),
-  );
-  expect(storeDraft).toHaveBeenCalledTimes(1);
-  expect(syncDraft).toHaveBeenCalledTimes(1);
-});
-
-test("syncDrafts intenta todos los gastos aunque uno sea rechazado", async () => {
-  const drafts = [{ operationId: "a" }, { operationId: "b" }] as ExpenseDraft[];
-  const sync = vi
-    .fn<(draft: ExpenseDraft) => Promise<void>>()
-    .mockRejectedValueOnce({ message: "La caja no está abierta" })
-    .mockResolvedValue();
-
-  await expect(syncDrafts(drafts, sync)).rejects.toThrow(
-    "Sin sincronizar: 1 de 2. La caja no está abierta",
-  );
-  expect(sync).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: /Guardar gasto/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo guardar");
+  expect(screen.getByLabelText("Concepto")).toHaveValue("Azúcar");
 });
 
 test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {
@@ -168,8 +147,7 @@ test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {
     operationalDay: "Hoy",
     pending: index === 1,
     hasReceipt: index % 2 === 0,
-    receiptLabel: index % 2 === 0 ? "Comprobante adjunto" : null,
-    receiptPath: index % 2 === 0 ? `biz-1/e-${index}` : null,
+    waitingReceipt: null,
     cash: false,
     linkedPurchase: null,
   }));
@@ -190,57 +168,4 @@ test("ExpensesHistory filtra, pagina con Barra y selecciona un gasto", () => {
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: /Gasto 1/ }));
   expect(onSelect).toHaveBeenCalledWith("e-1");
-});
-
-test("ExpenseDetail sugiere entradas con el mismo valor y permite vincular", () => {
-  const entry: ExpenseEntry = {
-    id: "e-1",
-    amountMinor: "142000",
-    concept: "Café en grano, 5 kg",
-    recordedAt: "2026-12-10T13:10:00Z",
-    operationalDay: "Hoy",
-    pending: false,
-    hasReceipt: true,
-    receiptLabel: "Comprobante adjunto",
-    receiptPath: "biz-1/e-1",
-    cash: false,
-    linkedPurchase: null,
-  };
-  const onLink = vi.fn<(expenseId: string, movementId: string) => void>();
-
-  render(
-    <ExpenseDetail
-      entry={entry}
-      business={business}
-      inventoryPermission
-      unlinkedMovements={[
-        {
-          operation_id: "m-other",
-          item_name: "Azúcar",
-          quantity_base: 5000,
-          purchase_amount_minor_units: "21000",
-          operational_day: "2026-12-10",
-        },
-        {
-          operation_id: "m-match",
-          item_name: "Café en grano",
-          quantity_base: 5000,
-          purchase_amount_minor_units: "142000",
-          operational_day: "2026-12-10",
-        },
-      ]}
-      online
-      working={false}
-      onNewExpense={() => {}}
-      onOpenReceipt={() => {}}
-      onSyncEntry={() => {}}
-      onLink={onLink}
-    />,
-  );
-
-  expect(screen.getByText("Mismo valor")).toBeVisible();
-  const rows = screen.getAllByRole("listitem");
-  expect(within(rows[0]!).getByText(/Café en grano/)).toBeVisible();
-  fireEvent.click(within(rows[0]!).getByRole("button", { name: "Vincular" }));
-  expect(onLink).toHaveBeenCalledWith("e-1", "m-match");
 });

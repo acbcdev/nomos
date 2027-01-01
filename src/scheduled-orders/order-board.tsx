@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import type { BackendClient, Product } from "@/business/business-types";
+import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
 import { Section } from "@/business/page";
+import { RejectedOperations } from "@/business/rejected-operations";
 import { Button } from "@/components/ui/button";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
-import { cashOnly, methodLabel, type PaymentSettings } from "@/sales/payment-methods";
+import { cashOnly, methodLabel } from "@/sales/payment-methods";
+import type { ActionResult } from "@/sync/keep";
+import type { OrderActions, OrderCharge } from "./order-actions";
 import { OrderBuilder } from "./order-builder";
 import {
   businessNow,
@@ -12,78 +15,88 @@ import {
   frequentProductIds,
   money,
   owed,
-  type OrderBusiness,
   type ScheduledOrder,
 } from "./order-model";
 import { OrderReceipt } from "./order-receipt";
 import { muted } from "./order-styles";
 import { OrderSummary } from "./order-summary";
+import type { OrdersView } from "./orders-view";
 import { PendingOrder } from "./pending-order";
 import type { OrderDraft } from "./use-order-draft";
-import { useOrderWrites } from "./use-order-writes";
 
 export function OrderBoard({
-  client,
-  business,
-  products,
-  orders,
-  cashOpen,
-  canCollect,
-  actorId,
-  deviceId,
+  view,
+  actions,
   online,
   now,
-  onRefresh,
-  payment = cashOnly,
+  onDiscard,
 }: {
-  client: BackendClient;
-  business: OrderBusiness;
-  products: Product[];
-  orders: ScheduledOrder[];
-  cashOpen: boolean;
-  canCollect: boolean;
-  actorId: string;
-  deviceId: string;
+  view: OrdersView;
+  actions: OrderActions;
   online: boolean;
   now: Date;
-  onRefresh: () => void;
-  payment?: PaymentSettings;
+  onDiscard: (id: string) => void;
 }) {
+  const { business, products, orders, rejected } = view;
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [paying, setPaying] = useState<ScheduledOrder | null>(null);
-  const [receipt, setReceipt] = useState<{ order: ScheduledOrder; method: string } | null>(null);
-  const writes = useOrderWrites({ client, business, actorId, deviceId, onRefresh });
-  const { working, message, error } = writes;
+  const [receipt, setReceipt] = useState<{
+    order: ScheduledOrder;
+    method: string;
+    receivedMinor: bigint;
+  } | null>(null);
+  const [working, setWorking] = useState(false);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  useEffect(() => {
+    if (!result?.ok) return;
+    const timer = setTimeout(() => setResult(null), 4000);
+    return () => clearTimeout(timer);
+  }, [result]);
   const { date: today, time } = businessNow(now, business.time_zone);
   const pending = orders.filter(({ status }) => status === "pending");
-  const delivered = orders.filter(({ status }) => status === "delivered");
-  // Cash needs the register open; other methods only need the permission to charge.
-  const collects = canCollect && (cashOpen || payment.methods.length > 0);
-  const blocked = !online || working;
+  const delivered = orders.filter(
+    ({ delivered_at }) =>
+      delivered_at && businessNow(new Date(delivered_at), business.time_zone).date === today,
+  );
+  const collects = view.canCollect && Boolean(view.registerId);
+  // Other methods are confirmed against the bank, so they need the connection.
+  const payment = online ? view.payment : cashOnly;
+
+  async function run(task: () => Promise<ActionResult>) {
+    setWorking(true);
+    const done = await task();
+    setResult(done);
+    setWorking(false);
+    return done.ok;
+  }
 
   async function create(draft: OrderDraft) {
-    if (await writes.create(draft)) setCreating(false);
+    if (!(await run(() => actions.create(draft)))) return;
+    setCreating(false);
+    // On a phone the form ends far below where the list starts.
+    document.documentElement.scrollTop = 0;
   }
 
-  async function deliver(order: ScheduledOrder, method = "efectivo") {
-    if (!(await writes.deliver(order, method))) return;
+  async function deliver(
+    order: ScheduledOrder,
+    charge: OrderCharge = { method: "efectivo", receivedMinor: 0n },
+  ) {
+    if (!(await run(() => actions.deliver(order, charge)))) return;
     setOpen(null);
-    if (owed(order)) setReceipt({ order, method });
+    if (owed(order)) setReceipt({ order, ...charge });
   }
 
+  // Over the page, where the thumb is: on a phone the end of the list is out of sight.
   const feedback = (
-    <>
-      <p role="status" className="mt-3 text-[0.8125rem]">
-        {message}
+    <div className="pointer-events-none fixed inset-x-4 bottom-20 z-40 grid justify-items-center">
+      <p
+        role={result?.ok === false ? "alert" : "status"}
+        className="max-w-md rounded-lg bg-foreground px-4 py-2 text-[0.875rem] text-background shadow-lg empty:hidden"
+      >
+        {result?.message}
       </p>
-      {!online && <p className={muted}>Los encargos necesitan conexión para guardarse.</p>}
-      {error && (
-        <p role="alert" className="text-[0.8125rem] text-destructive">
-          {error}
-        </p>
-      )}
-    </>
+    </div>
   );
 
   if (creating)
@@ -97,9 +110,8 @@ export function OrderBoard({
             today={today}
             time={time}
             canTakeAdvance={collects}
-            methods={canCollect ? payment.methods : []}
-            cashOpen={cashOpen}
-            blocked={blocked}
+            methods={collects ? payment.methods : []}
+            blocked={working}
             onSave={(draft) => void create(draft)}
             onCancel={() => setCreating(false)}
           />
@@ -110,6 +122,7 @@ export function OrderBoard({
 
   return (
     <>
+      <RejectedOperations label="Encargos por resolver" rejected={rejected} onDiscard={onDiscard} />
       <div className="grid gap-x-12 gap-y-8 min-[1024px]:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           <Section
@@ -131,7 +144,7 @@ export function OrderBoard({
                   today={today}
                   expanded={open === order.id}
                   collects={collects}
-                  blocked={blocked}
+                  blocked={working}
                   onToggle={() => setOpen(open === order.id ? null : order.id)}
                   onDeliver={() => (owed(order) ? setPaying(order) : void deliver(order))}
                 />
@@ -159,9 +172,9 @@ export function OrderBoard({
                     <span className="text-right tabular-nums">
                       {money(BigInt(order.total_minor_units), business)}
                       <small className={`block ${muted}`}>
-                        {order.balance_method
-                          ? `Saldo ${money(owed(order), business)} · ${methodLabel(order.balance_method)}`
-                          : "Sin saldo por cobrar"}
+                        Pagado
+                        {order.methods.length > 0 &&
+                          ` · ${order.methods.map(methodLabel).join(", ")}`}
                       </small>
                     </span>
                   </li>
@@ -187,14 +200,23 @@ export function OrderBoard({
           currency={business.currency}
           locale={business.locale}
           initialValue=""
-          onConfirm={() => {
+          onConfirm={(value) => {
             setPaying(null);
-            void deliver(paying);
+            const received = parseMinorUnits(
+              value,
+              currencyScale(business.currency, business.locale),
+              decimalSeparator(business.locale),
+            );
+            return deliver(paying, {
+              method: "efectivo",
+              // A business that charges the exact amount does not record any change.
+              receivedMinor: view.exactCash ? owed(paying) : (received ?? owed(paying)),
+            });
           }}
           payment={payment}
-          onConfirmMethod={(method) => {
+          onConfirmMethod={(method, reference) => {
             setPaying(null);
-            void deliver(paying, method);
+            return deliver(paying, { method, reference, receivedMinor: owed(paying) });
           }}
         />
       )}

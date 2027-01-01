@@ -10,6 +10,7 @@ import {
   type Operations,
   type PendingOperation,
 } from "./outbox";
+import { receipts } from "./receipts";
 import { readBusiness, savedBusiness, type BusinessCopy, type ReadClient } from "./read-business";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -36,7 +37,7 @@ async function findMember(backend: ReadClient): Promise<Member | null> {
 /**
  * The business as this device holds it, and the only way the screens write to it.
  * Recording finishes as soon as the operation is saved here; sending and reading again go on behind,
- * once for everything recorded meanwhile. What the server rejects stays in `pending` with its error.
+ * once for everything recorded meanwhile, and when the connection returns. What the server rejects stays in `pending` with its error.
  */
 export function useBusiness() {
   const [member, setMember] = useState<Member | null>(null);
@@ -68,7 +69,10 @@ export function useBusiness() {
     async function run(backend: ReadClient, { businessId, userId }: Member) {
       for (;;) {
         await outbox.send(backend, businessId, userId);
-        const sent = (await outbox.pending(businessId, userId)).filter((item) => item.sent);
+        const recorded = await outbox.pending(businessId, userId);
+        const sent = recorded.filter((item) => item.sent);
+        const held = recorded.filter((item) => !item.sent).map((item) => item.id);
+        await receipts.send(backend, businessId, userId, held);
         const copy = await readBusiness(backend, businessId);
         await change(async () => {
           await outbox.settle(sent.map((item) => item.id));
@@ -127,6 +131,13 @@ export function useBusiness() {
     };
   }, [change, sync]);
 
+  // What was recorded without connection leaves as soon as it is back.
+  useEffect(() => {
+    const send = () => void sync();
+    window.addEventListener("online", send);
+    return () => window.removeEventListener("online", send);
+  }, [sync]);
+
   /** Saves several operations together, in order, and sends them in one go. Returns their ids. */
   const recordAll = useCallback(
     async (operations: NewOperation[]): Promise<string[]> => {
@@ -171,6 +182,7 @@ export function useBusiness() {
     (id: string) =>
       change(async () => {
         await outbox.discard(id);
+        await receipts.forget(id);
       }),
     [change],
   );

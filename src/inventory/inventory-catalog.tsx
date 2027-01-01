@@ -3,73 +3,64 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { units, type AdministrationSection, type Product, type Unit } from "./inventory-model";
+import type { InventoryActions } from "./inventory-actions";
+import { allUnits, unitName, type Run } from "./inventory-model";
+import type { InventoryUnit } from "./units";
 
+/** Starts keeping the stock of an ingredient, or of a product that is sold as it comes. */
 export function InventoryCatalog({
-  client,
-  business,
-  products,
-  feedback,
-  onSaved,
-}: AdministrationSection & { products: Product[] }) {
-  const [itemKind, setItemKind] = useState<"ingredient" | "product">("ingredient"),
-    [name, setName] = useState(""),
-    [baseUnit, setBaseUnit] = useState<Unit>("g");
+  uncontrolled,
+  disabled,
+  run,
+  onAdd,
+}: {
+  uncontrolled: { id: string; name: string }[];
+  disabled: boolean;
+  run: Run;
+  onAdd: InventoryActions["addItem"];
+}) {
+  const [kind, setKind] = useState<"ingredient" | "product">("ingredient");
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState<InventoryUnit>("g");
+  const [productId, setProductId] = useState("");
 
-  async function createItem(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    await feedback.perform(async () => {
-      const product = products.find((entry) => entry.id === name);
-      const result = await client.rpc("create_business_inventory_item", {
-        p_business_id: business.id,
-        p_name: itemKind === "product" ? (product?.name ?? "") : name.trim(),
-        p_item_kind: itemKind,
-        p_base_unit: itemKind === "product" ? "unit" : baseUnit,
-        p_product_id: product?.id ?? null,
-      });
-      if (result.error) throw result.error;
-      setName("");
-      feedback.confirm(
-        "Artículo incorporado a Inventario. Su catálogo sigue sin control de existencias hasta configurarlo aquí.",
-      );
-      await onSaved();
+    const product = uncontrolled.find(({ id }) => id === productId);
+    const saved = await run(async () => {
+      if (kind === "ingredient") return onAdd({ name: name.trim(), kind, unit });
+      if (!product) return { ok: false, message: "Selecciona un producto." };
+      return onAdd({ name: product.name, kind, unit: "unit", product_id: product.id });
     });
+    if (!saved) return;
+    setName("");
+    setProductId("");
   }
 
   return (
-    <Card
-      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring"
-      id="catalogo-inventario"
-      tabIndex={-1}
-    >
-      <h2>Catálogo con control de existencias</h2>
-      <p>
-        El catálogo de ventas no pasa a ser controlado por crear un producto. Selecciona qué
-        artículos quieres controlar.
-      </p>
-      <form onSubmit={(event) => void createItem(event)}>
+    <Card id="catalogo-inventario" className="scroll-mt-24">
+      <h2>Añadir artículo</h2>
+      <p>Solo se controlan las existencias de lo que añadas aquí.</p>
+      <form onSubmit={(event) => void submit(event)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="inventory-kind">Tipo</FieldLabel>
             <select
               id="inventory-kind"
-              value={itemKind}
-              onChange={(event) => {
-                setItemKind(event.target.value as "ingredient" | "product");
-                setName("");
-                if (event.target.value === "product") setBaseUnit("unit");
-              }}
+              value={kind}
+              onChange={(event) => setKind(event.target.value as typeof kind)}
             >
               <option value="ingredient">Ingrediente</option>
-              <option value="product">Producto terminado existente</option>
+              <option value="product">Producto del catálogo</option>
             </select>
           </Field>
-          {itemKind === "ingredient" ? (
+          {kind === "ingredient" ? (
             <>
               <Field>
                 <FieldLabel htmlFor="inventory-name">Nombre del ingrediente</FieldLabel>
                 <Input
                   id="inventory-name"
+                  autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={120}
@@ -77,43 +68,39 @@ export function InventoryCatalog({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="inventory-base-unit">Unidad base</FieldLabel>
+                <FieldLabel htmlFor="inventory-unit">Unidad en que se cuenta</FieldLabel>
                 <select
-                  id="inventory-base-unit"
-                  value={baseUnit}
-                  onChange={(event) => setBaseUnit(event.target.value as Unit)}
+                  id="inventory-unit"
+                  value={unit}
+                  onChange={(event) => setUnit(event.target.value as InventoryUnit)}
                 >
-                  {units.map((unit) => (
-                    <option key={unit}>{unit}</option>
+                  {allUnits.map((id) => (
+                    <option key={id} value={id}>
+                      {unitName(id)}
+                    </option>
                   ))}
                 </select>
               </Field>
             </>
           ) : (
-            <>
-              <Field>
-                <FieldLabel htmlFor="inventory-name">Producto terminado</FieldLabel>
-                <select
-                  id="inventory-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                >
-                  <option value="">Selecciona del catálogo</option>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <p>
-                Las existencias controladas se cuentan en unidades. Los productos vendidos por
-                importe permanecen sin control.
-              </p>
-            </>
+            <Field>
+              <FieldLabel htmlFor="inventory-product">Producto</FieldLabel>
+              <select
+                id="inventory-product"
+                value={productId}
+                onChange={(event) => setProductId(event.target.value)}
+                required
+              >
+                <option value="">Selecciona un producto</option>
+                {uncontrolled.map(({ id, name: label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
           )}
-          <Button type="submit" disabled={feedback.working}>
+          <Button type="submit" disabled={disabled}>
             Añadir a Inventario
           </Button>
         </FieldGroup>

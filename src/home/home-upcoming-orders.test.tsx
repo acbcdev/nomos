@@ -15,6 +15,7 @@ const order = (number: number, due_date: string) => ({
   advance_minor_units: "0",
   status: "pending" as const,
   delivered_at: null,
+  methods: [],
 });
 
 test("muestra las tres próximas entregas y cuántas faltan en total", () => {

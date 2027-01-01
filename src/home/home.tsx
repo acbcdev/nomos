@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BusinessFrame } from "@/business/business-frame";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import { MissingBusiness } from "./home-access-panels";
 import { HomeFirstUse } from "./home-first-use";
 import { cashLabel, time, type HomeBusiness, type HomeView } from "./home-view";
@@ -93,9 +93,7 @@ export function Home() {
             />
           )
         ) : loading ? (
-          <p className="text-muted-foreground" role="status">
-            Cargando tu espacio de trabajo…
-          </p>
+          <PageLoading label="Cargando tu espacio de trabajo…" />
         ) : (
           <MissingBusiness entered={entered} online={online} onRetry={sync} />
         )}

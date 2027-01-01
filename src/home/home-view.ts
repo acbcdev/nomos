@@ -2,7 +2,7 @@ import { availableBusinessLinks } from "@/business/business-navigation-links";
 import type { Business } from "@/sales/sales-model";
 import { salesView } from "@/sales/sales-view";
 import type { OtherMethod, PaymentSettings } from "@/sales/payment-methods";
-import type { OrderItem, ScheduledOrder } from "@/scheduled-orders/order-model";
+import { ordersFrom } from "@/scheduled-orders/orders-view";
 import type { PendingOperation } from "@/sync/outbox";
 import type { BusinessCopy } from "@/sync/read-business";
 import type { DirectTicket } from "./home-direct-sales";
@@ -91,43 +91,7 @@ export function homeView(copy: BusinessCopy, pending: PendingOperation[], userId
     : null;
 
   const orders = has("encargos")
-    ? copy.orders
-        .filter(({ status }) => status === "pending")
-        .toSorted((a, b) =>
-          `${a.due_date}${a.due_time}`.localeCompare(`${b.due_date}${b.due_time}`),
-        )
-        .map(
-          (order): ScheduledOrder => ({
-            id: order.id,
-            number: order.number,
-            customer_name: order.customer_name,
-            customer_phone: order.phone,
-            due_date: order.due_date,
-            due_time: order.due_time,
-            note: order.note,
-            items: (
-              order.products as {
-                product_id: string;
-                name: string;
-                quantity: number;
-                price: number;
-              }[]
-            ).map(
-              ({ price, ...line }): OrderItem => ({
-                ...line,
-                unit_price_minor_units: String(price),
-              }),
-            ),
-            total_minor_units: String(order.total),
-            advance_minor_units: String(
-              copy.payments
-                .filter((entry) => entry.order_id === order.id && entry.status !== "duplicate")
-                .reduce((total, entry) => total + entry.amount, 0),
-            ),
-            status: "pending",
-            delivered_at: null,
-          }),
-        )
+    ? ordersFrom(copy, pending).filter(({ status }) => status === "pending")
     : null;
 
   const business: HomeBusiness = { ...sales.business, time_zone: copy.business.time_zone };

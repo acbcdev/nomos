@@ -1,11 +1,10 @@
 import type { FloorArea } from "@/business/business-types";
+import { confirm as confirmNow, keep as keepOnDevice, type ActionResult } from "@/sync/keep";
 import type { NewOperation } from "@/sync/outbox";
 import type { BusinessCopy } from "@/sync/read-business";
 import type { OtherMethod } from "@/sales/payment-methods";
 import { directSaleName, type HomeProduct, type HomeView } from "./home-view";
 import type { HomeReviewCase } from "./home-review-cases";
-
-export type ActionResult = { ok: boolean; message: string };
 
 /** How Inicio writes: kept on this device and sent later, or only with the server's answer. */
 export type HomeWriter = {
@@ -26,25 +25,11 @@ export function homeActions(view: HomeView, copy: BusinessCopy, writer: HomeWrit
   const register = view.cashSummary?.register.id;
   const noCash = { ok: false, message: "Abre la caja primero." };
 
-  async function keep(operations: NewOperation[], message: string): Promise<ActionResult> {
-    try {
-      const saved = await writer.recordAll(operations);
-      if (!saved.length) return { ok: false, message: "Entra a tu negocio para continuar." };
-    } catch {
-      return { ok: false, message: "No se pudo guardar en este celular." };
-    }
-    // What is still unsent shows in «Por atender» and in the connection status.
-    return { ok: true, message };
-  }
+  const keep = (operations: NewOperation[], message: string) =>
+    keepOnDevice(writer.recordAll, operations, message);
 
-  async function confirm(operations: NewOperation[], message: string): Promise<ActionResult> {
-    try {
-      const error = await writer.applyAll(operations);
-      return error ? { ok: false, message: error } : { ok: true, message };
-    } catch {
-      return { ok: false, message: "No se pudo guardar. Revisa la conexión." };
-    }
-  }
+  const confirm = (operations: NewOperation[], message: string) =>
+    confirmNow(() => writer.applyAll(operations), message);
 
   return {
     /** Opens the account, charges it and hands everything over: nothing is left open. */

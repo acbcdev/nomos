@@ -1,87 +1,20 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BusinessFrame } from "@/business/business-frame";
-import { ModuleAccessNotice } from "@/business/module-access";
+import { ModuleAccessNotice, type ModuleAccessCause } from "@/business/module-access";
 import { Lede, PageHead, PageLoading } from "@/business/page";
-import { useOnline } from "@/lib/use-online";
+import { Button } from "@/components/ui/button";
+import { client } from "@/sync/use-business";
 import { ExpenseDetail } from "./expense-detail";
 import { ExpenseForm } from "./expense-form";
-import { buildExpenseEntries } from "./expense-views";
+import type { RejectedExpense } from "./expense-views";
 import { ExpensesHistory } from "./expenses-history";
-import { ExpensesStrip } from "./expenses-strip";
-import { InventoryLinker } from "./inventory-linker";
-import { client, type LoadedExpenses } from "./read-expenses";
 import { useExpenses } from "./use-expenses";
 
-function access(loaded: LoadedExpenses) {
-  const { session, business, authorization, actorId } = loaded;
-  const activePerson = authorization?.authorizedUsers.find((item) => item.id === actorId);
-  const person = activePerson?.permissions;
-  if (!session)
-    return {
-      person,
-      message: (
-        <ModuleAccessNotice
-          cause={{
-            kind: "no-session",
-            detail: "Inicia sesión en Configuración para consultar los gastos.",
-          }}
-        />
-      ),
-    };
-  if (!business?.enabled_modules.includes("gastos"))
-    return {
-      person,
-      message: <ModuleAccessNotice cause={{ kind: "module-disabled", moduleName: "Gastos" }} />,
-    };
-  if (!actorId || !authorization)
-    return {
-      person,
-      message: (
-        <ModuleAccessNotice
-          cause={{
-            kind: "no-device",
-            detail: "Entra con tu PIN para registrar gastos.",
-          }}
-        />
-      ),
-    };
-  if (!person?.["expenses.write"])
-    return {
-      person,
-      message: (
-        <ModuleAccessNotice
-          cause={{
-            kind: "no-permission",
-            moduleName: "Gastos",
-            permissionLabel: "Operar Gastos",
-            operator: activePerson?.email,
-            device: authorization.name,
-            canSwitchPerson: authorization.authorizedUsers.length > 1,
-          }}
-        />
-      ),
-    };
-  return { person, ready: { business, authorization, actorId } };
-}
-
 export function Expenses() {
-  const {
-    loaded,
-    loading,
-    working,
-    notice,
-    error,
-    run,
-    storeDraft,
-    syncDraft,
-    syncPending,
-    syncSingleDraft,
-    linkExpenseToInventory,
-    openReceipt,
-  } = useExpenses();
-  const { business, rows, drafts, cashRegisterId, cashExpectedMinor } = loaded;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const online = useOnline();
+  const expenses = useExpenses();
+  const { business, me, can, view, cash, online, error } = expenses;
+  const [selectedId, setSelectedId] = useState("");
+  const side = useRef<HTMLElement>(null);
 
   if (!client)
     return (
@@ -92,134 +25,159 @@ export function Expenses() {
       </main>
     );
 
-  const gate = access(loaded);
-  const { person, ready } = gate;
-  const pending = drafts.filter((draft) => draft.status === "pending");
-  const entries = ready
-    ? buildExpenseEntries({
-        rows,
-        drafts,
-        links: loaded.inventoryLinks,
-        business: ready.business,
-      })
-    : [];
-  const selectedEntry = entries.find((entry) => entry.id === selectedId) ?? null;
-  const unlinkedMovements = loaded.inventoryMovements.filter(
-    (movement) =>
-      !loaded.inventoryLinks.some((item) => item.inventory_operation_id === movement.operation_id),
-  );
-  const feedbackMessages = (
-    <div className="mt-3 grid gap-1 text-[0.8125rem]">
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-foreground">
-          {notice}
-        </p>
-      )}
-    </div>
-  );
+  const modules = business?.enabled_modules ?? [];
+  const blocked: ModuleAccessCause | null = !business
+    ? { kind: "no-session", detail: "Entra con tu correo o tu PIN para registrar gastos." }
+    : !modules.includes("gastos")
+      ? { kind: "module-disabled", moduleName: "Gastos" }
+      : !can("expenses.write")
+        ? {
+            kind: "no-permission",
+            moduleName: "Gastos",
+            permissionLabel: "Operar Gastos",
+            operator: me?.email,
+          }
+        : null;
+  const canPayFromCash = can("payments.write");
+  const canLink = modules.includes("inventario") && can("inventory.write");
+  const selected = view?.expenses.find(({ id }) => id === selectedId);
+
+  function select(id: string) {
+    const next = id === selectedId ? "" : id;
+    setSelectedId(next);
+    // On a phone the detail is above the history.
+    if (next && !window.matchMedia("(min-width: 900px)").matches)
+      requestAnimationFrame(() => side.current?.scrollIntoView({ block: "start" }));
+  }
 
   return (
     <BusinessFrame
       business={business}
-      permissions={person}
+      permissions={Object.fromEntries(me?.permissions.map((id) => [id, true]) ?? [])}
       active="gastos"
-      operator={
-        ready
-          ? ready.authorization.authorizedUsers.find((item) => item.id === ready.actorId)?.email
+      operator={me?.email}
+      pending={
+        business
+          ? {
+              count: expenses.pendingCount,
+              scope: "negocio",
+              syncing: expenses.syncing,
+              onSync: expenses.sync,
+            }
           : undefined
       }
-      device={ready?.authorization.name}
-      pending={ready ? { count: pending.length, scope: "negocio" } : undefined}
     >
       <main
         id="business-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-16 outline-none min-[860px]:pt-8"
+        className="mx-auto w-full max-w-[76rem] px-[clamp(20px,4vw,40px)] pt-4 pb-16 outline-none"
       >
-        <PageHead eyebrow="Gestión" title="Gastos" className="mb-10!">
-          <Lede>Registra lo que sale del negocio y consulta el historial.</Lede>
-        </PageHead>
-        {loading ? (
+        <h1 className="mb-5 font-serif text-[2.375rem] leading-[1.05] font-normal tracking-[-0.02em]">
+          Gastos
+        </h1>
+        {error && (
+          <p role="alert" className="mb-4 text-[0.8125rem] text-destructive">
+            {error}
+          </p>
+        )}
+        {expenses.loading ? (
           <PageLoading label="Cargando gastos…" />
-        ) : !ready ? (
-          <>
-            {/* When reading failed, why is in the error: nothing is known about the access. */}
-            {(loaded.session || !error) && gate.message}
-            {feedbackMessages}
-          </>
+        ) : blocked || !business || !view ? (
+          // When reading failed, why is in the error: nothing is known about the access.
+          blocked && (business || !error) && <ModuleAccessNotice cause={blocked} />
         ) : (
-          <>
-            <div className="grid items-start gap-x-12 gap-y-8 min-[900px]:grid-cols-[minmax(0,1fr)_24rem]">
-              <div className="min-w-0">
-                <ExpensesStrip
-                  pendingCount={pending.length}
+          <div className="grid items-start gap-x-12 gap-y-8 min-[900px]:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="min-w-0">
+              <Rejected
+                rejected={view.rejected}
+                busy={!online || expenses.syncing}
+                onRetry={expenses.sync}
+                onDiscard={expenses.discard}
+              />
+              <ExpensesHistory
+                entries={view.expenses}
+                business={business}
+                selectedId={selected?.id ?? null}
+                onSelect={select}
+              />
+            </div>
+            <aside
+              ref={side}
+              aria-label={selected ? `Gasto: ${selected.concept}` : "Registrar gasto"}
+              className="order-first min-w-0 scroll-mt-20 rounded-lg border border-border bg-card p-5 min-[900px]:sticky min-[900px]:top-[4.5rem] min-[900px]:order-last"
+            >
+              {selected && (
+                <ExpenseDetail
+                  key={selected.id}
+                  entry={selected}
+                  business={business}
+                  options={canLink ? view.unlinkedEntries : null}
                   online={online}
-                  working={working}
-                  onSyncAll={syncPending}
+                  onClose={() => setSelectedId("")}
+                  onOpenReceipt={expenses.openReceipt}
+                  onLink={expenses.link}
                 />
-                <ExpensesHistory
-                  entries={entries}
-                  business={ready.business}
-                  selectedId={selectedEntry?.id ?? null}
-                  onSelect={(id) => setSelectedId((current) => (current === id ? null : id))}
+              )}
+              {/* It stays mounted: looking at an expense does not lose a half-written one. */}
+              <div hidden={Boolean(selected)}>
+                <ExpenseForm
+                  business={business}
+                  concepts={view.concepts}
+                  cash={canPayFromCash ? cash : null}
+                  canPayFromCash={canPayFromCash}
+                  save={expenses.save}
                 />
               </div>
-              <aside
-                aria-label={selectedEntry ? `Gasto: ${selectedEntry.concept}` : "Registrar gasto"}
-                className="order-first min-w-0 rounded-lg border border-border bg-card p-5 min-[900px]:sticky min-[900px]:top-24 min-[900px]:order-last"
-              >
-                {selectedEntry ? (
-                  <ExpenseDetail
-                    entry={selectedEntry}
-                    business={ready.business}
-                    inventoryPermission={loaded.inventoryPermission}
-                    unlinkedMovements={unlinkedMovements}
-                    online={online}
-                    working={working}
-                    onNewExpense={() => setSelectedId(null)}
-                    onOpenReceipt={(path) => void openReceipt(path)}
-                    onSyncEntry={syncSingleDraft}
-                    onLink={linkExpenseToInventory}
-                  >
-                    {feedbackMessages}
-                  </ExpenseDetail>
-                ) : (
-                  <ExpenseForm
-                    business={ready.business}
-                    authorization={ready.authorization}
-                    actorId={ready.actorId}
-                    permissions={person}
-                    cashRegisterId={cashRegisterId}
-                    cashExpectedMinor={cashExpectedMinor}
-                    online={online}
-                    working={working}
-                    run={run}
-                    storeDraft={storeDraft}
-                    syncDraft={syncDraft}
-                  >
-                    {feedbackMessages}
-                  </ExpenseForm>
-                )}
-              </aside>
-            </div>
-            {loaded.inventoryPermission && (
-              <InventoryLinker
-                business={ready.business}
-                rows={rows}
-                movements={loaded.inventoryMovements}
-                links={loaded.inventoryLinks}
-                working={working}
-                onLink={linkExpenseToInventory}
-              />
-            )}
-          </>
+            </aside>
+          </div>
         )}
       </main>
     </BusinessFrame>
+  );
+}
+
+/** What the server did not accept: it stays here until someone decides. */
+function Rejected({
+  rejected,
+  busy,
+  onRetry,
+  onDiscard,
+}: {
+  rejected: RejectedExpense[];
+  busy: boolean;
+  onRetry: () => void;
+  onDiscard: (id: string) => void;
+}) {
+  if (!rejected.length) return null;
+  return (
+    <section
+      aria-label="Por resolver"
+      className="mb-6 rounded-lg border border-border bg-card px-4 py-3"
+    >
+      <h2 className="font-serif text-[1.25rem] font-normal">Por resolver</h2>
+      <ul>
+        {rejected.map(({ id, concept, reason }) => (
+          <li
+            key={id}
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 first:border-0"
+          >
+            <p className="min-w-0 text-[0.875rem]">
+              <b className="block font-medium wrap-anywhere">{concept}</b>
+              <small className="text-[0.8125rem] text-muted-foreground">
+                No se guardó en el negocio: {reason}
+              </small>
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" disabled={busy} onClick={onRetry}>
+                Reintentar
+              </Button>
+              <Button variant="ghost" onClick={() => onDiscard(id)}>
+                Descartar
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
