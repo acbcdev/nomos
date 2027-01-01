@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -9,26 +9,22 @@ import { useRecipeForm } from "./use-recipe-form";
 
 export function SideComposer({
   baseRecipe,
+  startAsRecipe = false,
   sources,
-  online,
   working,
   onSaveNote,
   onSaveRecipe,
-  onRecipeModeChange,
   onCancel,
-  children,
 }: {
   baseRecipe: RecipeRecord | null;
+  startAsRecipe?: boolean;
   sources: IngredientSource[];
-  online: boolean;
   working: boolean;
   onSaveNote: (title: string, body: string) => void;
   onSaveRecipe: (draft: RecipeDraft) => void;
-  onRecipeModeChange: (isRecipeMode: boolean) => void;
   onCancel?: () => void;
-  children?: ReactNode;
 }) {
-  const [isRecipe, setIsRecipe] = useState(Boolean(baseRecipe));
+  const [isRecipe, setIsRecipe] = useState(startAsRecipe || Boolean(baseRecipe));
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const form = useRecipeForm(baseRecipe);
@@ -39,16 +35,12 @@ export function SideComposer({
       name: form.fields.name || title,
       description: form.fields.description || body,
     });
-    onRecipeModeChange(true);
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!online) return;
     if (!isRecipe) {
       onSaveNote(title.trim(), body.trim());
-      setTitle("");
-      setBody("");
       return;
     }
     onSaveRecipe(form.draft());
@@ -57,7 +49,7 @@ export function SideComposer({
   return (
     <div>
       <h2 className="mb-3 font-serif text-[1.5rem] leading-tight font-normal tracking-[-0.02em]">
-        {isRecipe ? (baseRecipe ? "Editar receta" : "Receta nueva") : "Apunte general"}
+        {isRecipe ? (baseRecipe ? "Editar receta" : "Receta nueva") : "Apunte nuevo"}
       </h2>
       <form onSubmit={submit} className="grid gap-3.5">
         {!isRecipe ? (
@@ -90,12 +82,7 @@ export function SideComposer({
             >
               <Plus size={14} aria-hidden="true" /> Añadir ingredientes
             </button>
-            {!online && (
-              <p className="text-[0.8125rem] text-warn">
-                Guardar necesita conexión. Notas no guarda borradores en este celular.
-              </p>
-            )}
-            <Button type="submit" disabled={working || !online}>
+            <Button type="submit" disabled={working}>
               Guardar apunte
             </Button>
             <p className="text-[0.8125rem] text-muted-foreground">
@@ -107,18 +94,16 @@ export function SideComposer({
             idPrefix="panel"
             form={form}
             sources={sources}
-            online={online}
             working={working}
             helperText={
               baseRecipe
-                ? `Guardar crea la versión v${baseRecipe.version + 1} y conserva las anteriores. No registra producción.`
-                : "Guardar crea la versión v1. No registra producción."
+                ? `Guardar crea la versión v${baseRecipe.version + 1} y conserva las anteriores.`
+                : "Guardarla no descuenta existencias."
             }
             onCancel={onCancel}
           />
         )}
       </form>
-      {children}
     </div>
   );
 }

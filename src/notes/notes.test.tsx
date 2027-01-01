@@ -99,34 +99,30 @@ test("RecipeReadPanel permite poner precio manual en línea y sumar adicionales 
 
 test("SideComposer convierte un apunte en receta al añadir ingredientes y limpia el vínculo al editar el nombre", () => {
   const onSaveRecipe = vi.fn();
-  const onRecipeModeChange = vi.fn<(mode: boolean) => void>();
 
   render(
     <SideComposer
       baseRecipe={null}
       sources={[{ id: "flour", name: "Harina", base_unit: "g" }]}
-      online
       working={false}
       onSaveNote={() => {}}
       onSaveRecipe={onSaveRecipe}
-      onRecipeModeChange={onRecipeModeChange}
     />,
   );
 
   fireEvent.click(screen.getByRole("button", { name: /Añadir ingredientes/ }));
-  expect(onRecipeModeChange).toHaveBeenCalledWith(true);
 
   fireEvent.change(screen.getByLabelText("Nombre de la receta"), { target: { value: "Pan" } });
-  fireEvent.change(screen.getByLabelText("Ingrediente conocido (selección explícita)"), {
+  fireEvent.change(screen.getByLabelText("Del inventario"), {
     target: { value: "flour" },
   });
-  expect(screen.getByLabelText("Nombre, sin coincidencias automáticas")).toHaveValue("Harina");
+  expect(screen.getByLabelText("Ingrediente")).toHaveValue("Harina");
 
   // Typing clears the explicit inventory link
-  fireEvent.change(screen.getByLabelText("Nombre, sin coincidencias automáticas"), {
+  fireEvent.change(screen.getByLabelText("Ingrediente"), {
     target: { value: "Harina integral" },
   });
-  expect(screen.getByLabelText("Ingrediente conocido (selección explícita)")).toHaveValue("");
+  expect(screen.getByLabelText("Del inventario")).toHaveValue("");
 
   fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "200" } });
   fireEvent.click(screen.getByRole("button", { name: "Guardar receta" }));

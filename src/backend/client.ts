@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "./database-types.ts";
 
 /** Any client, whatever schema it is typed against. */
 type Authenticated = Pick<SupabaseClient, "auth">;
@@ -11,7 +10,7 @@ const sessionKey = (userId: string) => `nomos-session:${userId}`;
 
 // Pass only the public key. Authentication + server RLS determine business access.
 export function createBackendClient(url: string, publicKey: string) {
-  const client = createClient<Database>(url, publicKey);
+  const client = createClient(url, publicKey);
   // Refresh tokens rotate, so the latest pair of every member is kept.
   client.auth.onAuthStateChange((_event, session) => {
     if (!session) return;

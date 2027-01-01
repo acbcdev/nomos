@@ -287,7 +287,7 @@ Falta para implementar:
 
 ### Decisiones del prototipo de Notas (2026-12-15)
 
-Referencia viva: `prototypes/notas/` (variante **Lateral**, `Lateral2` en `Nota.tsx`), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Rondas descartadas: `ronda-1/` (Pestañas, Panel, Ficha), `ronda-2/` (Columnas, Cola, Tabla, Hoja) y `ronda-3/` (Archivo, En vivo: texto con encabezado `---`); en `Nota.tsx` quedan sin usar Página, Tarjetas, Buscador, Adaptable, Expandida y el Lateral anterior. **En producción parcial** (`Notes.tsx`, `NotesPanel.tsx`, `RecipeCosts.tsx`, `use-recipe-costs.ts`); faltan costos en vivo dentro del editor y los cambios de dominio pendientes.
+Referencia viva: `prototypes/notas/` (variante **Lateral**, `Lateral2` en `Nota.tsx`), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. Rondas descartadas: `ronda-1/` (Pestañas, Panel, Ficha), `ronda-2/` (Columnas, Cola, Tabla, Hoja) y `ronda-3/` (Archivo, En vivo: texto con encabezado `---`); en `Nota.tsx` quedan sin usar Página, Tarjetas, Buscador, Adaptable, Expandida y el Lateral anterior. **En producción parcial** (`src/notes/`); faltan costos en vivo dentro del editor y los cambios de dominio pendientes.
 
 - **Apuntes y recetas son una sola cosa, la «nota».** Título y texto; «Añadir ingredientes» la convierte en receta. Un índice, un botón «Nueva nota». Es una fusión solo de interfaz: lo guardado sigue siendo título y cuerpo (apunte) o líneas estructuradas con versiones (receta).
 - **Costos no es un destino:** vive en cada línea de ingrediente (importe y origen: «Última compra» o «Precio manual») y su total al pie. «Poner precio» se escribe en la misma fila. Los adicionales y el total («Elaboración estimada» o «Faltan N») cierran la receta.
@@ -307,7 +307,7 @@ Falta para implementar:
 - [ ] **Versiones anteriores:** no hay RPC para listarlas; el prototipo solo dice que se conservan.
 - [ ] **Precios manuales y adicionales** no se guardan; guardarlos sería un cambio de dominio.
 - [ ] **Costo por unidad:** producción no divide por el rendimiento aunque exista; el prototipo solo avisa cuando falta.
-- [x] **Una fila de adicional vacía:** ignorada en `computeRecipeCost` (`src/notes/use-recipe-costs.ts`).
+- [x] **Una fila de adicional vacía:** ignorada en `computeRecipeCost` (`src/notes/recipe-cost.ts`).
 - [ ] **Nombre del módulo y módulo ↔ documento de Notas** (aún no existe).
 - [ ] No probado en el prototipo: móvil, guardar dentro del panel nuevo, sin conexión y sin permisos en Lateral 2.
 - [ ] El marco nuevo en producción (Fase 1) y una serifa propia, igual que el resto de pantallas. Producción usa Tailwind en `src/index.css`; el prototipo usa clases `q-*`.

@@ -4,7 +4,7 @@ import { formatMinorUnits } from "@/business/money";
 import { State } from "@/business/page";
 import { Input } from "@/components/ui/input";
 import { unitLabel, type RecipeExtra } from "./notes-model";
-import type { computeRecipeCost } from "./use-recipe-costs";
+import type { computeRecipeCost } from "./recipe-cost";
 
 export function RecipeCostCell({
   ingredientName,
@@ -141,21 +141,14 @@ export function RecipeCostFooter({
   hasYield,
   currency,
   locale,
-  costError,
 }: {
   cost: ReturnType<typeof computeRecipeCost>;
   hasYield: boolean;
   currency: string;
   locale: string;
-  costError?: string;
 }) {
   return (
     <div className="mt-3">
-      {costError && (
-        <p role="alert" className="mb-2 text-[0.8125rem] text-destructive">
-          {costError}
-        </p>
-      )}
       {cost.total !== null ? (
         <p className="flex items-baseline justify-between gap-3 border-t border-foreground pt-3">
           Elaboración estimada:{" "}
