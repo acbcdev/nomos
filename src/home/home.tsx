@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { BusinessFrame } from "@/business/business-frame";
-import { Lede, PageHead, Section, State } from "@/business/page";
+import { Lede, PageHead, PageLoading, Section, State } from "@/business/page";
 import { cashLabel, time, type HomeBusiness, type HomeView } from "./home-view";
 import type { HomeActions } from "./home-actions";
 import { useHome } from "./use-home";
@@ -487,9 +487,7 @@ export function Home() {
             />
           )
         ) : loading ? (
-          <p className="text-muted-foreground" role="status">
-            Cargando tu espacio de trabajo…
-          </p>
+          <PageLoading label="Cargando tu espacio de trabajo…" />
         ) : (
           <MissingBusiness entered={entered} online={online} onRetry={sync} />
         )}
