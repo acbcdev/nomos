@@ -325,7 +325,7 @@ export type SalesContext = {
   decimalSeparator: string;
   working: boolean;
   can: (permission: Permission) => boolean;
-  /** Saves an operation and sends it if it can; null when the server rejected it. */
+  /** Saves an operation here; it is sent behind. Null while nobody may operate. */
   record: <Type extends keyof Operations>(
     type: Type,
     data: Operations[Type],

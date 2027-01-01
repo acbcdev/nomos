@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { createBackendClient, getSession } from "@/backend/client";
 import {
   currencyScale,
   decimalSeparator as localeDecimalSeparator,
@@ -8,16 +7,8 @@ import {
   parseMinorUnits,
 } from "@/business/money";
 import type { BusinessNavigationKey } from "@/business/business-navigation-links";
-import type { Permission } from "@/business/permissions";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
-import { useOnline } from "@/lib/use-online";
-import { outbox, type Operations, type PendingOperation } from "@/sync/outbox";
-import {
-  readBusiness,
-  savedBusiness,
-  type BusinessCopy,
-  type ReadClient,
-} from "@/sync/read-business";
+import type { Operations } from "@/sync/outbox";
+import { useBusiness } from "@/sync/use-business";
 import { allocateTransfer } from "./allocation";
 import {
   cashOnly,
@@ -36,10 +27,6 @@ import {
 } from "./sales-model";
 import { salesView } from "./sales-view";
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const client = url && key ? (createBackendClient(url, key) as unknown as ReadClient) : null;
-
 export type ItemDraft = {
   product: Product;
   quantity: string;
@@ -51,27 +38,14 @@ export type ServiceMove = { item: Line; movement: "prepared" | "delivered"; quan
 /** A whole line (quantity null) or some of its units. */
 export type TransferMove = { item: Line; quantity: number | null };
 
-/** Who is selling on this device: the open session, or whoever entered with their PIN. */
-async function findMember(client: ReadClient) {
-  const local = (await readLocalAuthorizations()).flatMap((entry) => {
-    const userId = getLocalActiveUser(entry.businessId);
-    return userId ? [{ userId, businessId: entry.businessId }] : [];
-  });
-  const session = await getSession(client).catch(() => null);
-  return local.find((entry) => entry.userId === session?.user.id) ?? local[0] ?? null;
-}
-
 /** Sales state: the local copy plus this member's pending operations, and the actions on it. */
 export function useSales() {
   useRegisterSW();
+  const { member, me, can, copy, pending, latest, loading, isOnline, record, sync, ...shared } =
+    useBusiness();
   const [activeSalesLink, setActiveSalesLink] = useState<BusinessNavigationKey>(
     window.location.hash === "#mesas" ? "mesas" : "pedidos",
   );
-  const [member, setMember] = useState<{ userId: string; businessId: string } | null>(null);
-  const [state, setState] = useState<{ copy: BusinessCopy; pending: PendingOperation[] } | null>(
-    null,
-  );
-  const [loading, setLoading] = useState(Boolean(client));
   const [accountId, setAccountId] = useState("");
   const [selectedTableId, setSelectedTableId] = useState("");
   const [accountNameRequest, setAccountNameRequest] = useState<{ name: string } | null>(null);
@@ -79,33 +53,7 @@ export function useSales() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
-  const isOnline = useOnline();
-  const latest = useRef(state);
-
-  const view = useMemo(() => (state ? salesView(state.copy, state.pending) : null), [state]);
-
-  /** Publishes what the device holds now, so the screens follow without waiting for the server. */
-  const show = useCallback(
-    async (copy: BusinessCopy, who: { userId: string; businessId: string }) => {
-      const next = { copy, pending: await outbox.pending(who.businessId, who.userId) };
-      latest.current = next;
-      setState(next);
-    },
-    [],
-  );
-
-  /** Sends what is pending, reads the business again and only then forgets what was sent. */
-  const sync = useCallback(
-    async (who: { userId: string; businessId: string }) => {
-      if (!client) return;
-      await outbox.send(client, who.businessId, who.userId);
-      const sent = (await outbox.pending(who.businessId, who.userId)).filter((item) => item.sent);
-      const copy = await readBusiness(client, who.businessId);
-      await outbox.settle(sent.map((item) => item.id));
-      await show(copy, who);
-    },
-    [show],
-  );
+  const view = useMemo(() => (copy ? salesView(copy, pending) : null), [copy, pending]);
 
   useEffect(() => {
     const updateActiveLink = () =>
@@ -114,31 +62,7 @@ export function useSales() {
     return () => window.removeEventListener("hashchange", updateActiveLink);
   }, []);
 
-  useEffect(() => {
-    if (!client) return;
-    let alive = true;
-    void (async () => {
-      const who = await findMember(client);
-      if (!who || !alive) return;
-      setMember(who);
-      const saved = await savedBusiness(who.userId);
-      if (saved && alive) await show(saved, who);
-      if (navigator.onLine) await sync(who);
-    })()
-      .catch((cause: unknown) => {
-        if (alive) setError(errorOf(cause));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [show, sync]);
-
   const business = view?.business ?? null;
-  const me = state?.copy.members.find((entry) => entry.user_id === member?.userId);
-  const can = (permission: Permission) => Boolean(me?.permissions!.includes(permission));
   const pedidosEnabled = business?.enabled_modules.includes("pedidos") ?? false;
   const accounts = view?.accounts ?? [];
   const selectedAccount = accounts.find((account) => account.id === accountId);
@@ -158,15 +82,15 @@ export function useSales() {
   const total = items.reduce((sum, item) => sum + BigInt(item.line_total_minor_units), ZERO);
   const totalLabel = business ? formatMinorUnits(total, business.currency, business.locale) : "";
   const exactPaymentInput = minorUnitsInput(total, scale, decimalSeparator);
-  const payment: PaymentSettings = state
+  const payment: PaymentSettings = copy
     ? {
-        methods: state.copy.business.payment_methods as OtherMethod[],
-        nequi: state.copy.business.nequi_account!,
-        breb: state.copy.business.breb_key!,
+        methods: copy.business.payment_methods as OtherMethod[],
+        nequi: copy.business.nequi_account!,
+        breb: copy.business.breb_key!,
       }
     : cashOnly;
-  const pendingSalesCount = state?.pending.filter((item) => !item.sent && !item.error).length ?? 0;
-  const rejected = state?.pending.filter((item) => item.error) ?? [];
+  const pendingSalesCount = pending.filter((item) => !item.sent && !item.error).length;
+  const rejected = pending.filter((item) => item.error);
 
   async function perform(task: () => Promise<unknown>) {
     setWorking(true);
@@ -177,35 +101,6 @@ export function useSales() {
       setError(errorOf(cause));
     }
     setWorking(false);
-  }
-
-  /**
-   * Saves one operation on this device and, with connection, sends it. Returns its identifier, or
-   * null when the server rejects it right away.
-   */
-  async function record<Type extends keyof Operations>(
-    type: Type,
-    data: Operations[Type],
-  ): Promise<string | null> {
-    const current = latest.current;
-    if (!member || !current) return null;
-    const id = await outbox.record(member.businessId, member.userId, type, data);
-    await show(current.copy, member);
-    if (!navigator.onLine) return id;
-    try {
-      await sync(member);
-    } catch (cause) {
-      // It is saved: a failed send is retried with the next one.
-      setError(`Guardado en este celular, sin enviar: ${errorOf(cause)}`);
-      return id;
-    }
-    const failed = latest.current?.pending.find((item) => item.id === id && item.error);
-    if (!failed) return id;
-    // Rejected while the person is still looking: say why and drop it.
-    await outbox.discard(id);
-    await show(latest.current!.copy, member);
-    setError(failed.error!);
-    return null;
   }
 
   const saved = (message: string) =>
@@ -256,9 +151,8 @@ export function useSales() {
       selectSalesAccount(id);
       setSelectedTableId(table ?? "");
       saved("Cuenta abierta.");
-      created = salesView(latest.current!.copy, latest.current!.pending).accounts.find(
-        (account) => account.id === id,
-      );
+      const now = latest()!;
+      created = salesView(now.copy, now.pending).accounts.find((account) => account.id === id);
     });
     return created;
   }
@@ -274,12 +168,12 @@ export function useSales() {
 
   async function createTable(name: string) {
     let done = false;
-    if (!state) return false;
+    if (!copy) return false;
     await perform(async () => {
       const table = crypto.randomUUID();
       done = Boolean(
         await record("floor.save", {
-          areas: state.copy.business.areas as [],
+          areas: copy.business.areas as [],
           tables: [
             {
               id: table,
@@ -352,10 +246,9 @@ export function useSales() {
     }
     let count = 0;
     await perform(async () => {
-      for (const line of parsed) {
-        if (!(await record("item.add", line))) return;
-        count += 1;
-      }
+      const saving = parsed.map((data) => ({ type: "item.add" as const, data }));
+      count = (await shared.recordAll(saving)).length;
+      if (!count) return;
       saved(count === 1 ? "Producto agregado." : "Productos agregados.");
     });
     return count;
@@ -381,13 +274,15 @@ export function useSales() {
       }
     }
     await perform(async () => {
-      for (const { item, movement, quantity } of moves) {
-        const done = await record(movement === "prepared" ? "item.prepare" : "item.deliver", {
-          account_item_id: item.id,
-          quantity: item.sale_mode === "amount" ? undefined : Number(quantity),
-        });
-        if (!done) return;
-      }
+      await shared.recordAll(
+        moves.map(({ item, movement, quantity }) => ({
+          type: movement === "prepared" ? ("item.prepare" as const) : ("item.deliver" as const),
+          data: {
+            account_item_id: item.id,
+            quantity: item.sale_mode === "amount" ? undefined : Number(quantity),
+          },
+        })),
+      );
     });
   }
 
@@ -399,9 +294,8 @@ export function useSales() {
    * The destination is passed as an object so that an account opened a moment ago works too.
    */
   async function moveItems(moves: TransferMove[], destination: Account) {
-    const source = latest.current
-      ? salesView(latest.current.copy, latest.current.pending)
-      : undefined;
+    const now = latest();
+    const source = now ? salesView(now.copy, now.pending) : undefined;
     // Opening the destination selected it; the lines still belong to the account they came from.
     const from = source?.accounts.find((account) =>
       source.items[account.id]?.some((line) => line.id === moves[0]?.item.id),
@@ -426,13 +320,18 @@ export function useSales() {
           BigInt(item.line_total_minor_units),
           quantity,
         ).movedAmount;
-        const moved = await record("item.move", {
-          account_item_id: item.id,
-          account_id: destination.id,
-          quantity: quantity ?? undefined,
-        });
-        if (!moved) return;
       }
+      const moved = await shared.recordAll(
+        moves.map(({ item, quantity }) => ({
+          type: "item.move",
+          data: {
+            account_item_id: item.id,
+            account_id: destination.id,
+            quantity: quantity ?? undefined,
+          },
+        })),
+      );
+      if (!moved.length) return;
       selectSalesAccount(from.id);
       setNotice(
         `${formatMinorUnits(amount, business.currency, business.locale)} trasladados de ${from.name} a ${destination.name}.`,
@@ -541,12 +440,8 @@ export function useSales() {
     createTable,
     ctx,
     startTableAccount,
-    discard: (id: string) =>
-      perform(async () => {
-        await outbox.discard(id);
-        if (member && latest.current) await show(latest.current.copy, member);
-      }),
-    error,
+    discard: shared.discard,
+    error: error || shared.error,
     exactPaymentInput,
     isOnline,
     items,
@@ -555,7 +450,7 @@ export function useSales() {
     loading,
     markServiceMovement,
     markServiceMovements,
-    member: me ? { email: me.email!, permissions: me.permissions! } : null,
+    member: me ? { email: me.email, permissions: me.permissions } : null,
     moveItem,
     moveItems,
     notice,
@@ -575,9 +470,7 @@ export function useSales() {
     selectedTableId,
     syncSales: () =>
       perform(async () => {
-        if (!member) return;
-        await sync(member);
-        setNotice("Sincronizado.");
+        if (await sync()) setNotice("Sincronizado.");
       }),
     tables: view?.tables ?? [],
     totalLabel,

@@ -4,7 +4,8 @@ import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
 import { Lede, PageHead } from "@/business/page";
 import { SalesSections } from "./sales-sections";
-import { client, useSales } from "./use-sales";
+import { client } from "@/sync/use-business";
+import { useSales } from "./use-sales";
 
 // Sales screens stack card content and use shorter selects than the other modules.
 const salesSurface =
