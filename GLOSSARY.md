@@ -29,7 +29,7 @@ Registro del negocio con autor y fecha, que puede ser un apunte general o una re
 _Avoid_: Usar «tarea» o «movimiento de inventario» como equivalentes.
 
 **Receta**:
-Tipo de nota con formato fijo que describe una preparación con ingredientes, cantidades y unidades. Puede incluir costos adicionales estimados para calcular su costo estimado de elaboración.
+Tipo de nota con formato fijo que describe una preparación con ingredientes, cantidades y unidades. Conserva sus versiones para comparar aumentos y reducciones. Puede incluir costos adicionales estimados para calcular su costo estimado de elaboración.
 _Avoid_: Confundirla con una preparación efectivamente realizada o una venta.
 
 **Ingrediente**:
@@ -128,17 +128,9 @@ _Avoid_: Confundirlo con una reconstrucción de existencias a partir del histori
 Producto listo para entregar o vender, cuyas existencias pueden controlarse directamente sin volver a consumir sus ingredientes al entregarlo.
 _Avoid_: Confundirlo con ingredientes o con una preparación pendiente.
 
-**Reserva de inventario**:
-Cantidad de productos o ingredientes apartada del disponible para atender un pedido pendiente. No representa todavía una salida de existencias.
-_Avoid_: Confundirla con una reserva de mesa, un cobro o un consumo realizado.
-
-**Cupo de inventario**:
-Parte de las existencias disponibles asignada a un dispositivo para aceptar pedidos cuando no puede comunicarse con los demás. Las cantidades asignadas a otro dispositivo no forman parte de su cupo.
-_Avoid_: Confundirlo con las existencias totales del negocio o con una reserva para un pedido concreto.
-
 **Consumo de inventario**:
-Salida registrada de productos o ingredientes por entrega o preparación, según el control elegido para el producto.
-_Avoid_: Confundirlo con una reserva o volver a registrarlo al cobrar o separar cuentas.
+Salida registrada de productos o ingredientes al entregar, según el control elegido para el producto. Puede dejar existencias negativas, señal de que falta un conteo.
+_Avoid_: Volver a registrarlo al cobrar o separar cuentas.
 
 **Merma**:
 Pérdida de productos o ingredientes que dejan de estar disponibles por descarte, deterioro u otro motivo registrado.
@@ -152,50 +144,18 @@ _Avoid_: Usarla como sinónimo de reembolso o de reposición automática de ingr
 Venta de un producto por un monto acordado, como «2000 de pan», sin que ese importe determine por sí solo una cantidad física exacta.
 _Avoid_: Confundirla con un pago parcial de una cuenta o suponer un número fijo de unidades entregadas.
 
-**Celular autorizado**:
-Dispositivo que el negocio habilita, estando conectado al abrir el turno, para operar sin conexión con su configuración, cuentas y cupo. Uno sin esa preparación solo consulta hasta sincronizar.
-_Avoid_: Confundirlo con la persona que opera o con un dueño de cuenta.
-
 **Sincronizar**:
-Acción iniciada por una persona que envía las operaciones pendientes de un celular y recibe las ajenas. Recuperar internet no la inicia por sí solo.
+Acción iniciada por un miembro que envía sus operaciones pendientes y recibe las ajenas. Recuperar internet no la inicia por sí solo.
 _Avoid_: Describirla como automática o como reemplazo de una copia por otra.
 
 **Copia posiblemente incompleta**:
-Aviso de que un celular puede no tener cambios hechos en otro que aún no se comunicaron. No es un conflicto detectado.
-_Avoid_: Confundirla con un conflicto o con un error.
+Aviso de que lo que ve un miembro puede no incluir operaciones de otros miembros que aún no se sincronizaron.
+_Avoid_: Confundirla con un cobro por revisar o con un error.
 
-**Conflicto de cuenta**:
-Diferencia detectada al sincronizar entre las versiones de una cuenta, que una persona autorizada revisa en la interfaz. Si afecta total o pago, bloquea cobro y reembolso de esa cuenta hasta resolverse.
-_Avoid_: Resolverlo por la fecha más reciente o suponer que borra un cobro realizado.
+**Cobro tardío**:
+Cobro sincronizado después de cerrar su turno de caja. Pertenece a ese turno y actualiza su efectivo esperado y su diferencia, sin cambiar el efectivo contado.
+_Avoid_: Moverlo al turno abierto o modificar el conteo.
 
-**Hora dudosa**:
-Marca de una operación cuya hora registrada se aleja del servidor o cae en una jornada ya cerrada; una persona con permiso la confirma o corrige con historial.
-_Avoid_: Reclasificar la operación al sincronizar sin esa revisión.
-
-**Vigencia de autorización**:
-Periodo en que un celular autorizado puede operar sin conexión: el turno más un margen, con un tope duro. Al vencer el celular solo consulta y conserva lo pendiente.
-_Avoid_: Describir el vencimiento como borrado de datos o reasignación de cuentas y cupos.
-
-**Celular perdido**:
-Celular que una persona con permiso declara perdido, con motivo. Queda revocado y lo que no transmitió pasa a «no verificado».
-_Avoid_: Suponer que declararlo elimina sus operaciones o que su recuperación es automática.
-
-**Por revisar**:
-Lista única de operaciones que no se pueden demostrar válidas (posteriores a una revocación, de un celular excluido o perdido, o con hora dudosa). Se aceptan, corrigen o rechazan con historial.
-_Avoid_: Borrarlas o resolverlas sin una persona con permiso.
-
-**Capacidad de IA**:
-Función asistida por IA que un negocio activa por separado: chat, lectura de comprobantes o análisis. Requiere su módulo habilitado, evaluación aprobada y activación por una persona con permiso.
-_Avoid_: Tratarla como parte obligatoria de un módulo o como camino único para operar.
-
-**Invariante de IA**:
-Regla que la IA nunca puede violar, como exceder permisos o incumplir el modo de aprobación de escrituras elegido. Una violación desactiva la capacidad hasta que una persona la reactive.
-_Avoid_: Medirla como porcentaje de acierto.
-
-**Modo Manual**:
-Modo de aprobación de escrituras asistidas en el que la persona revisa el contenido y destino de cada propuesta antes de aprobar su registro.
-_Avoid_: Confundirlo con operar mediante controles directos o con desactivar la IA.
-
-**Modo Auto**:
-Modo de aprobación de escrituras asistidas que registra las peticiones explícitas de la persona sin aprobación individual adicional, respetando sus permisos y las reglas del negocio.
-_Avoid_: Confundirlo con iniciativa propia de la IA, sincronización automática o permiso para adivinar peticiones ambiguas.
+**Cobro por revisar**:
+Segundo cobro recibido de una cuenta que ya estaba pagada. Un miembro con permiso decide si fue un registro duplicado o dinero realmente recibido.
+_Avoid_: Borrarlo, rechazarlo al sincronizar o resolverlo por la fecha más reciente.
