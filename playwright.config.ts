@@ -1,13 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = process.env.PLAYWRIGHT_PORT ?? "4173";
-const baseURL = `http://127.0.0.1:${port}`;
+// The demo backend answers on this same origin, so nothing reaches the hosted project.
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  workers: 1,
+  // Every test opens its own business, so they can run side by side.
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
   use: {
     baseURL,
+    locale: "es-CO",
     trace: "retain-on-failure",
   },
   projects: [
@@ -16,9 +20,9 @@ export default defineConfig({
     { name: "webkit-mobile", use: { ...devices["iPhone 17"], browserName: "webkit" } },
   ],
   webServer: {
-    command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,
+    command:
+      "pnpm exec vite build --config dev/vite.config.ts && pnpm exec vite preview --config dev/vite.config.ts",
     url: baseURL,
-    // Browser tests must never reach the hosted project configured in .env.local.
-    env: { VITE_SUPABASE_URL: "http://127.0.0.1:9", VITE_SUPABASE_PUBLISHABLE_KEY: "test-key" },
+    env: { DEMO_PORT: port },
   },
 });

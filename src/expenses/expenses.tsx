@@ -35,7 +35,7 @@ export function Expenses() {
             kind: "no-permission",
             moduleName: "Gastos",
             permissionLabel: "Operar Gastos",
-            operator: me?.email,
+            operator: me?.name ?? me?.email,
           }
         : null;
   const canPayFromCash = can("payments.write");
@@ -55,7 +55,7 @@ export function Expenses() {
       business={business}
       permissions={Object.fromEntries(me?.permissions.map((id) => [id, true]) ?? [])}
       active="gastos"
-      operator={me?.email}
+      operator={me?.name ?? me?.email}
       pending={
         business
           ? {

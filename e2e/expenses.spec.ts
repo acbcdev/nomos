@@ -1,60 +1,31 @@
-import { expect, test } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { expect, goOffline, reconnect, test } from "./fixtures/business";
 
-test("saves an expense and receipt offline, reopens it, then syncs once", async ({
+test("guarda un gasto con comprobante sin conexión y lo abre cuando se envía", async ({
   page,
-  context,
-}, testInfo) => {
-  const email = `nomos-expense-${randomUUID()}@example.test`,
-    password = `Local-${randomUUID()}!`;
-  await page.goto("/configuracion");
-  await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await page.getByLabel("Nombre del negocio").fill("Gastos offline");
-  await page.getByRole("button", { name: "Crear negocio" }).click();
-  await page.getByLabel("Nombre", { exact: true }).fill("Gastos offline");
-  await page.getByLabel("Moneda de operación").selectOption("USD");
-  await page.getByLabel("Formato regional").selectOption("en-US");
-  await page.getByRole("checkbox", { name: /^Pedidos/ }).uncheck();
-  await page.getByRole("checkbox", { name: /^Gastos/ }).check();
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
-  await expect(page.getByText(/Configuración del negocio guardada/)).toBeVisible();
-  await page.goto("/configuracion#dispositivos");
-  await page.getByLabel("Nombre de este celular").fill("Simulador de gastos");
-  await page.getByRole("button", { name: "Preparar turno en este celular" }).click();
-  await page.getByLabel(`PIN local de ${email}`).fill("042681");
-  await page.getByRole("button", { name: "Guardar PIN" }).click();
-  await expect(
-    page.getByRole("region", { name: "Dispositivos" }).getByRole("status"),
-  ).toContainText("PIN guardado solo en este celular");
-  await page.getByLabel("Entrar con PIN en este celular").fill("042681");
-  await page.getByRole("button", { name: "Iniciar sesión local" }).click();
-  await expect(page.getByText(`Sesión local: ${email}`)).toBeVisible();
+  business,
+}) => {
+  await business.apply("cash.open", { opening_amount: 50_000 });
+  await business.enter(page);
   await page.goto("/gastos");
-  await expect(page.getByRole("heading", { name: "Registrar gasto" })).toBeVisible();
-  await context.setOffline(true);
-  await expect(page.getByText("Sin conexión", { exact: false })).toBeVisible();
-  await page.getByLabel("Importe (USD)").fill("12.50");
-  await page.getByLabel("Concepto").fill("Harina");
-  await page.getByLabel("Comprobante (opcional)").setInputFiles({
-    name: "recibo.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 evidencia sintética"),
-  });
+  await goOffline(page);
+  await page.getByLabel("Importe (COP)").fill("18000");
+  await page.getByRole("combobox", { name: "Concepto" }).fill("Hielo");
+  await page.locator('input[type="file"]').setInputFiles("public/icon-192.png");
+  await page.getByLabel("Pagado desde la caja abierta").check();
   await page.getByRole("button", { name: "Guardar gasto" }).click();
-  await expect(page.getByText(/Gasto guardado en este celular/)).toBeVisible();
-  await context.setOffline(false);
+  await expect(page.getByRole("button", { name: /Hielo.*\$ 18.000/ })).toBeVisible();
+
   await page.reload();
-  await expect(page.getByText("Harina")).toBeVisible();
-  await expect(page.getByText(/Comprobante guardado localmente/)).toBeVisible();
-  await page.getByRole("button", { name: "Sincronizar ahora" }).click();
-  await expect(page.getByText("Sincronización manual terminada.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Historial sincronizado" })).toBeVisible();
-  await expect(page.getByText("Harina")).toBeVisible();
-  if (testInfo.project.name === "chromium")
-    await page.screenshot({
-      path: ".scratch/mvp-implementacion/evidence/17/gastos-sincronizados-simulador.png",
-      fullPage: true,
-    });
+  await expect(page.getByRole("button", { name: /Hielo.*\$ 18.000/ })).toBeVisible();
+  await reconnect(page);
+  await expect
+    .poll(() => business.rows("expenses"))
+    .toMatchObject([{ amount: 18_000, receipt_path: expect.any(String) }]);
+
+  // The copy on this device goes once it is uploaded: this one comes from the server.
+  await page.reload();
+  await page.getByRole("button", { name: /Hielo.*\$ 18.000/ }).click();
+  const downloaded = page.waitForResponse(/\/storage\/v1\/object\//);
+  await page.getByRole("button", { name: "Abrir comprobante" }).click();
+  expect((await downloaded).headers()["content-type"]).toBe("image/png");
 });
