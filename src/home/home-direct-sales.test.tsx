@@ -29,3 +29,11 @@ test("lista los tickets del turno con su medio y el total", () => {
   fireEvent.click(screen.getByRole("button", { name: "Ver los 4" }));
   expect(within(section).getAllByRole("listitem")).toHaveLength(4);
 });
+
+test("sin tickets, explica qué queda en la lista y no muestra un total en cero", () => {
+  render(<HomeDirectSales tickets={[]} business={business} />);
+  const section = screen.getByRole("region", { name: "Ventas directas" });
+
+  expect(within(section).getByText("Sin ventas directas en este turno")).toBeVisible();
+  expect(section).not.toHaveTextContent("0 tickets");
+});

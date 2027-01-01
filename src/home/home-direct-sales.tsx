@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatMinorUnits } from "@/business/money";
-import { Section } from "@/business/page";
+import { Empty, Section } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { methodLabel } from "@/sales/payment-methods";
 import type { HomeBusiness } from "./home-view";
@@ -36,8 +36,17 @@ export function HomeDirectSales({
     <Section
       id="home-direct-sales"
       title="Ventas directas"
-      count={`${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"} · ${money(total)}`}
+      count={
+        tickets.length
+          ? `${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"} · ${money(total)}`
+          : undefined
+      }
     >
+      {!tickets.length && (
+        <Empty title="Sin ventas directas en este turno">
+          Lo que cobres con «Venta directa», sin abrir una cuenta, queda en esta lista.
+        </Empty>
+      )}
       <ul>
         {(all ? tickets : tickets.slice(0, SHOWN)).map((ticket) => (
           <li

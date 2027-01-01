@@ -152,6 +152,11 @@ export function BusinessSetup() {
     setLoads((count) => count + 1);
   }, []);
 
+  // The browser looks for the section of a link before the business has loaded, and finds nothing.
+  useEffect(() => {
+    if (loads === 1) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
+  }, [loads]);
+
   async function reload() {
     if (client && userId) show(await loadBusiness(client, userId));
   }

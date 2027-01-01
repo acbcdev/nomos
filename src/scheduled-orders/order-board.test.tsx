@@ -261,3 +261,13 @@ test("si el negocio rechaza la entrega, el encargo sigue pendiente y se ve por q
   fireEvent.click(within(rejected).getByRole("button", { name: "Descartar" }));
   expect(onDiscard).toHaveBeenCalledWith("x-1");
 });
+
+test("el enlace de Inicio abre el formulario y cancelar vuelve a la lista", () => {
+  window.history.replaceState(null, "", "/encargos#nuevo");
+  renderBoard();
+
+  expect(screen.getByLabelText("Nuevo encargo")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Cancelar|Volver/ }));
+  expect(screen.getByRole("button", { name: "Nuevo encargo" })).toBeVisible();
+  expect(window.location.hash).toBe("");
+});

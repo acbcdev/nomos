@@ -2,6 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { HomeUpcomingOrders } from "./home-upcoming-orders";
 
+const business = {
+  id: "biz-1",
+  name: "Café",
+  currency: "COP",
+  locale: "es-CO",
+  time_zone: "America/Bogota",
+  enabled_modules: ["pedidos", "encargos"],
+};
 const order = (number: number, due_date: string) => ({
   id: `o-${number}`,
   number,
@@ -21,14 +29,7 @@ const order = (number: number, due_date: string) => ({
 test("muestra las tres próximas entregas y cuántas faltan en total", () => {
   render(
     <HomeUpcomingOrders
-      business={{
-        id: "biz-1",
-        name: "Café",
-        currency: "COP",
-        locale: "es-CO",
-        time_zone: "America/Bogota",
-        enabled_modules: ["pedidos", "encargos"],
-      }}
+      business={business}
       orders={[1, 2, 3, 4].map((number) => order(number, "2026-12-11"))}
       now={new Date("2026-12-10T16:00:00Z")}
     />,
@@ -37,4 +38,14 @@ test("muestra las tres próximas entregas y cuántas faltan en total", () => {
   expect(screen.getByText("4")).toBeVisible();
   expect(screen.getByText("Cliente 1 · E-001 · mañana")).toBeVisible();
   expect(screen.queryByText(/Cliente 4/)).not.toBeInTheDocument();
+});
+
+test("sin encargos, lleva directo a anotar el primero", () => {
+  render(<HomeUpcomingOrders business={business} orders={[]} now={new Date()} />);
+
+  expect(screen.getByText("No hay encargos por entregar")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Anotar un encargo" })).toHaveAttribute(
+    "href",
+    "/encargos#nuevo",
+  );
 });

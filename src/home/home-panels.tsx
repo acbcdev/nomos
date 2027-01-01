@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { formatMinorUnits } from "@/business/money";
-import { Section, State } from "@/business/page";
+import { Empty, Section, State } from "@/business/page";
+import { TableKindGlyph } from "@/business/table-kind-glyph";
 import { TableFloor, TableTile } from "@/business/table-tile";
 import { CashMovementsList, CashOverview } from "@/sales/cash-breakdown";
 import { HomeCashActions } from "./home-cash-actions";
@@ -69,7 +70,7 @@ export function MesasPlan({
       id="home-tables"
       title="Mesas"
       count={tables.length ? `${occupied} de ${tables.length} ocupadas` : undefined}
-      action={<HomeLink href={href}>Ir a Mesas</HomeLink>}
+      action={tables.length ? <HomeLink href={href}>Ir a Mesas</HomeLink> : undefined}
     >
       {tables.length ? (
         <TableFloor label="Mesas del salón">
@@ -96,7 +97,22 @@ export function MesasPlan({
           })}
         </TableFloor>
       ) : (
-        <p className={muted}>Aún no hay mesas.</p>
+        <Empty
+          title="Arma tu salón"
+          art={(["redonda", "cuadrada", "rectangular", "sofa"] as const).map((kind) => (
+            <TableKindGlyph key={kind} kind={kind} />
+          ))}
+          action={
+            // Configuración shows its tables only to a business that also sells.
+            business.enabled_modules.includes("pedidos") && (
+              <HomeLink primary href="/configuracion#business-tables">
+                Crear mesas
+              </HomeLink>
+            )
+          }
+        >
+          Verás de un vistazo qué mesas están libres, cuáles en servicio y cuánto lleva cada cuenta.
+        </Empty>
       )}
     </Section>
   );
@@ -305,6 +321,26 @@ export function TurnoPanel({
 
 // ── Gestión: one sentence per module; detail lives in the module ──
 
+/** What a module without anything recorded is for, and where its first step is. */
+const firstSteps = {
+  inventario: {
+    text: "Controla lo que compras y entérate de qué falta reponer.",
+    label: "Añadir artículo",
+    href: "/inventario#administracion",
+  },
+  gastos: {
+    text: "Anota lo que pagas, con la foto de su comprobante.",
+    label: "Registrar gasto",
+    href: "/gastos",
+  },
+  notas: {
+    text: "Guarda recetas y apuntes para todo el equipo.",
+    label: "Escribir apunte",
+    href: "/notas",
+  },
+} as const;
+
+/** One sentence per module, empty while it has nothing recorded. */
 function sentences(data: HomeView, business: HomeBusiness) {
   const quantity = new Intl.NumberFormat(business.locale, { maximumFractionDigits: 6 });
   const stock = data.stock ?? [];
@@ -318,7 +354,7 @@ function sentences(data: HomeView, business: HomeBusiness) {
     ({ recordedAt }) => recordedAt && day.format(new Date(recordedAt)) === todayKey,
   );
   const last = expenses[0];
-  let gastos = "Aún no hay gastos.";
+  let gastos = "";
   if (today.length) {
     const sum = today.reduce((total, { amount }) => total + amount, 0);
     const noReceipt = today.filter(({ receipt }) => !receipt).length;
@@ -344,13 +380,13 @@ function sentences(data: HomeView, business: HomeBusiness) {
                 `${item.name} ${quantity.format(item.quantity)} ${item.unit === "unit" ? "u" : item.unit}`,
             )
             .join(" · ")
-        : "Aún no hay artículos activos.",
+        : "",
     gastos,
     notas: data.note
       ? `Último apunte: ${data.note.name}`
       : data.recipe
         ? `Receta: ${data.recipe.name} · v${data.recipe.version}`
-        : "Aún no hay apuntes ni recetas.",
+        : "",
   };
 }
 
@@ -368,12 +404,17 @@ export function GestionPanel({ data, business }: { data: HomeView; business: Hom
         {rows.map(({ key, href }) => (
           <li key={key}>
             <a
-              href={href}
+              href={text[key] ? href : firstSteps[key].href}
               className="group -mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 gap-y-0.5 rounded-lg px-3 py-3.5 transition-colors hover:bg-muted min-[600px]:grid-cols-[7.5rem_minmax(0,1fr)_auto]"
             >
               <b className="font-semibold">{titles[key]}</b>
               <span className="col-start-1 font-serif text-[1.0625rem] text-muted-foreground min-[600px]:col-start-auto">
-                {text[key]}
+                {text[key] || firstSteps[key].text}
+                {!text[key] && (
+                  <span className="mt-1 block font-sans text-[0.8125rem] font-semibold text-foreground underline decoration-border underline-offset-[3px] group-hover:decoration-foreground">
+                    {firstSteps[key].label}
+                  </span>
+                )}
               </span>
               <span
                 className="col-start-2 row-start-1 text-faint transition-transform group-hover:translate-x-0.5 min-[600px]:col-start-auto min-[600px]:row-start-auto"

@@ -29,7 +29,8 @@ export function InventoryBoard({
   onDiscard: (id: string) => void;
 }) {
   const { business, items, canAdjust } = view;
-  const [managing, setManaging] = useState(false);
+  // Inicio links straight to where the first item is added.
+  const [managing, setManaging] = useState(() => window.location.hash === "#administracion");
   const [dialog, setDialog] = useState<{ kind: "entry" | "adjust"; itemId?: string } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [working, setWorking] = useState(false);

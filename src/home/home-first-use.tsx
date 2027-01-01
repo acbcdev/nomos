@@ -11,11 +11,9 @@ import type { ActionResult } from "@/sync/keep";
 import type { HomeActions } from "./home-actions";
 import { HomeDirectSale } from "./home-direct-sale";
 import { muted } from "./home-panels";
-import type { HomeBusiness, HomeProduct } from "./home-view";
+import { noTablesKey, type HomeBusiness, type HomeProduct } from "./home-view";
 
 type Step = "productos" | "caja" | "mesas";
-
-const noTablesKey = (businessId: string) => `nomos-no-tables:${businessId}`;
 
 /** Inicio of a business that has not charged anything yet: what is missing and where to fill it in. */
 export function HomeFirstUse({
