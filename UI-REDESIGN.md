@@ -185,7 +185,7 @@ Cambios de dominio que exige «varias cajas»:
 
 ### Decisiones del prototipo de Primer uso (2026-12-31)
 
-Aprobado. Referencia viva: `prototypes/primer-uso/` (variante **Lista**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. No está en producción. Rondas descartadas, solo como referencia de código (no se ejecutan): `ronda-1/` (Guía, Lista sin importación y Vendiendo; la Lista fue la base) y `ronda-2/` (Al lado, Chat y En su sitio; de Al lado quedó la revisión).
+Aprobado. Referencia viva: `prototypes/primer-uso/` (variante **Lista**), sobre el marco de `prototypes/marco/` y el Shell de `prototypes/inicio/`. **En producción sin importación** (`home-first-use.tsx`). Rondas descartadas, solo como referencia de código (no se ejecutan): `ronda-1/` (Guía, Lista sin importación y Vendiendo; la Lista fue la base) y `ronda-2/` (Al lado, Chat y En su sitio; de Al lado quedó la revisión).
 
 - **Es Inicio, sin pantalla aparte:** un negocio recién creado ve «Salón» con la sección «Para empezar»: filas **Lo que vendes**, **Caja** y **Mesas** (opcional), con estado de punto + texto. La frase bajo el título dice qué falta. «+ Venta directa» se activa con al menos un producto y la caja abierta. Los módulos apagados no aparecen en el menú.
 - **Una sola tarjeta a la derecha:** en la misma columna de una cuenta abierta se importa, se revisa el original, se abre la caja y aparece el ticket.

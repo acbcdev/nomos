@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import {
   currencyScale,
@@ -7,11 +7,19 @@ import {
   parseMinorUnits,
 } from "@/business/money";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
 import type { CashActionResult } from "./home-cash-actions";
 import type { HomeBusiness, HomeProduct } from "./read-home";
 
 const ZERO = 0n;
+type Line = { product: HomeProduct; quantity: number | null; lineTotal: bigint };
+
+/** Quantity products send `quantity`; amount products send `amountMinor`. */
+export type DirectSaleCollect = (input: {
+  items: { productId: string; quantity?: number; amountMinor?: string }[];
+  receivedMinor: string;
+}) => Promise<CashActionResult>;
 
 export function HomeDirectSale({
   business,
@@ -24,12 +32,12 @@ export function HomeDirectSale({
   products: HomeProduct[];
   online: boolean;
   onClose: () => void;
-  onCollect: (input: {
-    items: { productId: string; quantity: number }[];
-    receivedMinor: string;
-  }) => Promise<CashActionResult>;
+  onCollect: DirectSaleCollect;
 }) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [amounts, setAmounts] = useState<Record<string, bigint>>({});
+  const [asking, setAsking] = useState<string | null>(null);
+  const [amountText, setAmountText] = useState("");
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
@@ -41,10 +49,14 @@ export function HomeDirectSale({
   const available = products.filter(
     (product) =>
       product.active &&
-      product.sale_mode === "quantity" &&
-      BigInt(product.price_minor_units) > ZERO,
+      (product.sale_mode === "amount" || BigInt(product.price_minor_units) > ZERO),
   );
-  const lines = available.flatMap((product) => {
+  const askingProduct = available.find(({ id }) => id === asking);
+  const lines = available.flatMap<Line>((product) => {
+    if (product.sale_mode === "amount") {
+      const amount = amounts[product.id];
+      return amount ? [{ product, quantity: null, lineTotal: amount }] : [];
+    }
     const quantity = quantities[product.id] ?? 0;
     if (quantity <= 0) return [];
     const lineTotal = BigInt(product.price_minor_units) * BigInt(quantity);
@@ -66,6 +78,20 @@ export function HomeDirectSale({
     });
   }
 
+  function addAmount(event: FormEvent) {
+    event.preventDefault();
+    const amount = parseMinorUnits(amountText, scale, separator);
+    if (!asking || amount === null || amount <= ZERO) {
+      setError("Escribe un importe válido.");
+      return;
+    }
+    setAmounts((current) => ({ ...current, [asking]: amount }));
+    setAsking(null);
+    setAmountText("");
+    setError("");
+    setStatus("");
+  }
+
   async function confirmCollect(rawValue: string) {
     const received = parseMinorUnits(rawValue, scale, separator);
     if (received === null || received < total) {
@@ -76,13 +102,18 @@ export function HomeDirectSale({
     setError("");
     setStatus("");
     const result = await onCollect({
-      items: lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+      items: lines.map((line) =>
+        line.quantity === null
+          ? { productId: line.product.id, amountMinor: line.lineTotal.toString() }
+          : { productId: line.product.id, quantity: line.quantity },
+      ),
       receivedMinor: received.toString(),
     });
     setWorking(false);
     setKeypadOpen(false);
     if (result.ok) {
       setQuantities({});
+      setAmounts({});
       setStatus(result.message);
     } else {
       setError(result.message);
@@ -125,20 +156,42 @@ export function HomeDirectSale({
               key={product.id}
               type="button"
               disabled={!online || working}
-              onClick={() => bump(product.id, 1)}
+              onClick={() =>
+                product.sale_mode === "amount" ? setAsking(product.id) : bump(product.id, 1)
+              }
               className="flex min-h-10 items-baseline gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-left text-[0.8125rem] transition-colors hover:bg-muted disabled:opacity-50"
             >
               <span className="font-medium">{product.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatMinorUnits(BigInt(product.price_minor_units), currency, business.locale)}
+                {product.sale_mode === "amount"
+                  ? "Por importe"
+                  : formatMinorUnits(BigInt(product.price_minor_units), currency, business.locale)}
               </span>
             </button>
           ))}
         </div>
       ) : (
         <p className="text-[0.8125rem] text-muted-foreground">
-          No hay productos activos por cantidad en el catálogo.
+          No hay productos activos en el catálogo.
         </p>
+      )}
+
+      {askingProduct && (
+        <form onSubmit={addAmount} noValidate className="flex items-end gap-2">
+          <label className="grid flex-1 gap-1 text-[0.8125rem]">
+            Importe de {askingProduct.name}
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus
+              value={amountText}
+              onChange={(event) => setAmountText(event.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="outline">
+            Agregar
+          </Button>
+        </form>
       )}
 
       {lines.length > 0 && (
@@ -149,25 +202,39 @@ export function HomeDirectSale({
               className="flex items-center justify-between gap-2 border-t border-border py-2"
             >
               <span className="min-w-0 flex-1 wrap-anywhere">
-                {quantity} × {product.name}
+                {quantity === null ? product.name : `${quantity} × ${product.name}`}
               </span>
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label={`Quitar uno de ${product.name}`}
-                  onClick={() => bump(product.id, -1)}
-                  className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
-                >
-                  <Minus size={13} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Agregar uno de ${product.name}`}
-                  onClick={() => bump(product.id, 1)}
-                  className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
-                >
-                  <Plus size={13} aria-hidden="true" />
-                </button>
+                {quantity === null && (
+                  <button
+                    type="button"
+                    aria-label={`Quitar ${product.name}`}
+                    onClick={() => setAmounts(({ [product.id]: _, ...rest }) => rest)}
+                    className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                )}
+                {quantity !== null && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label={`Quitar uno de ${product.name}`}
+                      onClick={() => bump(product.id, -1)}
+                      className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
+                    >
+                      <Minus size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Agregar uno de ${product.name}`}
+                      onClick={() => bump(product.id, 1)}
+                      className="inline-flex size-7 items-center justify-center rounded border border-border hover:bg-muted"
+                    >
+                      <Plus size={13} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
               </div>
               <span className="font-semibold whitespace-nowrap tabular-nums">
                 {formatMinorUnits(lineTotal, currency, business.locale)}

@@ -12,6 +12,7 @@ vi.mock("./home/read-home", async (load) => ({
 
 const empty: HomeData = {
   business: null,
+  firstUse: null,
   permissions: null,
   links: [],
   hasSession: false,

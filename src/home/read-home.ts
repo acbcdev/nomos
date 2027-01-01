@@ -21,6 +21,7 @@ import {
   resolveHomeReviewCase,
   type HomeReviewCase,
 } from "./home-review-cases";
+import type { DirectSaleCollect } from "./home-direct-sale";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 type Client = SupabaseClient<Database>;
@@ -135,6 +136,13 @@ export async function readHome(deviceId: string, online: boolean, client = backe
   const reviewAllowed = sales && Boolean(permissions?.["operations.review"]);
   const cashReviewOnly = sales && !reviewAllowed && Boolean(permissions?.["cash.open"]);
   const notesAllowed = has("notas");
+  // Someone who can set the business up sees «Para empezar» until the first charge.
+  const canStart = Boolean(
+    connected && has("pedidos") && permissions?.["catalog.manage"] && permissions?.["cash.open"],
+  );
+  const paid =
+    connected && canStart ? await rows(connected.rpc("list_business_paid_accounts", args)) : null;
+  const firstUse = paid?.length === 0;
   const [
     cash,
     accounts,
@@ -150,7 +158,9 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     pending,
     products,
   ] = await Promise.all([
-    connected && sales ? rows(connected.rpc("get_open_business_cash", args)) : undefined,
+    connected && (sales || firstUse)
+      ? rows(connected.rpc("get_open_business_cash", args))
+      : undefined,
     connected && accountsAllowed
       ? rows(connected.rpc("list_business_accounts", args).eq("status", "open"))
       : undefined,
@@ -215,7 +225,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
           stockAllowed ? inventoryStorage.pending(args.p_business_id).catch(() => null) : undefined,
         ])
       : undefined,
-    connected && accountsAllowed
+    connected && (accountsAllowed || firstUse)
       ? rows(
           connected
             .from("business_products")
@@ -269,6 +279,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
     }));
   return {
     business,
+    firstUse: firstUse && connected ? { client: connected, actorId: actor?.id ?? null } : null,
     permissions,
     links,
     hasSession,
@@ -399,13 +410,7 @@ export async function readHome(deviceId: string, online: boolean, client = backe
         : null,
     collectDirectSale:
       connected && business && actor && cash?.[0]
-        ? async ({
-            items,
-            receivedMinor,
-          }: {
-            items: { productId: string; quantity: number }[];
-            receivedMinor: string;
-          }) => {
+        ? async ({ items, receivedMinor }: Parameters<DirectSaleCollect>[0]) => {
             const { data: opened, error: openError } = await connected.rpc(
               "create_business_account",
               {
@@ -431,8 +436,8 @@ export async function readHome(deviceId: string, online: boolean, client = backe
                 p_actor_id: actor.id,
                 p_account_id: opened.id,
                 p_product_id: item.productId,
-                p_quantity: item.quantity,
-                p_amount: null,
+                p_quantity: item.quantity ?? null,
+                p_amount: item.amountMinor ?? null,
                 p_delivered: false,
               });
               if (itemError) {

@@ -12,6 +12,7 @@ import {
 } from "./read-home";
 import { GestionPanel, HomeLink, link, MesasPlan, muted, TurnoPanel } from "./home-panels";
 import { HomeDirectSale } from "./home-direct-sale";
+import { HomeFirstUse } from "./home-first-use";
 import { ReviewHoldBanner, ReviewSheet } from "./home-reviews";
 import { reviewKindLabel, type HomeReviewCase } from "./home-review-cases";
 import { useOnline } from "@/lib/use-online";
@@ -470,15 +471,32 @@ function Workspace({
 
 function HomeContent({
   data,
+  deviceId,
   online,
   onRetry,
 }: {
   data: HomeData;
+  deviceId: string;
   online: boolean;
   onRetry: () => void;
 }) {
   const business = data.business;
   if (!business) return <MissingBusiness data={data} online={online} onRetry={onRetry} />;
+  if (data.firstUse)
+    return (
+      <HomeFirstUse
+        client={data.firstUse.client}
+        business={business}
+        products={data.products}
+        cashOpen={data.cashStatus === "open"}
+        tableCount={data.tables?.length ?? null}
+        actorId={data.firstUse.actorId}
+        deviceId={deviceId}
+        online={online}
+        onRefresh={onRetry}
+        onCollect={data.collectDirectSale ?? undefined}
+      />
+    );
   return <Workspace data={data} business={business} online={online} onRetry={onRetry} />;
 }
 
@@ -505,7 +523,8 @@ export function Home() {
   }, [deviceId, online, request]);
   const retry = () => setRevision((count) => count + 1);
   const data = result?.data;
-  const ready = result?.request === request;
+  // A refresh keeps the current screen, so what is half written on it is not lost.
+  const ready = result !== undefined;
   const business = data?.business ?? null;
   const date = new Intl.DateTimeFormat(business?.locale ?? "es-CO", {
     dateStyle: "full",
@@ -534,7 +553,7 @@ export function Home() {
           eyebrow={<span className="inline-block first-letter:uppercase">{date}</span>}
           title="Inicio"
         >
-          {ready && data && summary && data.business && (
+          {ready && data && summary && data.business && !data.firstUse && (
             <TurnoLede data={data} business={data.business} />
           )}
         </PageHead>
@@ -543,7 +562,7 @@ export function Home() {
             Cargando tu espacio de trabajo…
           </p>
         ) : data ? (
-          <HomeContent data={data} online={online} onRetry={retry} />
+          <HomeContent data={data} deviceId={deviceId} online={online} onRetry={retry} />
         ) : (
           <AccessPanel title="No pudimos cargar el inicio">
             <Retry onRetry={retry} />
