@@ -8,7 +8,7 @@ import { addDays, money, weekday, type OrderBusiness } from "./order-model";
 import { OrderProducts } from "./order-products";
 import { muted } from "./order-styles";
 import { QuantityStepper } from "./quantity-stepper";
-import { useOrderDraft, type OrderDraft } from "./use-order-draft";
+import { useOrderDraft, type OrderDraft, type OrderMethod } from "./use-order-draft";
 
 /** Two columns: the catalog to pick from, and the order being written. */
 export function OrderBuilder({
@@ -19,7 +19,6 @@ export function OrderBuilder({
   time,
   canTakeAdvance,
   methods,
-  cashOpen,
   blocked,
   onSave,
   onCancel,
@@ -33,12 +32,11 @@ export function OrderBuilder({
   canTakeAdvance: boolean;
   /** Methods besides cash the business accepts. */
   methods: OtherMethod[];
-  cashOpen: boolean;
   blocked: boolean;
   onSave: (draft: OrderDraft) => void;
   onCancel: () => void;
 }) {
-  const form = useOrderDraft({ business, products, today, time, methods, cashOpen, onSave });
+  const form = useOrderDraft({ business, products, today, time, methods, onSave });
   const {
     lines,
     total,
@@ -183,8 +181,11 @@ export function OrderBuilder({
         {methods.length > 0 && (
           <label className="grid gap-1 text-[0.8125rem] font-semibold">
             Medio del anticipo
-            <select value={method} onChange={(event) => setMethod(event.target.value)}>
-              {cashOpen && <option value="efectivo">Efectivo</option>}
+            <select
+              value={method}
+              onChange={(event) => setMethod(event.target.value as OrderMethod)}
+            >
+              <option value="efectivo">Efectivo</option>
               {methods.map((id) => (
                 <option key={id} value={id}>
                   {methodLabel(id)}
@@ -195,7 +196,7 @@ export function OrderBuilder({
         )}
         <p className={muted}>
           {!canTakeAdvance
-            ? "Para recibir un anticipo, la caja debe estar abierta y necesitas cobrar en efectivo."
+            ? "Para recibir un anticipo, la caja debe estar abierta y necesitas el permiso «Cobrar»."
             : total
               ? `Saldo al entregar: ${money(total - (advanceMinor ?? 0n), business)}.`
               : "Agrega productos para calcular el saldo."}

@@ -13,11 +13,13 @@ import { code, money, owed, type OrderBusiness, type ScheduledOrder } from "./or
 export function OrderReceipt({
   order,
   method,
+  receivedMinor,
   business,
   onClose,
 }: {
   order: ScheduledOrder;
   method: string;
+  receivedMinor: bigint;
   business: OrderBusiness;
   onClose: () => void;
 }) {
@@ -48,6 +50,7 @@ export function OrderReceipt({
           <p className="font-semibold">
             Saldo cobrado {money(owed(order), business)} · {methodLabel(method)}
           </p>
+          {receivedMinor > owed(order) && amount("Cambio", receivedMinor - owed(order))}
         </div>
         <Button type="button" onClick={onClose}>
           Listo

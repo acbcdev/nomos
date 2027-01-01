@@ -2,7 +2,7 @@ import { useState } from "react";
 import { State } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { reviewKindLabel, type HomeReviewCase } from "./home-review-cases";
-import type { ActionResult } from "./home-actions";
+import type { ActionResult } from "@/sync/keep";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
