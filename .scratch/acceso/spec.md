@@ -132,14 +132,15 @@ Verificado leyendo el código el 2026-12-21:
 
 ## Estado de la implementación
 
-Hecho: invitaciones, nombre en Equipo, `/entrar`, código, PIN con límite de cinco intentos, registro del dispositivo y una sesión por persona.
+Hecho: invitaciones, nombre en Equipo, `/entrar`, código, PIN con límite de cinco intentos, registro del dispositivo, una sesión por persona y el ingreso en lugar de cualquier pantalla cuando no hay persona activa.
+
+Cambio del 2027-01-01: el PIN se pide solo en dispositivos compartidos, y sin invitación se pasa directo a crear el negocio. Reemplaza las historias 4 y 9. Quien entró sin PIN en un dispositivo que luego se comparte necesita conexión y un código para volver a entrar ahí.
 
 Pendiente, en este orden:
 
 1. Configurar el SMTP propio, las plantillas con `{{ .Token }}` y la confirmación de correo en Supabase.
 2. Aplicar `20261231000300_access.sql` y probar con correos reales, incluida la anulación de la contraseña anterior (modifica `auth.users` y `auth.sessions`; no se ha ejecutado).
-3. Redirigir a `/entrar` cuando no haya persona activa.
-4. Retirar contraseña, «Añadir al equipo» y «Preparar turno».
+3. Retirar contraseña, «Añadir al equipo» y «Preparar turno».
 
 Riesgo abierto: un dispositivo perdido no se vuelve a registrar con el mismo identificador, pero las sesiones guardadas en él siguen sirviendo para las funciones que no comprueban el dispositivo.
 

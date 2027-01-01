@@ -8,9 +8,9 @@ test("inicia Nomos en español desde su entrada pública", async ({ page }, test
 
   await expect(page).toHaveTitle("Nomos");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await expect(page.getByRole("heading", { level: 1, name: "Inicio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Entra a tu negocio" })).toBeVisible();
   await expect(page.getByRole("main")).toBeVisible();
   expect(errors).toEqual([]);
 
-  await page.screenshot({ path: testInfo.outputPath("inicio.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("entrada.png"), fullPage: true });
 });

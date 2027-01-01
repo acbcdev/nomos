@@ -48,14 +48,14 @@ export function ModuleAccessNotice({
   switch (cause.kind) {
     case "no-session":
       title = "Inicia sesión para continuar";
-      message = cause.detail ?? "Inicia sesión en Configuración para consultar este módulo.";
-      primary = { href: "/configuracion", label: "Ir a Configuración" };
+      message = cause.detail ?? "Entra con tu correo para consultar este módulo.";
+      primary = { href: "/entrar", label: "Entrar" };
       showHome = false;
       break;
     case "no-business":
       title = "No hay un negocio disponible";
-      message = "Revisa tu acceso o crea un negocio en Configuración.";
-      primary = { href: "/configuracion", label: "Ir a Configuración" };
+      message = "Revisa tu acceso o crea un negocio.";
+      primary = { href: "/entrar", label: "Entrar" };
       showHome = false;
       break;
     case "module-disabled":
