@@ -1458,7 +1458,23 @@ export type Database = {
       };
       list_business_members: {
         Args: { p_business_id: string };
-        Returns: { email: string; permissions: Json; user_id: string }[];
+        Returns: { email: string; name: string | null; permissions: Json; user_id: string }[];
+      };
+      create_business_invitation: {
+        Args: { p_business_id: string; p_name: string; p_email: string; p_permissions: Json };
+        Returns: undefined;
+      };
+      list_business_invitations: {
+        Args: { p_business_id: string };
+        Returns: { id: string; name: string; email: string }[];
+      };
+      cancel_business_invitation: {
+        Args: { p_business_id: string; p_invitation_id: string };
+        Returns: undefined;
+      };
+      enter_business: {
+        Args: { p_device_id: string; p_device_name: string; p_name?: string };
+        Returns: Json;
       };
       set_business_member_permissions: {
         Args: { p_business_id: string; p_permissions: Json; p_user_id: string };

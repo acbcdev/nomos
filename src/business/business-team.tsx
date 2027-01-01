@@ -15,6 +15,7 @@ import {
   type Member,
   type Permission,
 } from "./business-types";
+import { TeamInvitations } from "./team-invitations";
 
 const permissionLabel = Object.fromEntries(permissions) as Record<Permission, string>;
 
@@ -126,7 +127,7 @@ function MemberCard({
   const managerCount = members.filter((m) => m.permissions["team.manage"]).length;
   const lastManager = Boolean(member.permissions["team.manage"]) && managerCount === 1;
   const activeCount = permissions.filter(([id]) => Boolean(member.permissions[id])).length;
-  const label = member.email || "Invitado";
+  const label = member.name || member.email || "Invitado";
 
   return (
     <article className="rounded-xl border border-border bg-background/40 p-4 sm:p-5">
@@ -143,6 +144,9 @@ function MemberCard({
               <strong className="text-[0.9375rem] font-semibold wrap-anywhere">{label}</strong>
               {member.user_id === userId && <Badge variant="outline">Tú</Badge>}
             </div>
+            {member.name && (
+              <p className="text-[0.75rem] wrap-anywhere text-muted-foreground">{member.email}</p>
+            )}
             <p className="text-[0.8125rem] text-muted-foreground">
               {activeCount === 0
                 ? "Sin permisos asignados"
@@ -287,6 +291,12 @@ export function BusinessTeam({
         </div>
         <Badge variant="outline">Sin permisos por defecto</Badge>
       </CardHeader>
+      <TeamInvitations
+        client={client}
+        businessId={business.id}
+        presets={permissionPresets}
+        feedback={feedback}
+      />
       <p>
         La persona debe tener una cuenta. Añadirla al negocio no habilita acciones; puedes aplicar
         una plantilla o elegir permisos uno a uno.

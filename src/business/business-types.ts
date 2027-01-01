@@ -47,6 +47,7 @@ export type Business = {
   takeout_service_tracking: boolean;
 };
 export type Member = {
+  name?: string | null;
   user_id: string;
   email: string | null;
   permissions: Partial<Record<Permission, boolean>>;

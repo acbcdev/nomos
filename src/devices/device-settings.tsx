@@ -11,6 +11,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   getLocalActiveUser,
+  localDeviceId,
   localPinExists,
   readLocalAuthorizations,
   saveLocalAuthorization,
@@ -47,15 +48,6 @@ type DeviceRow = {
   acknowledged_at: string | null;
 };
 
-function deviceId() {
-  const storageKey = "nomos-sync-device-id";
-  let id = localStorage.getItem(storageKey);
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(storageKey, id);
-  }
-  return id;
-}
 function localDateInput(hoursFromNow: number) {
   const date = new Date(Date.now() + hoursFromNow * 60 * 60 * 1000);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -556,7 +548,7 @@ export function DeviceSettings({ client, business, userId, permissions, onDevice
   const [notice, setNotice] = useState("");
   const isOnline = useOnline();
   const [now, setNow] = useState(0);
-  const [device] = useState(deviceId);
+  const [device] = useState(localDeviceId);
   const localAuthorization = useMemo(
     () => findLocal(cached, device, businessId),
     [businessId, cached, device],

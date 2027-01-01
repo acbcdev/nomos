@@ -1,6 +1,6 @@
 # Spec: Llevar a la interfaz lo que solo está prototipado
 
-**Status:** in-progress
+**Status:** done (migraciones sin aplicar)
 
 Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no esté en la interfaz, con Tailwind y `src/components/ui`.
 
@@ -14,7 +14,7 @@ Decisiones del usuario (2026-12-31): implementar todo lo prototipado que no est�
 - [x] 2. Encargos (`prototypes/encargos/`, UI-REDESIGN «Decisiones del prototipo de Encargos»).
 - [x] 3. Medios de pago: Nequi, Bre-B, Tarjeta (`prototypes/inicio/Cobro.tsx`).
 - [x] 4. Configuración › Mesas: plano de casillas (`prototypes/equipo/`, variante Barra).
-- [ ] 5. Acceso e invitaciones (`prototypes/acceso/`, `.scratch/acceso/spec.md` con sus recomendaciones).
+- [x] 5. Acceso e invitaciones (`prototypes/acceso/`, `.scratch/acceso/spec.md` con sus recomendaciones).
 
 ## Supuestos
 

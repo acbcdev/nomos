@@ -1,0 +1,13 @@
+import { createBackendClient } from "@/backend/client";
+import { useOnline } from "@/lib/use-online";
+import { Access } from "./access";
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+const client = url && key ? createBackendClient(url, key) : null;
+
+export function AccessPage() {
+  const online = useOnline();
+  if (!client) return <p className="p-6">Falta la configuración de conexión.</p>;
+  return <Access client={client} online={online} onEntered={() => window.location.assign("/")} />;
+}

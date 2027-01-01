@@ -8,7 +8,12 @@ export type LocalDeviceAuthorization = {
   expiresAt: number;
   configurationRevision?: number;
   status?: "authorized" | "revoked" | "lost";
-  authorizedUsers: { id: string; email: string; permissions: Record<string, boolean> }[];
+  authorizedUsers: {
+    id: string;
+    email: string;
+    name?: string;
+    permissions: Record<string, boolean>;
+  }[];
   snapshot: Record<string, unknown>;
 };
 type StoredPin = { userId: string; salt: string; digest: string };
@@ -35,6 +40,16 @@ async function digestPin(pin: string, salt: Uint8Array) {
     256,
   );
   return toHex(new Uint8Array(digest));
+}
+
+export function localDeviceId() {
+  const storageKey = "nomos-sync-device-id";
+  let id = localStorage.getItem(storageKey);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(storageKey, id);
+  }
+  return id;
 }
 
 export async function saveLocalAuthorization(authorization: LocalDeviceAuthorization) {

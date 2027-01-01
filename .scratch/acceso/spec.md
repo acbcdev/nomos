@@ -1,6 +1,6 @@
 # Spec: Entrar con correo, código y PIN
 
-**Status:** draft (faltan las decisiones de «Por decidir»)
+**Status:** in-progress (etapas 2 y 3 implementadas con las recomendaciones de «Por decidir»; faltan las etapas 1 y 4)
 
 Diseño aprobado: `prototypes/acceso/` (Directo) y la invitación de `prototypes/equipo/`. Reglas de producto: `UI-REDESIGN.md` §8.
 
@@ -129,6 +129,19 @@ Verificado leyendo el código el 2026-12-21:
 - **Más dispositivos registrados, más bloqueos:** los cambios sensibles de configuración se detienen si hay dispositivos sin sincronizar (`assert_business_devices_synced`). Con registro automático pasará más. Hay que medirlo en la etapa 3.
 - **Sesiones guardadas:** un dispositivo compartido guardará la sesión de varias personas. Declararlo perdido debe impedir que esas sesiones operen desde ahí.
 - **Correos lentos o en spam:** sin código no hay primer ingreso. El proveedor se prueba con Gmail y Outlook.
+
+## Estado de la implementación
+
+Hecho: invitaciones, nombre en Equipo, `/entrar`, código, PIN con límite de cinco intentos, registro del dispositivo y una sesión por persona.
+
+Pendiente, en este orden:
+
+1. Configurar el SMTP propio, las plantillas con `{{ .Token }}` y la confirmación de correo en Supabase.
+2. Aplicar `20261231000300_access.sql` y probar con correos reales, incluida la anulación de la contraseña anterior (modifica `auth.users` y `auth.sessions`; no se ha ejecutado).
+3. Redirigir a `/entrar` cuando no haya persona activa.
+4. Retirar contraseña, «Añadir al equipo» y «Preparar turno».
+
+Riesgo abierto: un dispositivo perdido no se vuelve a registrar con el mismo identificador, pero las sesiones guardadas en él siguen sirviendo para las funciones que no comprueban el dispositivo.
 
 ## Fuentes
 

@@ -10,6 +10,7 @@ import { Expenses } from "./expenses/expenses";
 import { Inventory } from "./inventory/inventory";
 import { Notes } from "./notes/notes";
 import { ScheduledOrders } from "./scheduled-orders/scheduled-orders";
+import { AccessPage } from "./access/access-page";
 
 const path = window.location.pathname;
 if (path === "/turno") {
@@ -27,6 +28,8 @@ if (path === "/turno") {
         <Inventory />
       ) : path === "/notas" ? (
         <Notes />
+      ) : path === "/entrar" ? (
+        <AccessPage />
       ) : path === "/configuracion" ? (
         <BusinessSetup />
       ) : path === "/viabilidad/local" ? (
