@@ -11,6 +11,7 @@ import {
   PAGE_SIZES,
   RECEIPT_ERROR,
   dayTotalsFor,
+  errorText,
   formatExpenseMoney,
   groupExpensesByDay,
   isValidReceiptFile,
@@ -157,7 +158,15 @@ export function ExpenseForm({
       setPayFromCash(false);
       clearFile();
       if (!online) return "Gasto guardado en este celular. Pendiente de sincronizar.";
-      await syncDraft(draft);
+      try {
+        await syncDraft(draft);
+      } catch (cause) {
+        // The draft is already stored: report why it did not sync without inviting a second entry.
+        throw new Error(
+          `Gasto guardado en este celular, no lo registres de nuevo. Falló la sincronización: ${errorText(cause)}`,
+          { cause },
+        );
+      }
       return payFromCash ? "Gasto registrado y salida de caja guardada." : "Gasto registrado.";
     });
   }
