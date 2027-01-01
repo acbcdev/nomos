@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBackendClient, getSession } from "@/backend/client";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
+import {
+  getLocalActiveUser,
+  readLocalAuthorizations,
+  localDeviceId,
+} from "@/devices/local-authorization";
 import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { attempt } from "@/lib/utils";
 import type {
@@ -22,15 +26,6 @@ function errorText(error: unknown) {
     : error && typeof error === "object" && "message" in error && typeof error.message === "string"
       ? error.message
       : "No se pudo completar la operación.";
-}
-
-function deviceId() {
-  let id = localStorage.getItem("nomos-sync-device-id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("nomos-sync-device-id", id);
-  }
-  return id;
 }
 
 /** What Notas shows for the active business, and the writes it can make. */
@@ -71,7 +66,8 @@ export function useNotes() {
 
     const auth =
       localAuthorizations.find(
-        (item) => item.businessId === membership.data.business_id && item.deviceId === deviceId(),
+        (item) =>
+          item.businessId === membership.data.business_id && item.deviceId === localDeviceId(),
       ) ?? null;
     setAuthorization(auth);
     setActorId(getLocalActiveUser(membership.data.business_id));
