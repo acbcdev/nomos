@@ -1,6 +1,6 @@
 import { formatMinorUnits } from "@/business/money";
 import type { CostInput } from "./recipe-costs";
-import { recipeCost } from "./use-recipe-costs";
+import { recipeCost } from "./recipe-cost";
 import {
   formatNoteDate,
   yieldLabel,

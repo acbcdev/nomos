@@ -76,7 +76,7 @@ export function unitLabel(unit: string) {
 
 export function yieldLabel(recipe: Pick<RecipeRecord, "yield_quantity" | "yield_unit">) {
   return recipe.yield_quantity !== null && recipe.yield_unit
-    ? `Rinde ${recipe.yield_quantity} ${recipe.yield_unit}`
+    ? `Rinde ${recipe.yield_quantity} ${unitLabel(recipe.yield_unit)}`
     : "Rendimiento no indicado";
 }
 

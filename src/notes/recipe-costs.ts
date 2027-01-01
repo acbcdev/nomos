@@ -100,7 +100,9 @@ export function estimateIngredientCosts(
           quantity.denominator * purchasedScaled,
         ),
         reason: null,
-        source: `Última compra · ${purchase.item_name} · ${purchase.created_at.slice(0, 10)}`,
+        source: ["Última compra", purchase.item_name, purchase.created_at.slice(0, 10)]
+          .filter(Boolean)
+          .join(" · "),
       };
     }
     return {

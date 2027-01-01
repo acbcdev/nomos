@@ -1,6 +1,6 @@
 import type { CostInput } from "./recipe-costs";
 import { RecipeCostCell, RecipeCostExtras, RecipeCostFooter } from "./recipe-cost-view";
-import { displayLineCost, recipeCost } from "./use-recipe-costs";
+import { displayLineCost, recipeCost } from "./recipe-cost";
 import {
   unitLabel,
   yieldLabel,
@@ -14,7 +14,6 @@ export function RecipeReadPanel({
   business,
   costInputs,
   canReadCosts,
-  costError,
   manualPrices,
   extras,
   onChangeManual,
@@ -25,7 +24,6 @@ export function RecipeReadPanel({
   business: NotesBusiness;
   costInputs: CostInput[];
   canReadCosts: boolean;
-  costError?: string;
   manualPrices: Record<string, string>;
   extras: RecipeExtra[];
   onChangeManual: (lineKey: string, value: string) => void;
@@ -109,7 +107,6 @@ export function RecipeReadPanel({
             hasYield={recipe.yield_quantity !== null}
             currency={business.currency}
             locale={business.locale}
-            costError={costError}
           />
         </>
       ) : (

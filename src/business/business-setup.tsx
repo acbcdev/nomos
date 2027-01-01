@@ -24,7 +24,7 @@ import type { Permission } from "./permissions";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const client = url && key ? (createBackendClient(url, key) as unknown as ReadClient) : null;
+const client = url && key ? createBackendClient(url, key) : null;
 
 function messageOf(cause: unknown) {
   return cause instanceof Error ? cause.message : "No se pudo completar el cambio.";

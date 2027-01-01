@@ -15,7 +15,7 @@ import { readBusiness, savedBusiness, type BusinessCopy, type ReadClient } from 
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const client = url && key ? (createBackendClient(url, key) as unknown as ReadClient) : null;
+export const client = url && key ? createBackendClient(url, key) : null;
 
 export type Member = { userId: string; businessId: string };
 /** What this device knows: the last copy read and what this member has recorded since. */

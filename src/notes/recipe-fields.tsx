@@ -8,7 +8,6 @@ import type { RecipeForm } from "./use-recipe-form";
 export function RecipeFields({
   form,
   sources,
-  online,
   working,
   onCancel,
   helperText,
@@ -16,7 +15,6 @@ export function RecipeFields({
 }: {
   form: RecipeForm;
   sources: IngredientSource[];
-  online: boolean;
   working: boolean;
   onCancel?: () => void;
   helperText?: string;
@@ -47,28 +45,31 @@ export function RecipeFields({
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field>
-          <FieldLabel htmlFor={`${idPrefix}-recipe-yield`}>
-            Cantidad resultante (opcional)
-          </FieldLabel>
+          <FieldLabel htmlFor={`${idPrefix}-recipe-yield`}>Cuánto rinde (opcional)</FieldLabel>
           <Input
             id={`${idPrefix}-recipe-yield`}
             type="number"
             min="0.000001"
             step="any"
             value={yieldQuantity}
-            onChange={(event) => form.set({ yieldQuantity: event.target.value })}
-            placeholder="Puede completarse después"
+            onChange={(event) =>
+              // In units it can be linked to a product in Inventario.
+              form.set({ yieldQuantity: event.target.value, yieldUnit: yieldUnit || "unit" })
+            }
           />
         </Field>
         {yieldQuantity ? (
           <Field>
-            <FieldLabel htmlFor={`${idPrefix}-recipe-yield-unit`}>Unidad del resultado</FieldLabel>
+            <FieldLabel htmlFor={`${idPrefix}-recipe-yield-unit`}>
+              Unidad (unit = unidades)
+            </FieldLabel>
             <Input
               id={`${idPrefix}-recipe-yield-unit`}
+              list={`${idPrefix}-units-list`}
               value={yieldUnit}
               onChange={(event) => form.set({ yieldUnit: event.target.value })}
               maxLength={20}
-              placeholder="porciones, l, unit…"
+              placeholder="unit, l, porciones…"
               required
             />
           </Field>
@@ -89,9 +90,7 @@ export function RecipeFields({
             >
               {sources.length > 0 && (
                 <Field>
-                  <FieldLabel htmlFor={`${idPrefix}-source-${index}`}>
-                    Ingrediente conocido (selección explícita)
-                  </FieldLabel>
+                  <FieldLabel htmlFor={`${idPrefix}-source-${index}`}>Del inventario</FieldLabel>
                   <select
                     id={`${idPrefix}-source-${index}`}
                     className="h-10 w-full rounded-md border border-input bg-card px-2.5 text-[0.875rem]"
@@ -105,7 +104,7 @@ export function RecipeFields({
                       });
                     }}
                   >
-                    <option value="">Escribir nombre sin vincular</option>
+                    <option value="">No está en Inventario</option>
                     {sources.map((source) => (
                       <option key={source.id} value={source.id}>
                         {source.name}
@@ -114,11 +113,9 @@ export function RecipeFields({
                   </select>
                 </Field>
               )}
-              <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5rem_auto] items-end gap-2">
-                <Field>
-                  <FieldLabel htmlFor={`${idPrefix}-ingredient-${index}`}>
-                    Nombre, sin coincidencias automáticas
-                  </FieldLabel>
+              <div className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_5rem_auto]">
+                <Field className="max-sm:col-span-full">
+                  <FieldLabel htmlFor={`${idPrefix}-ingredient-${index}`}>Ingrediente</FieldLabel>
                   <Input
                     id={`${idPrefix}-ingredient-${index}`}
                     value={line.name}
@@ -181,13 +178,8 @@ export function RecipeFields({
         </button>
       </fieldset>
       {helperText && <p className="text-[0.8125rem] text-muted-foreground">{helperText}</p>}
-      {!online && (
-        <p className="text-[0.8125rem] text-warn">
-          Guardar necesita conexión. Notas no guarda borradores en este celular.
-        </p>
-      )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={working || !online}>
+        <Button type="submit" disabled={working}>
           Guardar receta
         </Button>
         {onCancel && (

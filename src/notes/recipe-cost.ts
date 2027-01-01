@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { createBackendClient, getSession } from "@/backend/client";
 import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
 import type { NotesBusiness, RecipeExtra, RecipeRecord } from "./notes-model";
 import {
@@ -10,38 +8,6 @@ import {
   type CostInput,
   type ExactCost,
 } from "./recipe-costs";
-
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-export function useRecipeCostInputs(businessId: string | undefined, canReadCosts: boolean) {
-  const [inputs, setInputs] = useState<CostInput[]>([]);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!businessId || !canReadCosts || !url || !key) return;
-    let active = true;
-    const client = createBackendClient(url, key);
-    void getSession(client)
-      .then(() => client.rpc("list_business_recipe_cost_inputs", { p_business_id: businessId }))
-      .then((result) => {
-        if (!active) return;
-        if (result.error) setError(result.error.message);
-        else {
-          setError("");
-          setInputs(result.data as CostInput[]);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "No se pudo cargar costos.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [businessId, canReadCosts]);
-
-  return { inputs, costError: error };
-}
 
 export function computeRecipeCost({
   ingredients,
