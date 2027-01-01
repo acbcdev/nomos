@@ -8,7 +8,8 @@ export type OrderItem = {
 };
 export type ScheduledOrder = {
   id: string;
-  number: number;
+  /** The server gives it: null until the order syncs. */
+  number: number | null;
   customer_name: string;
   customer_phone: string;
   /** Calendar date and time in the business time zone. */
@@ -17,15 +18,18 @@ export type ScheduledOrder = {
   note: string;
   items: OrderItem[];
   total_minor_units: string;
+  /** What the customer has paid so far, without what was returned. */
   advance_minor_units: string;
   status: "pending" | "delivered";
+  /** Null while pending, and when this member may not read it. */
   delivered_at: string | null;
-  /** How the balance was charged; null when nothing was left to charge. */
-  balance_method?: string | null;
+  /** Every method it was paid with, oldest first. */
+  methods: string[];
 };
 export type OrderBusiness = { id: string; locale: string; currency: string; time_zone: string };
 
-export const code = (number: number) => `E-${String(number).padStart(3, "0")}`;
+export const code = (number: number | null) =>
+  number === null ? "E-nuevo" : `E-${String(number).padStart(3, "0")}`;
 export const owed = (order: ScheduledOrder) =>
   BigInt(order.total_minor_units) - BigInt(order.advance_minor_units);
 export const money = (value: bigint, business: OrderBusiness) =>

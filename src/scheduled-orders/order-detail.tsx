@@ -77,7 +77,7 @@ export function OrderDetail({
       </Button>
       {balance > 0n && !collects && (
         <p className={`mt-1 ${muted}`}>
-          Abre la caja para cobrar el saldo. Hace falta el permiso «Cobrar en efectivo».
+          Abre la caja para cobrar el saldo. Hace falta el permiso «Cobrar».
         </p>
       )}
     </div>

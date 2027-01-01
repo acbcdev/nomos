@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CashKeypadDialog } from "@/sales/cash-keypad";
 import { cashOnly, type OtherMethod, type PaymentSettings } from "@/sales/payment-methods";
-import type { ActionResult, DirectSaleInput } from "./home-actions";
+import type { ActionResult } from "@/sync/keep";
+import type { DirectSaleInput } from "./home-actions";
 import type { HomeBusiness, HomeProduct } from "./home-view";
 
 const ZERO = 0n;

@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { PaymentSettings } from "@/sales/payment-methods";
-import type { ActionResult, HomeActions } from "./home-actions";
+import type { ActionResult } from "@/sync/keep";
+import type { HomeActions } from "./home-actions";
 import { HomeDirectSale } from "./home-direct-sale";
 import type { HomeBusiness, HomeProduct } from "./home-view";
 
