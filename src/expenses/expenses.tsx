@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import { useOnline } from "@/lib/use-online";
 import { ExpenseDetail } from "./expense-detail";
 import { ExpenseForm } from "./expense-form";
@@ -67,6 +67,7 @@ function access(loaded: LoadedExpenses) {
 export function Expenses() {
   const {
     loaded,
+    loading,
     working,
     notice,
     error,
@@ -143,9 +144,12 @@ export function Expenses() {
         <PageHead eyebrow="Gestión" title="Gastos" className="mb-10!">
           <Lede>Registra lo que sale del negocio y consulta el historial.</Lede>
         </PageHead>
-        {!ready ? (
+        {loading ? (
+          <PageLoading label="Cargando gastos…" />
+        ) : !ready ? (
           <>
-            {gate.message}
+            {/* When reading failed, why is in the error: nothing is known about the access. */}
+            {(loaded.session || !error) && gate.message}
             {feedbackMessages}
           </>
         ) : (

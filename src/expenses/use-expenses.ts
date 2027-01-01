@@ -14,6 +14,7 @@ import type { RunExpenseAction } from "./use-expense-form";
 /** What Gastos shows for the active business, and the writes it can make. */
 export function useExpenses() {
   const [loaded, setLoaded] = useState(noExpenses);
+  const [loading, setLoading] = useState(true);
   const { business } = loaded;
   const setDrafts = (next: ExpenseDraft[]) =>
     setLoaded((current) => ({ ...current, drafts: next }));
@@ -27,7 +28,9 @@ export function useExpenses() {
     apply(await readExpenses(apply));
   }
   useEffect(() => {
-    void load().catch((cause) => setError(errorText(cause)));
+    void load()
+      .catch((cause) => setError(errorText(cause)))
+      .finally(() => setLoading(false));
   }, []);
 
   async function syncDraft(draft: ExpenseDraft) {
@@ -81,6 +84,7 @@ export function useExpenses() {
 
   return {
     loaded,
+    loading,
     working,
     notice,
     error,

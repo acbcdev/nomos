@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ClipboardList, Plus, Settings2 } from "lucide-react";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";
@@ -26,15 +26,7 @@ function InventoryBody({
   workspace: ReactNode;
 }) {
   const { business } = data;
-  if (data.loading)
-    return (
-      <p
-        className="rounded-lg border border-border bg-card p-5 text-muted-foreground"
-        role="status"
-      >
-        Cargando Inventario…
-      </p>
-    );
+  if (data.loading) return <PageLoading label="Cargando Inventario…" />;
   if (data.loadError)
     return (
       <div className="rounded-lg border border-border bg-card p-5">

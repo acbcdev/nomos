@@ -2,7 +2,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { BusinessFrame } from "@/business/business-frame";
 import { ModuleAccessNotice } from "@/business/module-access";
-import { Lede, PageHead, State } from "@/business/page";
+import { Lede, PageHead, PageLoading, State } from "@/business/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOnline } from "@/lib/use-online";
@@ -129,9 +129,7 @@ export function Notes() {
         </div>
 
         {loading ? (
-          <p className="text-[0.875rem] text-muted-foreground" role="status">
-            Cargando notas…
-          </p>
+          <PageLoading label="Cargando notas…" />
         ) : !session ? (
           <>
             <ModuleAccessNotice cause={{ kind: "no-session" }} />

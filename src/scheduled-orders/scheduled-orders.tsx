@@ -3,7 +3,7 @@ import { createBackendClient, getSession } from "@/backend/client";
 import { BusinessFrame } from "@/business/business-frame";
 import type { Product } from "@/business/business-types";
 import { ModuleAccessNotice, type ModuleAccessCause } from "@/business/module-access";
-import { Lede, PageHead } from "@/business/page";
+import { Lede, PageHead, PageLoading } from "@/business/page";
 import {
   getLocalActiveUser,
   localDeviceId,
@@ -154,12 +154,7 @@ export function ScheduledOrders() {
         onRefresh={() => setRevision((count) => count + 1)}
       />
     );
-  else if (!error)
-    body = (
-      <p role="status" className="text-muted-foreground">
-        Cargando encargos…
-      </p>
-    );
+  else if (!error) body = <PageLoading label="Cargando encargos…" />;
 
   return (
     <BusinessFrame
