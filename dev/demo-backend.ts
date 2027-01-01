@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Connect, Plugin } from "vite";
+import type { Connect, Plugin, PreviewServer, ViteDevServer } from "vite";
 import { PGlite, types, type Transaction } from "@electric-sql/pglite";
 import { demoCode, demoEmail, seed } from "./demo-seed.ts";
 
@@ -258,21 +258,19 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Serves the demo backend from Vite's own port. `DEMO_LATENCY` (ms) makes every request slower. */
 export function demoBackend(): Plugin {
   const latency = Number(process.env.DEMO_LATENCY ?? 0);
-  return {
-    name: "nomos-demo-backend",
-    async configureServer(server) {
-      const backend = await DemoBackend.start();
-      const handler: Connect.NextHandleFunction = (request, response, next) => {
-        const url = new URL(request.url ?? "/", "http://demo");
-        if (!/^\/(auth|rest|storage)\/v1\//.test(url.pathname)) return next();
-        void respond(backend, url, request, response, latency).catch(next);
-      };
-      server.middlewares.use(handler);
-      server.config.logger.info(
-        `\n  Demo: entra con ${demoEmail} y el código ${demoCode}. Nada sale de este equipo.\n`,
-      );
-    },
-  };
+  async function serve({ middlewares, config }: ViteDevServer | PreviewServer) {
+    const backend = await DemoBackend.start();
+    const handler: Connect.NextHandleFunction = (request, response, next) => {
+      const url = new URL(request.url ?? "/", "http://demo");
+      if (!/^\/(auth|rest|storage)\/v1\//.test(url.pathname)) return next();
+      void respond(backend, url, request, response, latency).catch(next);
+    };
+    middlewares.use(handler);
+    config.logger.info(
+      `\n  Demo: entra con ${demoEmail} y el código ${demoCode}. Nada sale de este equipo.\n`,
+    );
+  }
+  return { name: "nomos-demo-backend", configureServer: serve, configurePreviewServer: serve };
 }
 
 async function respond(

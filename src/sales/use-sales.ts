@@ -81,7 +81,7 @@ export function useSales() {
     itemsByAccount: view?.items ?? {},
     loadReceipt: setReceiptAccountId,
     loading,
-    member: me ? { email: me.email, permissions: me.permissions } : null,
+    member: me ? { name: me.name ?? me.email, permissions: me.permissions } : null,
     notice,
     paidAccounts: view?.paidAccounts ?? [],
     payment,
