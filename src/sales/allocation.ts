@@ -1,4 +1,4 @@
-import type { Line } from "./sales-types";
+import type { Line } from "./sales-model";
 import type { SaleTransfer } from "./storage";
 
 export function allocateTransfer(

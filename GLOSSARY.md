@@ -8,12 +8,16 @@ Gestión modular de la operación de un negocio y su equipo. Las capacidades uti
 Unidad de operación con configuración, equipo y registros propios. El tipo de negocio y su moneda no son constantes del producto.
 _Avoid_: Usar «panadería» como nombre de la entidad universal.
 
+**Miembro**:
+Quien trabaja en un negocio y opera con sus propios permisos, incluido quien es dueño. Las operaciones se atribuyen al miembro, no al aparato que usa.
+_Avoid_: «Persona», «usuario», «empleado», «colaborador», o nombrar a alguien por su aparato («celular», «teléfono»).
+
 **Módulo**:
 Conjunto de capacidades relacionadas que un negocio puede habilitar según sus necesidades, sujeto a las dependencias acordadas.
 _Avoid_: Usar «rol» o «plugin de terceros» como sinónimos.
 
 **Permiso**:
-Concesión de una acción con un alcance determinado para una persona del equipo. Habilitar un módulo no concede automáticamente todos sus permisos.
+Concesión de una acción con un alcance determinado para un miembro del equipo. Habilitar un módulo no concede automáticamente todos sus permisos.
 _Avoid_: Usar visibilidad de pantalla como sinónimo de autorización.
 
 **Catálogo**:
@@ -61,7 +65,7 @@ Conjunto de productos registrados cuyo importe y cobro se llevan por separado. U
 _Avoid_: Usar «mesa» como sinónimo de cuenta o confundir cuentas separadas con pagos parciales de una misma cuenta.
 
 **Cuenta compartida**:
-Cuenta cuya atención puede continuar otra persona autorizada del equipo, conservando los productos y hechos ya registrados.
+Cuenta cuya atención puede continuar otro miembro autorizado, conservando los productos y hechos ya registrados.
 _Avoid_: Confundirla con varias cuentas separadas que comparten una mesa o con un permiso general para cobrar o reembolsar.
 
 **Mesa**:

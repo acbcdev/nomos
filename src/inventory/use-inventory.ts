@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
-import type { LocalDeviceAuthorization } from "@/devices/local-auth";
+import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
+import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { inventoryStorage, type InventoryDraft } from "./storage";
 import {
   errorText,
@@ -17,7 +17,7 @@ import {
   type Product,
   type ProductRecipeLink,
   type ReturnableItem,
-} from "./inventory-types";
+} from "./inventory-model";
 
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;

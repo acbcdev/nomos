@@ -1,14 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import App from "./App.tsx";
-import { LocalViability } from "./local/LocalViability";
-import { SyncViability } from "./sync/SyncViability";
-import { BusinessSetup } from "./business/BusinessSetup";
-import { Sales } from "./sales/Sales";
-import { Expenses } from "./expenses/Expenses";
-import { Inventory } from "./inventory/Inventory";
-import { Notes } from "./notes/Notes";
+import App from "./app.tsx";
+import { LocalViability } from "./local/local-viability";
+import { SyncViability } from "./sync/sync-viability";
+import { BusinessSetup } from "./business/business-setup";
+import { Sales } from "./sales/sales";
+import { Expenses } from "./expenses/expenses";
+import { Inventory } from "./inventory/inventory";
+import { Notes } from "./notes/notes";
 
 const path = window.location.pathname;
 if (path === "/turno") {

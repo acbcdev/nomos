@@ -8,18 +8,6 @@
   },
   "overrides": [
     {
-      "files": ["src/**/*.tsx"],
-      "rules": {
-        "unicorn/filename-case": ["error", { "case": "pascalCase" }]
-      }
-    },
-    {
-      "files": ["src/components/ui/**/*.tsx", "src/main.tsx"],
-      "rules": {
-        "unicorn/filename-case": ["error", { "case": "kebabCase" }]
-      }
-    },
-    {
       "files": ["prototypes/**/*"],
       "rules": {
         "unicorn/filename-case": "off"

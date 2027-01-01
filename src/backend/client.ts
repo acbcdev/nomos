@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { Database } from "./database.types.ts";
+import type { Database } from "./database-types.ts";
 
 // Match Postgres char_length, which counts Unicode code points rather than UTF-16 units.
 export const testOperationSchema = z

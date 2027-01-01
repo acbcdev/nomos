@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createBackendClient, getSessionOrCreateAnonymous } from "@/backend/client";
 import { currencyScale, decimalSeparator, parseMinorUnits } from "@/business/money";
-import type { RecipeExtra } from "./notes-types";
+import type { RecipeExtra } from "./notes-model";
 import {
   displayIngredientCost,
   estimateIngredientCosts,

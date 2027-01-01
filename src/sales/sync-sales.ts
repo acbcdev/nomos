@@ -1,7 +1,7 @@
-import type { LocalDeviceAuthorization } from "@/devices/local-auth";
+import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import type { BackendClient } from "@/business/business-types";
 import { salesStorage } from "./storage";
-import type { Receipt } from "./sales-types";
+import type { Receipt } from "./sales-model";
 
 /**
  * Sends every pending sales operation of this device, in order, applying review decisions.
@@ -50,7 +50,7 @@ export async function pushPendingSales({
       p_device_id: operation.deviceId,
       p_actor_id: operation.actorId,
       p_source: reviewSource,
-      p_payload: payload as unknown as import("@/backend/database.types").Json,
+      p_payload: payload as unknown as import("@/backend/database-types").Json,
       p_recorded_at: operation.createdAt,
       p_authorization_id: operation.authorizationId ?? authorization?.authorizationId ?? null,
     });

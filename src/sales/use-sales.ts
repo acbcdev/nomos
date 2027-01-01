@@ -9,8 +9,8 @@ import {
   parseMinorUnits,
 } from "@/business/money";
 import type { BusinessNavigationKey } from "@/business/business-navigation-links";
-import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-auth";
-import type { LocalDeviceAuthorization } from "@/devices/local-auth";
+import { getLocalActiveUser, readLocalAuthorizations } from "@/devices/local-authorization";
+import type { LocalDeviceAuthorization } from "@/devices/local-authorization";
 import { refreshDeviceAuthorization } from "@/devices/refresh-authorization";
 import { salesStorage } from "./storage";
 import { pushPendingSales } from "./sync-sales";
@@ -43,7 +43,7 @@ import {
   errorOf,
   minorUnitsInput,
   cachedReceiptKey,
-} from "./sales-types";
+} from "./sales-model";
 import "./sales.css";
 import { attempt, now } from "@/lib/utils";
 import { useOnline } from "@/lib/use-online";

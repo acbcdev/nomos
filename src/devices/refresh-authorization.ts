@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/backend/database.types";
-import { saveLocalAuthorization } from "./local-auth";
-import type { LocalDeviceAuthorization } from "./local-auth";
+import type { Database } from "@/backend/database-types";
+import { saveLocalAuthorization } from "./local-authorization";
+import type { LocalDeviceAuthorization } from "./local-authorization";
 
 export async function refreshDeviceAuthorization(
   client: SupabaseClient<Database>,
