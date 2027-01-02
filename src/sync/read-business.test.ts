@@ -50,3 +50,47 @@ test("en un celular compartido cada miembro conserva su propia copia", async () 
   expect((await savedBusiness(beto))?.payments).toHaveLength(0);
   expect((await savedBusiness(ana))?.payments).toHaveLength(1);
 });
+
+test("una fila que otro celular agrega mientras se lee no repite otra en la copia", async () => {
+  const id = crypto.randomUUID();
+  const payments = Array.from({ length: 1500 }, (_, index) => ({
+    id: String(index + 1).padStart(5, "0"),
+  }));
+  const client = backend({ businesses: [{ id, name: "Pan" }], payments }, crypto.randomUUID());
+  const from = client.from.bind(client);
+  let pages = 0;
+  // A charge from another phone lands before the second page, first in the order.
+  (client as { from: (name: string) => unknown }).from = (name: string) => {
+    if (name === "payments" && pages++ === 1) payments.unshift({ id: "00000" });
+    return from(name as "payments");
+  };
+
+  const read = await readBusiness(client, id);
+
+  const ids = read.payments.map((payment) => payment.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids).toHaveLength(1500);
+});
+
+test("sin conexión lo dice con palabras de la app, no las del navegador", async () => {
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: "u" } } }, error: null }),
+    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            range: async () => ({
+              data: null,
+              error: { message: "TypeError: Failed to fetch" },
+              status: 0,
+            }),
+          }),
+        }),
+      }),
+    }),
+  } as unknown as ReadClient;
+
+  await expect(readBusiness(client, "b")).rejects.toThrow("Sin conexión con el servidor.");
+});

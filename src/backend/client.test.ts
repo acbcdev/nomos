@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { applyPendingSession, switchSession } from "./client";
+import { applyPendingSession, createBackendClient, switchSession } from "./client";
 
 const saved = { access_token: "a", refresh_token: "r" };
 
@@ -57,4 +57,13 @@ test("al volver la conexión, si la sesión pendiente no sirve se cierra la ajen
 
   expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
   expect(askForCode).toHaveBeenCalled();
+});
+
+test("cada pantalla usa el mismo cliente, y una sola sesión se renueva", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const first = createBackendClient("http://localhost:54321", "publica");
+
+  expect(createBackendClient("http://localhost:54321", "publica")).toBe(first);
+  expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("Multiple GoTrueClient"));
+  warn.mockRestore();
 });

@@ -1,13 +1,13 @@
 import "fake-indexeddb/auto";
 import { expect, test, vi } from "vitest";
-import { outbox, type OutboxClient } from "./outbox";
+import { applyNow, outbox, type OutboxClient } from "./outbox";
 
 const member = "11111111-1111-4111-8111-111111111111";
 
 type Reply = { error: { code: string; message: string } | null; status: number };
 const applied: Reply = { error: null, status: 204 };
 const rejected: Reply = { error: { code: "P0001", message: "Permiso requerido" }, status: 400 };
-const offline: Reply = { error: { code: "", message: "Failed to fetch" }, status: 0 };
+const offline: Reply = { error: { code: "", message: "TypeError: Failed to fetch" }, status: 0 };
 
 function backend(replies: Reply[], userId = member) {
   const rpc = vi.fn(async () => replies.shift() ?? applied);
@@ -60,7 +60,9 @@ test("sin conexión se detiene y reintenta con el mismo identificador", async ()
   await outbox.record(business, member, "note.create", { name: "c", text: "d" });
   const down = backend([offline]);
 
-  await expect(outbox.send(down.client, business, member)).rejects.toThrow("Failed to fetch");
+  await expect(outbox.send(down.client, business, member)).rejects.toThrow(
+    "Sin conexión con el servidor.",
+  );
   expect(down.rpc).toHaveBeenCalledTimes(1);
 
   const up = backend([]);
@@ -102,4 +104,12 @@ test("un 429 no es un rechazo: la operación queda pendiente para otro intento",
 
   await expect(outbox.send(client, business, member)).rejects.toThrow("Too Many Requests");
   expect((await outbox.pending(business, member))[0]?.error).toBeUndefined();
+});
+
+test("un cambio que pide conexión, sin red, lo dice con palabras de la app", async () => {
+  const { client } = backend([offline]);
+
+  expect(await applyNow(client, crypto.randomUUID(), "note.create", { name: "a", text: "b" })).toBe(
+    "Sin conexión con el servidor.",
+  );
 });

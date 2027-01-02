@@ -8,8 +8,7 @@ type Authenticated = Pick<SupabaseClient, "auth">;
 const pendingKey = "nomos-pending-member";
 const sessionKey = (userId: string) => `nomos-session:${userId}`;
 
-// Pass only the public key. Authentication + server RLS determine business access.
-export function createBackendClient(url: string, publicKey: string) {
+function connect(url: string, publicKey: string) {
   const client = createClient(url, publicKey);
   // Refresh tokens rotate, so the latest pair of every member is kept.
   client.auth.onAuthStateChange((_event, session) => {
@@ -22,6 +21,20 @@ export function createBackendClient(url: string, publicKey: string) {
   });
   window.addEventListener("online", () => void applyPendingSession(client));
   void applyPendingSession(client);
+  return client;
+}
+
+const clients = new Map<string, ReturnType<typeof connect>>();
+
+/**
+ * The one client of this page for that project: every screen asks for it, and two on the same
+ * saved session would renew and switch it at the same time.
+ * Pass only the public key. Authentication + server RLS determine business access.
+ */
+export function createBackendClient(url: string, publicKey: string) {
+  const key = `${url} ${publicKey}`;
+  const client = clients.get(key) ?? connect(url, publicKey);
+  clients.set(key, client);
   return client;
 }
 
