@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Dexie, { type Table } from "dexie";
 import type { Json, Schema } from "@/backend/schema";
+import { reasonOf } from "./failure";
 
 type Method = "efectivo" | "nequi" | "breb" | "tarjeta";
 type Line = { account_item_id: string; quantity?: number };
@@ -156,14 +157,14 @@ export async function applyNow<Type extends keyof Operations>(
   type: Type,
   data: Operations[Type],
 ) {
-  const { error } = await client.rpc("apply_operation", {
+  const { error, status } = await client.rpc("apply_operation", {
     p_id: crypto.randomUUID(),
     p_business_id: businessId,
     p_type: type,
     p_data: data as Json,
     p_recorded_at: new Date().toISOString(),
   });
-  return error?.message ?? null;
+  return error ? reasonOf(error, status) : null;
 }
 
 export const outbox = {
@@ -207,7 +208,7 @@ export const outbox = {
    */
   async send(client: OutboxClient, businessId: string, userId: string) {
     const { data, error: failure } = await client.auth.getSession();
-    if (failure) throw new Error(failure.message);
+    if (failure) throw new Error(reasonOf(failure, failure.status));
     if (data.session?.user.id !== userId) {
       throw new Error("Abre la sesión del miembro que registró estas operaciones.");
     }
@@ -221,7 +222,8 @@ export const outbox = {
         p_recorded_at: operation.recordedAt,
       });
       if (!error) await operations.update(operation.sequence!, { sent: true, error: undefined });
-      else if ([0, 401, 408, 429].includes(status) || status >= 500) throw new Error(error.message);
+      else if ([0, 401, 408, 429].includes(status) || status >= 500)
+        throw new Error(reasonOf(error, status));
       else await operations.update(operation.sequence!, { error: error.message });
     }
   },
